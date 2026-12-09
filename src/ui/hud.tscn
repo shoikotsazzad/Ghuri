@@ -17,41 +17,46 @@ grow_vertical = 2
 mouse_filter = 2
 theme = ExtResource("2_theme")
 
-[node name="Top" type="HBoxContainer" parent="Root"]
+[node name="TopPanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -330.0
-offset_top = 6.0
-offset_right = 330.0
-offset_bottom = 86.0
+offset_left = -150.0
+offset_top = 16.0
+offset_right = 150.0
+offset_bottom = 70.0
 grow_horizontal = 2
 mouse_filter = 2
-theme_override_constants/separation = 26
+theme_type_variation = &"HudPanelTight"
+
+[node name="Top" type="HBoxContainer" parent="Root/TopPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 22
 alignment = 1
 
-[node name="PlayerScore" type="Label" parent="Root/Top"]
+[node name="PlayerScore" type="Label" parent="Root/TopPanel/Top"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(210, 0)
+custom_minimum_size = Vector2(96, 0)
 layout_mode = 2
 theme_type_variation = &"ScoreLabel"
 text = "YOU  0"
 horizontal_alignment = 2
 vertical_alignment = 1
 
-[node name="Clock" type="Label" parent="Root/Top"]
+[node name="Clock" type="Label" parent="Root/TopPanel/Top"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 0)
+custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
 theme_type_variation = &"TimerLabel"
 text = "2:00"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="RivalScore" type="Label" parent="Root/Top"]
+[node name="RivalScore" type="Label" parent="Root/TopPanel/Top"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(210, 0)
+custom_minimum_size = Vector2(96, 0)
 layout_mode = 2
 theme_type_variation = &"ScoreLabel"
 text = "0  RIVAL"
@@ -84,7 +89,8 @@ horizontal_alignment = 1
 [node name="SubBanner" type="Label" parent="Root/BannerBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"HudLabel"
+theme_type_variation = &"HudCaption"
+theme_override_font_sizes/font_size = 20
 text = "Cross their line, then pull to cut"
 horizontal_alignment = 1
 
@@ -92,39 +98,50 @@ horizontal_alignment = 1
 layout_mode = 1
 offset_left = 16.0
 offset_top = 16.0
-offset_right = 196.0
-offset_bottom = 80.0
+offset_right = 176.0
+offset_bottom = 90.0
 mouse_filter = 2
 theme_type_variation = &"HudPanel"
 
 [node name="Row" type="HBoxContainer" parent="Root/WindPanel"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="WindArrow" type="Control" parent="Root/WindPanel/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(40, 40)
+custom_minimum_size = Vector2(46, 46)
 layout_mode = 2
+size_flags_vertical = 4
 mouse_filter = 2
 script = ExtResource("3_arrow")
 
-[node name="WindLabel" type="Label" parent="Root/WindPanel/Row"]
+[node name="Col" type="VBoxContainer" parent="Root/WindPanel/Row"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = -4
+
+[node name="WindTitle" type="Label" parent="Root/WindPanel/Row/Col"]
+layout_mode = 2
+theme_type_variation = &"HudSmall"
+text = "WIND"
+
+[node name="WindLabel" type="Label" parent="Root/WindPanel/Row/Col"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"HudLabel"
-text = "Wind 7 m/s"
-vertical_alignment = 1
+theme_type_variation = &"HudNumber"
+text = "7 M/S"
 
 [node name="RivalPanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -276.0
+offset_left = -256.0
 offset_top = 16.0
 offset_right = -16.0
-offset_bottom = 104.0
+offset_bottom = 96.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_type_variation = &"HudPanel"
@@ -132,7 +149,7 @@ theme_type_variation = &"HudPanel"
 [node name="Col" type="VBoxContainer" parent="Root/RivalPanel"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 7
 
 [node name="Title" type="Label" parent="Root/RivalPanel/Col"]
 layout_mode = 2
@@ -141,7 +158,7 @@ text = "RIVAL LINE"
 
 [node name="RivalHealthBar" type="ProgressBar" parent="Root/RivalPanel/Col"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(228, 14)
+custom_minimum_size = Vector2(208, 10)
 layout_mode = 2
 theme_type_variation = &"RivalHealthBar"
 max_value = 1.0
@@ -152,7 +169,8 @@ show_percentage = false
 [node name="RivalStatus" type="Label" parent="Root/RivalPanel/Col"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"HudSmall"
+theme_type_variation = &"HudLabel"
+theme_override_font_sizes/font_size = 16
 text = "Watching"
 
 [node name="PlayerPanel" type="PanelContainer" parent="Root"]
@@ -161,8 +179,8 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = -150.0
-offset_right = 300.0
+offset_top = -158.0
+offset_right = 272.0
 offset_bottom = -16.0
 grow_vertical = 0
 mouse_filter = 2
@@ -171,22 +189,34 @@ theme_type_variation = &"HudPanel"
 [node name="Col" type="VBoxContainer" parent="Root/PlayerPanel"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 6
 
-[node name="LineLength" type="Label" parent="Root/PlayerPanel/Col"]
+[node name="LineRow" type="HBoxContainer" parent="Root/PlayerPanel/Col"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="LineTitle" type="Label" parent="Root/PlayerPanel/Col/LineRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_type_variation = &"HudSmall"
+text = "LINE OUT"
+
+[node name="LineLength" type="Label" parent="Root/PlayerPanel/Col/LineRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"HudLabel"
-text = "Line out: 40 m"
+theme_type_variation = &"HudNumber"
+text = "40 M"
+horizontal_alignment = 2
 
 [node name="TensionTitle" type="Label" parent="Root/PlayerPanel/Col"]
 layout_mode = 2
 theme_type_variation = &"HudSmall"
-text = "Tension"
+text = "TENSION"
 
 [node name="TensionBar" type="ProgressBar" parent="Root/PlayerPanel/Col"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(252, 12)
+custom_minimum_size = Vector2(224, 10)
 layout_mode = 2
 theme_type_variation = &"TensionBar"
 max_value = 1.0
@@ -196,11 +226,11 @@ show_percentage = false
 [node name="HealthTitle" type="Label" parent="Root/PlayerPanel/Col"]
 layout_mode = 2
 theme_type_variation = &"HudSmall"
-text = "Your line"
+text = "YOUR LINE"
 
 [node name="HealthBar" type="ProgressBar" parent="Root/PlayerPanel/Col"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(252, 14)
+custom_minimum_size = Vector2(224, 10)
 layout_mode = 2
 theme_type_variation = &"PlayerHealthBar"
 max_value = 1.0
@@ -223,7 +253,7 @@ offset_right = 320.0
 offset_bottom = -96.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_type_variation = &"ScoreLabel"
+theme_type_variation = &"CalloutLabel"
 text = "LINES CROSSED - PULL!"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -242,25 +272,32 @@ offset_right = 320.0
 offset_bottom = -60.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_type_variation = &"HudLabel"
+theme_type_variation = &"HudCaption"
+theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Hints" type="Label" parent="Root"]
-unique_name_in_owner = true
+[node name="HintsPill" type="PanelContainer" parent="Root"]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -900.0
-offset_top = -40.0
-offset_right = -18.0
-offset_bottom = -14.0
+offset_left = -480.0
+offset_top = -46.0
+offset_right = -16.0
+offset_bottom = -16.0
 grow_horizontal = 0
 grow_vertical = 0
+mouse_filter = 2
+theme_type_variation = &"HudPill"
+
+[node name="Hints" type="Label" parent="Root/HintsPill"]
+unique_name_in_owner = true
+layout_mode = 2
 theme_type_variation = &"HudSmall"
+theme_override_colors/font_color = Color(0.953, 0.925, 0.875, 0.85)
 text = "Space: pull"
 horizontal_alignment = 2
 vertical_alignment = 1

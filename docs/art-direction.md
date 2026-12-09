@@ -121,4 +121,6 @@ in-match HUD stays light so it doesn't cover the sky.
 - **Team colours:** the player's score and health bar use player red, the rival's use violet.
 - **Banners:**
   - Large Bebas Neue in lime-wash with a soft dusk-shadow drop shadow.
-  - "CUT!" is in sun gold.
+  - "CUT!" is sun gold when you cut, and the rival's violet when your kite is cut.
+- **Text tints:** on the dark panels, team text uses lightened tints of the kite colours so it
+  stays legible: player `#E15C6D`, rival `#A283DB`.

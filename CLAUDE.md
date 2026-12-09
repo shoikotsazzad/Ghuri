@@ -166,6 +166,13 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   - "LINES CROSSED - PULL!" shows while you're hooked.
   - Control hints are read from the Input Map.
   - It finds its parent Match itself and only reads it.
+  - **Style** (`src/ui/theme.tres`, per `docs/art-direction.md`):
+    - Panels (`HudPanel`, `HudPanelTight`): rounded dusk panels at 70% with a sun gold top line.
+    - Bars: 10 px, rounded, on a pale track. Tension is sun gold, health bars use team colours.
+    - Fonts: Bebas Neue for numbers (`HudNumber`, `ScoreLabel`, `TimerLabel`), Roboto for
+      captions (`HudSmall`, `HudCaption`).
+    - The wind is a round dial (`wind_arrow.gd`).
+    - Team text colours are exported on `hud.gd`.
 - **Layout matters.** Flyers stand side by side across the wind (18–22 m apart). From the side,
   only the outer part of the other line is inside your window. Much further apart and nobody
   can reach anybody.

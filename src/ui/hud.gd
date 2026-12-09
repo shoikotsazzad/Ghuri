@@ -8,9 +8,14 @@ extends CanvasLayer
 @export var banner_seconds := 1.8
 ## The clock turns red in the last seconds.
 @export var clock_warning_seconds := 10.0
-@export var player_color := Color(1.0, 0.42, 0.36)
-@export var rival_color := Color(0.5, 0.68, 1.0)
-@export var crossed_color := Color(1.0, 0.76, 0.25)
+## Player text (score, banners): the player kite red, lightened to read on dark panels.
+@export var player_color := Color("e15c6d")
+## Rival text: the rival kite violet, lightened to read on dark panels.
+@export var rival_color := Color("a283db")
+## Accent for neutral highlights: FIGHT!, CUT!, crossed lines (palette: sun gold).
+@export var accent_color := Color("f2a65a")
+## Main text colour (palette: lime-wash, a little brighter).
+@export var text_color := Color("f3ecdf")
 
 var game: Match
 
@@ -50,7 +55,6 @@ func setup(m: Match) -> void:
 	m.kite_crashed.connect(_on_kite_crashed)
 	player_score.add_theme_color_override("font_color", player_color)
 	rival_score.add_theme_color_override("font_color", rival_color)
-	crossed.add_theme_color_override("font_color", crossed_color)
 	hints.text = "%s: pull     %s / %s: steer     %s: restart     %s: menu" % [
 		_keys("pull"), _keys("steer_left", 1), _keys("steer_right", 1), _keys("restart", 1), _keys("menu", 1)]
 	if Game.autopilot:
@@ -66,16 +70,16 @@ func _process(_delta: float) -> void:
 	var t := ceilf(game.time_left)
 	clock.text = "%d:%02d" % [int(t) / 60, int(t) % 60]
 	var warn := game.phase == Match.Phase.PLAYING and game.time_left <= clock_warning_seconds
-	clock.add_theme_color_override("font_color", Color(1, 0.35, 0.3) if warn else Color(1, 0.97, 0.9))
+	clock.add_theme_color_override("font_color", player_color if warn else text_color)
 	player_score.text = "YOU  %d" % game.player_cuts
 	rival_score.text = "%d  RIVAL" % game.rival_cuts
 
 	# Your line.
 	if p.has_kite_in_air():
-		line_label.text = "Line out: %d m" % roundi(p.line_length)
+		line_label.text = "%d M" % roundi(p.line_length)
 		tension_bar.value = p.tension / p.line_settings.hand_max_tension
 	else:
-		line_label.text = "Line out: -"
+		line_label.text = "-"
 		tension_bar.value = 0.0
 	health_bar.value = CutManager.line_health(p)
 	rival_bar.value = CutManager.line_health(game.rival)
@@ -93,7 +97,7 @@ func _process(_delta: float) -> void:
 			right.y = 0.0
 			wind_arrow.screen_direction = Vector2(dir.dot(right.normalized()), -dir.dot(fwd.normalized()))
 		var speed := w.sample(p.hand_position() + Vector3.UP * 20.0).length()
-		wind_label.text = "Wind %d m/s" % roundi(speed)
+		wind_label.text = "%d M/S" % roundi(speed)
 
 	# Crossed lines, respawn wait.
 	var engaged := game.cuts.is_engaged(p) and game.phase == Match.Phase.PLAYING
@@ -108,19 +112,19 @@ func _process(_delta: float) -> void:
 		var n := ceili(game.settings.countdown - game.phase_time)
 		if n != _last_count and n > 0:
 			_last_count = n
-			_show_banner(str(n), "Get ready", Color(1, 0.97, 0.88), 0.85)
+			_show_banner(str(n), "Get ready", text_color, 0.85)
 
 
 func _on_phase_changed(phase: Match.Phase) -> void:
 	match phase:
 		Match.Phase.PLAYING:
-			_show_banner("FIGHT!", "Cross their line, then pull to cut", Color(1, 0.85, 0.3), banner_seconds)
+			_show_banner("FIGHT!", "Cross their line, then pull to cut", accent_color, banner_seconds)
 		Match.Phase.FINISHED:
 			var title := "DRAW"
-			var c := Color(1, 0.97, 0.88)
+			var c := text_color
 			if game.result == Match.Result.PLAYER_WIN:
 				title = "YOU WIN!"
-				c = Color(1, 0.85, 0.3)
+				c = accent_color
 			elif game.result == Match.Result.RIVAL_WIN:
 				title = "YOU LOSE"
 				c = rival_color
@@ -131,14 +135,14 @@ func _on_phase_changed(phase: Match.Phase) -> void:
 
 func _on_scored(attacker: Flyer, _victim: Flyer) -> void:
 	if attacker == game.player:
-		_show_banner("CUT!", "You cut the rival's kite", player_color, banner_seconds)
+		_show_banner("CUT!", "You cut the rival's kite", accent_color, banner_seconds)
 	else:
 		_show_banner("CUT!", "Your kite was cut", rival_color, banner_seconds)
 
 
 func _on_kite_crashed(flyer: Flyer) -> void:
 	if flyer == game.player and game.phase == Match.Phase.PLAYING:
-		_show_banner("CRASHED", "Your kite hit the ground", Color(0.9, 0.9, 0.9), banner_seconds * 0.7)
+		_show_banner("CRASHED", "Your kite hit the ground", text_color, banner_seconds * 0.7)
 
 
 func _rival_status() -> String:
