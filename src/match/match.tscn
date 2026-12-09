@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/match/match.gd" id="1_match"]
+[ext_resource type="Script" path="res://src/world/wind.gd" id="2_wind"]
+[ext_resource type="Script" path="res://src/match/camera_rig.gd" id="3_cam"]
+[ext_resource type="Resource" path="res://tuning/camera.tres" id="4_camset"]
+[ext_resource type="PackedScene" path="res://src/flyer/flyer.tscn" id="5_flyer"]
+
+[node name="Match" type="Node3D"]
+script = ExtResource("1_match")
+
+[node name="Wind" type="Node" parent="."]
+script = ExtResource("2_wind")
+
+[node name="CameraRig" type="Camera3D" parent="."]
+current = true
+fov = 60.0
+far = 1200.0
+script = ExtResource("3_cam")
+settings = ExtResource("4_camset")
+
+[node name="Player" parent="." instance=ExtResource("5_flyer")]
+display_name = "YOU"
+shirt_color = Color(0.8, 0.18, 0.15, 1)
+
+[node name="Rival" parent="." instance=ExtResource("5_flyer")]
+display_name = "RIVAL"
+shirt_color = Color(0.15, 0.32, 0.72, 1)

@@ -8,6 +8,7 @@ extends Node
 ##   --autopilot                the AI also flies the player's kite (demos, soak tests)
 ##   --screenshot=4,10,25       save viewport screenshots at these times (seconds since start)
 ##   --screenshot-dir=PATH      folder for screenshots (default user://screenshots)
+##   --quit-at=SECONDS          quit after this many seconds (for captures and soak tests)
 
 const TITLE_SCENE := "res://src/ui/title_screen.tscn"
 const MATCH_SCENE := "res://src/match/match.tscn"
@@ -23,6 +24,7 @@ var flags: Dictionary = {}
 var _clock := 0.0
 var _screenshot_times: Array[float] = []
 var _screenshot_dir := "user://screenshots"
+var _quit_at := -1.0
 
 
 func _ready() -> void:
@@ -43,6 +45,8 @@ func _parse_args() -> void:
 		_screenshot_times.sort()
 	if flags.has("screenshot-dir"):
 		_screenshot_dir = flags["screenshot-dir"]
+	if flags.has("quit-at"):
+		_quit_at = String(flags["quit-at"]).to_float()
 
 
 func _process(delta: float) -> void:
@@ -50,6 +54,9 @@ func _process(delta: float) -> void:
 	if not _screenshot_times.is_empty() and _clock >= _screenshot_times[0]:
 		var t: float = _screenshot_times.pop_front()
 		_save_screenshot("shot_%05.1fs.png" % t)
+	if _quit_at > 0.0 and _clock >= _quit_at:
+		_quit_at = -1.0
+		get_tree().quit()
 
 
 func location_scene_path() -> String:

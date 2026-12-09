@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WindSettings" format=3]
+
+[ext_resource type="Script" path="res://src/core/tuning/wind_settings.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+base_speed = 7.0
+reference_height = 10.0
+height_exponent = 0.14
+gust_strength = 0.2
+direction_wander_deg = 6.0
+turbulence = 0.07
+noise_seed = 23
