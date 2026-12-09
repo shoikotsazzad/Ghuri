@@ -29,6 +29,7 @@ lines with abrasive manja string. A cut kite drifts away.
 ```
 project.godot          Godot project (Compatibility renderer, Jolt physics, 60 Hz)
 CLAUDE.md              This file
+docs/                  Art direction (art-direction.md, palette) and screenshots. Godot-ignored
 assets/                Shipped assets only (fonts, later models/textures/audio)
   fonts/               Bebas Neue + Roboto with OFL licences
   CREDITS.md           Third-party asset licences
@@ -37,7 +38,8 @@ tuning/                All tuning values as .tres resources (edit these in the I
 src/
   core/                Game autoload (scene flow, command-line flags), sfx helper
   core/tuning/         Resource classes behind tuning/*.tres
-  world/               Wind field, location base script, placeholder prop builders
+  world/               Wind field, location base script, Atmosphere (sky, lights, fog, grade),
+                       placeholder prop builders and fake contact shadows
   world/locations/     rooftop_town.tscn, field_village.tscn
   kite/                Kite rigid body (aerodynamics, bridle) and its procedural mesh
   line/                KiteLine: Verlet chain string, rendering, cutting
@@ -68,6 +70,33 @@ cuts work reliably, and the fight feels satisfying to the project owner.
 
 Out of scope for Phase 1: characters, kite selection, shops, missions, multiplayer,
 final art, music.
+
+## Look (art direction)
+
+`docs/art-direction.md` sets the look: late afternoon, hazy, warm sun against cool shadows, and
+kites as the only saturated colours. Use its 7-colour palette for anything new. The kite red,
+violet and their trims are kept for kites, team HUD colours and nothing else.
+
+- **Atmosphere** (`src/world/atmosphere.gd`): one node per location builds everything from
+  `tuning/look_rooftop.tres` / `tuning/look_field.tres` (`LookSettings`):
+  - the gradient sky (`gradient_sky.gdshader`, no image) and its clouds;
+  - the sun, the fill light, the ambient;
+  - depth fog;
+  - tone mapping (Filmic), contrast and saturation, and glow.
+  The sun's bearing is measured from the downwind (camera) direction, so it stays to the
+  player's left whatever the wind heading. In the editor the scene updates live as you edit
+  the settings.
+- **Ambient light:** `ambient_energy` only scales `ambient_color`. The sky's share of the
+  ambient is set by `ambient_sky_contribution` alone (Godot behaviour). Too much of it washes
+  the image out.
+- **Contact shadows** (`src/world/props/contact_shadow.gd`): the Compatibility renderer has no
+  SSAO, so props lay a soft dark ring on the surface they stand on.
+  - BlockProp and TreeProp add one automatically (`contact_shadow`, `contact_spread`). Turn it
+    off for slabs, roofs and anything that doesn't touch a floor.
+  - Roof floors use an "inside" ring along their parapets.
+  - Colour and global strength come from the LookSettings.
+- **Locations** are generated, with palette colours, by a script kept outside the repo. Edit the
+  scenes directly in Godot.
 
 ## How the simulation works
 

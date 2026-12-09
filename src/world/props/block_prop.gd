@@ -28,11 +28,26 @@ enum Kind { BOX, CYLINDER, CONE, PRISM, SPHERE }
 	set(value):
 		cast_shadow = value
 		_rebuild()
+## Soft dark ring on the surface around the prop's base (fake ambient occlusion).
+## Spheres never get one. Turn it off for slabs, roofs and things that don't touch a floor.
+@export var contact_shadow := true:
+	set(value):
+		contact_shadow = value
+		_rebuild()
+## How far the contact shadow reaches past the prop's footprint, m.
+@export_range(0.05, 10.0, 0.05) var contact_spread := 0.6:
+	set(value):
+		contact_spread = value
+		_rebuild()
+
+## Contact shadows float this far above the surface so they don't flicker into it, m.
+const CONTACT_LIFT := 0.04
 
 static var _materials: Dictionary = {}
 
 var _mesh_instance: MeshInstance3D
 var _collision: CollisionShape3D
+var _contact: ContactShadow
 
 
 func _ready() -> void:
@@ -111,3 +126,20 @@ func _rebuild() -> void:
 	_collision.shape = shape
 	_collision.position = offset
 	_collision.disabled = not has_collision
+	_update_contact()
+
+
+func _update_contact() -> void:
+	var wanted := contact_shadow and kind != Kind.SPHERE
+	if not wanted:
+		if _contact:
+			_contact.queue_free()
+			_contact = null
+		return
+	if _contact == null:
+		_contact = ContactShadow.new()
+		add_child(_contact, false, Node.INTERNAL_MODE_FRONT)
+	_contact.position = Vector3(0, CONTACT_LIFT, 0)
+	_contact.round = kind == Kind.CYLINDER or kind == Kind.CONE
+	_contact.size = Vector2(size.x, size.z)
+	_contact.spread = contact_spread

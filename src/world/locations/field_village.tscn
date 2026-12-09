@@ -4,32 +4,9 @@
 [ext_resource type="Script" path="res://src/world/props/block_prop.gd" id="2_block"]
 [ext_resource type="Script" path="res://src/world/props/tree_prop.gd" id="3_tree"]
 [ext_resource type="Resource" path="res://tuning/wind_field.tres" id="4_wind"]
-
-[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
-sky_top_color = Color(0.300, 0.550, 0.850, 1)
-sky_horizon_color = Color(0.860, 0.820, 0.720, 1)
-sky_curve = 0.12
-ground_bottom_color = Color(0.300, 0.320, 0.220, 1)
-ground_horizon_color = Color(0.780, 0.760, 0.620, 1)
-sun_angle_max = 18.0
-sun_curve = 0.08
-
-[sub_resource type="Sky" id="sky"]
-sky_material = SubResource("sky_mat")
-
-[sub_resource type="Environment" id="env"]
-background_mode = 2
-sky = SubResource("sky")
-ambient_light_source = 3
-ambient_light_energy = 0.55
-reflected_light_source = 1
-tonemap_mode = 3
-tonemap_exposure = 0.85
-tonemap_white = 2.0
-fog_enabled = true
-fog_light_color = Color(0.860, 0.820, 0.720, 1)
-fog_density = 0.0035
-fog_sky_affect = 0.15
+[ext_resource type="Script" path="res://src/world/atmosphere.gd" id="5_atmo"]
+[ext_resource type="Script" path="res://src/world/props/contact_shadow.gd" id="6_contact"]
+[ext_resource type="Resource" path="res://tuning/look_field.tres" id="7_look"]
 
 [node name="FieldVillage" type="Node3D" node_paths=PackedStringArray("player_spot", "rival_spot")]
 script = ExtResource("1_loc")
@@ -38,15 +15,9 @@ wind_settings = ExtResource("4_wind")
 player_spot = NodePath("PlayerSpot")
 rival_spot = NodePath("RivalSpot")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("env")
-
-[node name="Sun" type="DirectionalLight3D" parent="."]
-rotation = Vector3(-0.62, 0.6, 0)
-light_color = Color(1, 0.9, 0.76, 1)
-light_energy = 0.8
-shadow_enabled = true
-directional_shadow_max_distance = 140.0
+[node name="Atmosphere" type="Node3D" parent="."]
+script = ExtResource("5_atmo")
+settings = ExtResource("7_look")
 
 [node name="Ground" type="Node3D" parent="."]
 
@@ -59,68 +30,1737 @@ position = Vector3(0.000, -1.000, 0.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(700.000, 1.000, 700.000)
-color = Color(0.400, 0.500, 0.240, 1)
+color = Color(0.400, 0.506, 0.173, 1)
 cast_shadow = false
+contact_shadow = false
+
+[node name="WornGrass1" type="StaticBody3D" parent="Ground"]
+position = Vector3(0.000, 0.000, -8.000)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(92.000, 0.030, 66.000)
+color = Color(0.594, 0.594, 0.357, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
 
 [node name="Playground1" type="StaticBody3D" parent="Ground"]
 position = Vector3(0.000, 0.000, -8.000)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(80.000, 0.040, 56.000)
-color = Color(0.660, 0.540, 0.380, 1)
+size = Vector3(80.000, 0.060, 56.000)
+color = Color(0.788, 0.682, 0.541, 1)
 has_collision = false
 cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy1" type="StaticBody3D" parent="Ground"]
+position = Vector3(-322.296, 0.000, -316.760)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.108, 0.040, 30.333)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy2" type="StaticBody3D" parent="Ground"]
+position = Vector3(-323.293, 0.000, -282.218)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.838, 0.040, 27.670)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy3" type="StaticBody3D" parent="Ground"]
+position = Vector3(-320.174, 0.000, -249.984)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.570, 0.040, 30.756)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy4" type="StaticBody3D" parent="Ground"]
+position = Vector3(-324.743, 0.000, -215.572)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.888, 0.040, 28.531)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy5" type="StaticBody3D" parent="Ground"]
+position = Vector3(-319.806, 0.000, -180.698)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.969, 0.040, 26.508)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy6" type="StaticBody3D" parent="Ground"]
+position = Vector3(-324.360, 0.000, -147.654)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.344, 0.040, 30.448)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy7" type="StaticBody3D" parent="Ground"]
+position = Vector3(-318.709, 0.000, -112.621)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.733, 0.040, 26.216)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy8" type="StaticBody3D" parent="Ground"]
+position = Vector3(-318.965, 0.000, -80.671)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.031, 0.040, 28.459)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy9" type="StaticBody3D" parent="Ground"]
+position = Vector3(-324.106, 0.000, -42.583)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.806, 0.040, 30.820)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy10" type="StaticBody3D" parent="Ground"]
+position = Vector3(-325.030, 0.000, -9.528)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.162, 0.040, 27.015)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy11" type="StaticBody3D" parent="Ground"]
+position = Vector3(-318.860, 0.000, 21.799)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.341, 0.040, 28.504)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy12" type="StaticBody3D" parent="Ground"]
+position = Vector3(-321.699, 0.000, 56.189)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.551, 0.040, 26.961)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy13" type="StaticBody3D" parent="Ground"]
+position = Vector3(-320.393, 0.000, 89.872)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.518, 0.040, 29.598)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy14" type="StaticBody3D" parent="Ground"]
+position = Vector3(-279.567, 0.000, -315.670)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.851, 0.040, 26.747)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy15" type="StaticBody3D" parent="Ground"]
+position = Vector3(-274.105, 0.000, -281.548)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.274, 0.040, 30.343)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy16" type="StaticBody3D" parent="Ground"]
+position = Vector3(-272.393, 0.000, -249.579)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.889, 0.040, 26.215)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy17" type="StaticBody3D" parent="Ground"]
+position = Vector3(-273.235, 0.000, -213.868)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.522, 0.040, 29.439)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy18" type="StaticBody3D" parent="Ground"]
+position = Vector3(-279.120, 0.000, -177.710)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.925, 0.040, 27.050)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy19" type="StaticBody3D" parent="Ground"]
+position = Vector3(-272.111, 0.000, -145.553)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.147, 0.040, 29.997)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy20" type="StaticBody3D" parent="Ground"]
+position = Vector3(-279.995, 0.000, -114.330)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.774, 0.040, 27.348)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy21" type="StaticBody3D" parent="Ground"]
+position = Vector3(-277.543, 0.000, -79.291)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.140, 0.040, 26.276)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy22" type="StaticBody3D" parent="Ground"]
+position = Vector3(-273.754, 0.000, -42.155)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.979, 0.040, 29.547)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy23" type="StaticBody3D" parent="Ground"]
+position = Vector3(-275.472, 0.000, -12.602)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.183, 0.040, 26.479)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy24" type="StaticBody3D" parent="Ground"]
+position = Vector3(-275.921, 0.000, 26.735)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.484, 0.040, 26.696)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy25" type="StaticBody3D" parent="Ground"]
+position = Vector3(-278.632, 0.000, 60.060)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.071, 0.040, 26.253)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy26" type="StaticBody3D" parent="Ground"]
+position = Vector3(-277.896, 0.000, 89.985)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.962, 0.040, 26.742)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy27" type="StaticBody3D" parent="Ground"]
+position = Vector3(-233.513, 0.000, -317.748)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.111, 0.040, 29.058)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy28" type="StaticBody3D" parent="Ground"]
+position = Vector3(-231.720, 0.000, -282.115)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.222, 0.040, 30.809)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy29" type="StaticBody3D" parent="Ground"]
+position = Vector3(-228.432, 0.000, -250.606)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.611, 0.040, 29.519)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy30" type="StaticBody3D" parent="Ground"]
+position = Vector3(-229.295, 0.000, -212.184)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.306, 0.040, 27.371)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy31" type="StaticBody3D" parent="Ground"]
+position = Vector3(-231.209, 0.000, -177.461)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.215, 0.040, 26.642)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy32" type="StaticBody3D" parent="Ground"]
+position = Vector3(-232.702, 0.000, -144.262)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.873, 0.040, 27.014)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy33" type="StaticBody3D" parent="Ground"]
+position = Vector3(-230.346, 0.000, -111.645)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.106, 0.040, 26.865)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy34" type="StaticBody3D" parent="Ground"]
+position = Vector3(-229.257, 0.000, -79.425)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.533, 0.040, 29.255)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy35" type="StaticBody3D" parent="Ground"]
+position = Vector3(-229.645, 0.000, -43.859)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.297, 0.040, 30.548)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy36" type="StaticBody3D" parent="Ground"]
+position = Vector3(-226.981, 0.000, -9.557)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.643, 0.040, 26.322)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy37" type="StaticBody3D" parent="Ground"]
+position = Vector3(-228.235, 0.000, 21.619)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.596, 0.040, 28.268)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy38" type="StaticBody3D" parent="Ground"]
+position = Vector3(-226.889, 0.000, 59.365)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.430, 0.040, 26.146)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy39" type="StaticBody3D" parent="Ground"]
+position = Vector3(-226.970, 0.000, 90.387)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.585, 0.040, 29.648)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy40" type="StaticBody3D" parent="Ground"]
+position = Vector3(-180.993, 0.000, -318.784)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.776, 0.040, 29.066)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy41" type="StaticBody3D" parent="Ground"]
+position = Vector3(-184.747, 0.000, -284.586)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.513, 0.040, 29.041)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy42" type="StaticBody3D" parent="Ground"]
+position = Vector3(-187.325, 0.000, -250.821)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.997, 0.040, 28.735)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy43" type="StaticBody3D" parent="Ground"]
+position = Vector3(-187.792, 0.000, -212.347)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.671, 0.040, 29.914)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy44" type="StaticBody3D" parent="Ground"]
+position = Vector3(-184.289, 0.000, -180.305)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.189, 0.040, 27.930)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy45" type="StaticBody3D" parent="Ground"]
+position = Vector3(-181.338, 0.000, -148.363)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.790, 0.040, 27.157)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy46" type="StaticBody3D" parent="Ground"]
+position = Vector3(-186.463, 0.000, -113.673)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.885, 0.040, 26.600)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy47" type="StaticBody3D" parent="Ground"]
+position = Vector3(-185.021, 0.000, -76.554)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.740, 0.040, 28.610)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy48" type="StaticBody3D" parent="Ground"]
+position = Vector3(-181.005, 0.000, -46.513)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.044, 0.040, 29.817)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy49" type="StaticBody3D" parent="Ground"]
+position = Vector3(-187.876, 0.000, -11.480)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.886, 0.040, 30.804)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy50" type="StaticBody3D" parent="Ground"]
+position = Vector3(-187.538, 0.000, 22.507)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.813, 0.040, 29.026)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy51" type="StaticBody3D" parent="Ground"]
+position = Vector3(-182.888, 0.000, 59.087)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.058, 0.040, 26.194)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy52" type="StaticBody3D" parent="Ground"]
+position = Vector3(-180.196, 0.000, 93.718)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.214, 0.040, 30.653)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy53" type="StaticBody3D" parent="Ground"]
+position = Vector3(-134.260, 0.000, -318.434)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.541, 0.040, 27.236)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy54" type="StaticBody3D" parent="Ground"]
+position = Vector3(-138.066, 0.000, -282.918)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.697, 0.040, 27.995)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy55" type="StaticBody3D" parent="Ground"]
+position = Vector3(-141.372, 0.000, -249.195)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.733, 0.040, 30.623)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy56" type="StaticBody3D" parent="Ground"]
+position = Vector3(-138.481, 0.000, -215.882)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.217, 0.040, 27.625)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy57" type="StaticBody3D" parent="Ground"]
+position = Vector3(-139.460, 0.000, -182.839)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.689, 0.040, 27.823)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy58" type="StaticBody3D" parent="Ground"]
+position = Vector3(-134.450, 0.000, -148.485)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.799, 0.040, 30.812)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy59" type="StaticBody3D" parent="Ground"]
+position = Vector3(-140.310, 0.000, -111.748)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.683, 0.040, 26.096)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy60" type="StaticBody3D" parent="Ground"]
+position = Vector3(-138.235, 0.000, -75.799)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.590, 0.040, 30.168)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy61" type="StaticBody3D" parent="Ground"]
+position = Vector3(-138.294, 0.000, -46.981)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.341, 0.040, 27.026)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy62" type="StaticBody3D" parent="Ground"]
+position = Vector3(-141.914, 0.000, -7.474)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.336, 0.040, 26.746)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy63" type="StaticBody3D" parent="Ground"]
+position = Vector3(-136.451, 0.000, 24.058)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.318, 0.040, 28.019)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy64" type="StaticBody3D" parent="Ground"]
+position = Vector3(-138.885, 0.000, 58.519)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.947, 0.040, 28.544)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy65" type="StaticBody3D" parent="Ground"]
+position = Vector3(-139.128, 0.000, 90.620)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.564, 0.040, 27.925)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy66" type="StaticBody3D" parent="Ground"]
+position = Vector3(-89.604, 0.000, -314.337)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.425, 0.040, 26.858)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy67" type="StaticBody3D" parent="Ground"]
+position = Vector3(-90.526, 0.000, -284.879)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.830, 0.040, 30.329)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy68" type="StaticBody3D" parent="Ground"]
+position = Vector3(-88.734, 0.000, -246.472)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.182, 0.040, 26.719)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy69" type="StaticBody3D" parent="Ground"]
+position = Vector3(-92.170, 0.000, -211.036)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.433, 0.040, 26.733)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy70" type="StaticBody3D" parent="Ground"]
+position = Vector3(-90.051, 0.000, -182.695)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.229, 0.040, 27.722)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy71" type="StaticBody3D" parent="Ground"]
+position = Vector3(-91.698, 0.000, -143.296)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.096, 0.040, 28.267)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy72" type="StaticBody3D" parent="Ground"]
+position = Vector3(-94.314, 0.000, -111.741)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.219, 0.040, 27.083)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy73" type="StaticBody3D" parent="Ground"]
+position = Vector3(-88.907, 0.000, 91.624)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.813, 0.040, 26.954)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy74" type="StaticBody3D" parent="Ground"]
+position = Vector3(-42.657, 0.000, -313.215)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.679, 0.040, 27.773)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy75" type="StaticBody3D" parent="Ground"]
+position = Vector3(-43.861, 0.000, -279.185)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.491, 0.040, 28.656)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy76" type="StaticBody3D" parent="Ground"]
+position = Vector3(-44.637, 0.000, -245.150)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.386, 0.040, 26.282)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy77" type="StaticBody3D" parent="Ground"]
+position = Vector3(-44.742, 0.000, -214.967)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.657, 0.040, 27.651)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy78" type="StaticBody3D" parent="Ground"]
+position = Vector3(-49.712, 0.000, -180.565)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.237, 0.040, 28.270)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy79" type="StaticBody3D" parent="Ground"]
+position = Vector3(-47.485, 0.000, -143.967)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.064, 0.040, 29.555)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy80" type="StaticBody3D" parent="Ground"]
+position = Vector3(0.163, 0.000, -317.478)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.901, 0.040, 30.748)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy81" type="StaticBody3D" parent="Ground"]
+position = Vector3(0.295, 0.000, -279.011)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.907, 0.040, 29.234)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy82" type="StaticBody3D" parent="Ground"]
+position = Vector3(-1.508, 0.000, -245.891)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.650, 0.040, 26.075)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy83" type="StaticBody3D" parent="Ground"]
+position = Vector3(1.766, 0.000, -215.472)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.363, 0.040, 26.058)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy84" type="StaticBody3D" parent="Ground"]
+position = Vector3(3.490, 0.000, -180.779)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.109, 0.040, 27.616)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy85" type="StaticBody3D" parent="Ground"]
+position = Vector3(0.423, 0.000, -148.824)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.935, 0.040, 27.049)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy86" type="StaticBody3D" parent="Ground"]
+position = Vector3(45.375, 0.000, -314.784)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.538, 0.040, 29.201)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy87" type="StaticBody3D" parent="Ground"]
+position = Vector3(42.273, 0.000, -279.156)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.504, 0.040, 28.287)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy88" type="StaticBody3D" parent="Ground"]
+position = Vector3(45.489, 0.000, -245.130)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.391, 0.040, 29.802)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy89" type="StaticBody3D" parent="Ground"]
+position = Vector3(49.043, 0.000, -212.075)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.443, 0.040, 27.114)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy90" type="StaticBody3D" parent="Ground"]
+position = Vector3(44.919, 0.000, -180.753)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.949, 0.040, 30.034)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy91" type="StaticBody3D" parent="Ground"]
+position = Vector3(42.511, 0.000, -148.291)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.734, 0.040, 27.613)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy92" type="StaticBody3D" parent="Ground"]
+position = Vector3(92.886, 0.000, -316.716)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.193, 0.040, 30.847)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy93" type="StaticBody3D" parent="Ground"]
+position = Vector3(95.777, 0.000, -284.556)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.195, 0.040, 27.540)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy94" type="StaticBody3D" parent="Ground"]
+position = Vector3(95.117, 0.000, -249.811)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.782, 0.040, 29.266)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy95" type="StaticBody3D" parent="Ground"]
+position = Vector3(94.460, 0.000, -213.965)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.646, 0.040, 30.897)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy96" type="StaticBody3D" parent="Ground"]
+position = Vector3(88.468, 0.000, -179.811)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.674, 0.040, 30.103)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy97" type="StaticBody3D" parent="Ground"]
+position = Vector3(91.261, 0.000, -144.332)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.791, 0.040, 26.371)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy98" type="StaticBody3D" parent="Ground"]
+position = Vector3(89.301, 0.000, -109.286)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.877, 0.040, 30.961)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy99" type="StaticBody3D" parent="Ground"]
+position = Vector3(95.720, 0.000, 59.194)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.120, 0.040, 26.850)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy100" type="StaticBody3D" parent="Ground"]
+position = Vector3(94.756, 0.000, 90.978)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.896, 0.040, 30.420)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy101" type="StaticBody3D" parent="Ground"]
+position = Vector3(136.593, 0.000, -317.946)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.567, 0.040, 27.586)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy102" type="StaticBody3D" parent="Ground"]
+position = Vector3(136.647, 0.000, -284.508)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.265, 0.040, 30.652)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy103" type="StaticBody3D" parent="Ground"]
+position = Vector3(141.274, 0.000, -245.236)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.046, 0.040, 29.974)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy104" type="StaticBody3D" parent="Ground"]
+position = Vector3(140.468, 0.000, -216.583)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.304, 0.040, 28.258)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy105" type="StaticBody3D" parent="Ground"]
+position = Vector3(137.616, 0.000, -182.748)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.674, 0.040, 30.158)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy106" type="StaticBody3D" parent="Ground"]
+position = Vector3(138.590, 0.000, -148.521)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.185, 0.040, 30.331)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy107" type="StaticBody3D" parent="Ground"]
+position = Vector3(134.071, 0.000, -109.664)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.219, 0.040, 28.234)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy108" type="StaticBody3D" parent="Ground"]
+position = Vector3(135.272, 0.000, -80.478)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.275, 0.040, 26.482)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy109" type="StaticBody3D" parent="Ground"]
+position = Vector3(136.006, 0.000, -44.767)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.784, 0.040, 29.540)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy110" type="StaticBody3D" parent="Ground"]
+position = Vector3(137.944, 0.000, -9.776)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.264, 0.040, 29.572)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy111" type="StaticBody3D" parent="Ground"]
+position = Vector3(137.732, 0.000, 23.420)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.705, 0.040, 27.334)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy112" type="StaticBody3D" parent="Ground"]
+position = Vector3(139.818, 0.000, 56.104)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.171, 0.040, 28.991)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy113" type="StaticBody3D" parent="Ground"]
+position = Vector3(137.642, 0.000, 89.735)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.845, 0.040, 29.079)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy114" type="StaticBody3D" parent="Ground"]
+position = Vector3(184.368, 0.000, -314.113)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.077, 0.040, 27.680)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy115" type="StaticBody3D" parent="Ground"]
+position = Vector3(182.865, 0.000, -279.418)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.672, 0.040, 26.425)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy116" type="StaticBody3D" parent="Ground"]
+position = Vector3(184.513, 0.000, -245.322)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.165, 0.040, 29.390)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy117" type="StaticBody3D" parent="Ground"]
+position = Vector3(185.009, 0.000, -215.460)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.660, 0.040, 26.787)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy118" type="StaticBody3D" parent="Ground"]
+position = Vector3(182.346, 0.000, -181.761)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.895, 0.040, 28.024)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy119" type="StaticBody3D" parent="Ground"]
+position = Vector3(180.211, 0.000, -145.605)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.440, 0.040, 26.087)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy120" type="StaticBody3D" parent="Ground"]
+position = Vector3(184.875, 0.000, -111.239)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.220, 0.040, 28.095)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy121" type="StaticBody3D" parent="Ground"]
+position = Vector3(184.705, 0.000, -78.126)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.326, 0.040, 27.406)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy122" type="StaticBody3D" parent="Ground"]
+position = Vector3(181.138, 0.000, -43.815)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.060, 0.040, 30.673)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy123" type="StaticBody3D" parent="Ground"]
+position = Vector3(184.539, 0.000, -9.128)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.179, 0.040, 26.007)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy124" type="StaticBody3D" parent="Ground"]
+position = Vector3(187.000, 0.000, 25.477)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.179, 0.040, 30.229)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy125" type="StaticBody3D" parent="Ground"]
+position = Vector3(181.591, 0.000, 59.057)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.324, 0.040, 29.714)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy126" type="StaticBody3D" parent="Ground"]
+position = Vector3(181.532, 0.000, 93.568)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.673, 0.040, 29.628)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy127" type="StaticBody3D" parent="Ground"]
+position = Vector3(232.805, 0.000, -314.722)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.417, 0.040, 29.640)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy128" type="StaticBody3D" parent="Ground"]
+position = Vector3(228.399, 0.000, -279.855)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.430, 0.040, 26.360)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy129" type="StaticBody3D" parent="Ground"]
+position = Vector3(231.378, 0.000, -247.924)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.742, 0.040, 26.407)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy130" type="StaticBody3D" parent="Ground"]
+position = Vector3(226.298, 0.000, -212.016)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.479, 0.040, 28.866)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy131" type="StaticBody3D" parent="Ground"]
+position = Vector3(230.738, 0.000, -182.409)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.240, 0.040, 30.445)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy132" type="StaticBody3D" parent="Ground"]
+position = Vector3(227.149, 0.000, -148.755)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.559, 0.040, 30.262)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy133" type="StaticBody3D" parent="Ground"]
+position = Vector3(231.578, 0.000, -109.415)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(43.410, 0.040, 28.836)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy134" type="StaticBody3D" parent="Ground"]
+position = Vector3(226.206, 0.000, -80.682)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.039, 0.040, 29.227)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy135" type="StaticBody3D" parent="Ground"]
+position = Vector3(227.049, 0.000, -41.038)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.247, 0.040, 28.823)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy136" type="StaticBody3D" parent="Ground"]
+position = Vector3(230.263, 0.000, -11.093)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.831, 0.040, 28.238)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy137" type="StaticBody3D" parent="Ground"]
+position = Vector3(227.795, 0.000, 23.821)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.171, 0.040, 26.307)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy138" type="StaticBody3D" parent="Ground"]
+position = Vector3(227.133, 0.000, 55.955)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.905, 0.040, 27.870)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy139" type="StaticBody3D" parent="Ground"]
+position = Vector3(228.680, 0.000, 92.737)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.361, 0.040, 26.676)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy140" type="StaticBody3D" parent="Ground"]
+position = Vector3(272.561, 0.000, -317.454)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.649, 0.040, 26.596)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy141" type="StaticBody3D" parent="Ground"]
+position = Vector3(275.527, 0.000, -283.722)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.282, 0.040, 27.986)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy142" type="StaticBody3D" parent="Ground"]
+position = Vector3(277.127, 0.000, -246.022)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.112, 0.040, 27.573)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy143" type="StaticBody3D" parent="Ground"]
+position = Vector3(273.591, 0.000, -211.733)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.858, 0.040, 27.661)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy144" type="StaticBody3D" parent="Ground"]
+position = Vector3(278.311, 0.000, -180.279)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.523, 0.040, 29.157)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy145" type="StaticBody3D" parent="Ground"]
+position = Vector3(277.961, 0.000, -147.905)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.829, 0.040, 28.212)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy146" type="StaticBody3D" parent="Ground"]
+position = Vector3(279.697, 0.000, -110.342)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.655, 0.040, 26.132)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy147" type="StaticBody3D" parent="Ground"]
+position = Vector3(272.409, 0.000, -78.427)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.596, 0.040, 29.262)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy148" type="StaticBody3D" parent="Ground"]
+position = Vector3(275.364, 0.000, -46.525)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.132, 0.040, 27.722)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy149" type="StaticBody3D" parent="Ground"]
+position = Vector3(277.640, 0.000, -7.800)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(39.302, 0.040, 26.247)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy150" type="StaticBody3D" parent="Ground"]
+position = Vector3(275.429, 0.000, 23.142)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.437, 0.040, 29.669)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy151" type="StaticBody3D" parent="Ground"]
+position = Vector3(274.729, 0.000, 60.720)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.125, 0.040, 26.940)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy152" type="StaticBody3D" parent="Ground"]
+position = Vector3(279.696, 0.000, 94.980)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.746, 0.040, 28.978)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy153" type="StaticBody3D" parent="Ground"]
+position = Vector3(320.783, 0.000, -316.103)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(41.418, 0.040, 30.631)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy154" type="StaticBody3D" parent="Ground"]
+position = Vector3(325.201, 0.000, -283.528)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.529, 0.040, 27.834)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy155" type="StaticBody3D" parent="Ground"]
+position = Vector3(325.535, 0.000, -250.596)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.749, 0.040, 27.546)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy156" type="StaticBody3D" parent="Ground"]
+position = Vector3(321.102, 0.000, -213.965)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(38.589, 0.040, 28.944)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy157" type="StaticBody3D" parent="Ground"]
+position = Vector3(319.454, 0.000, -182.643)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.019, 0.040, 30.153)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy158" type="StaticBody3D" parent="Ground"]
+position = Vector3(324.813, 0.000, -143.585)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.271, 0.040, 27.106)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy159" type="StaticBody3D" parent="Ground"]
+position = Vector3(325.483, 0.000, -110.933)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(40.587, 0.040, 28.971)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy160" type="StaticBody3D" parent="Ground"]
+position = Vector3(325.363, 0.000, -79.993)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.978, 0.040, 26.641)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy161" type="StaticBody3D" parent="Ground"]
+position = Vector3(318.161, 0.000, -41.301)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(37.676, 0.040, 27.158)
+color = Color(0.466, 0.523, 0.194, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy162" type="StaticBody3D" parent="Ground"]
+position = Vector3(319.773, 0.000, -12.632)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.913, 0.040, 27.921)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy163" type="StaticBody3D" parent="Ground"]
+position = Vector3(324.242, 0.000, 26.117)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(42.395, 0.040, 27.131)
+color = Color(0.459, 0.548, 0.247, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy164" type="StaticBody3D" parent="Ground"]
+position = Vector3(320.961, 0.000, 59.526)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.376, 0.040, 27.613)
+color = Color(0.554, 0.547, 0.223, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Paddy165" type="StaticBody3D" parent="Ground"]
+position = Vector3(323.226, 0.000, 92.822)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(36.023, 0.040, 26.563)
+color = Color(0.380, 0.468, 0.177, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
 
 [node name="GoalPost1" type="StaticBody3D" parent="Props"]
 position = Vector3(-3.600, 0.000, -35.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.120, 2.400, 0.120)
-color = Color(0.950, 0.950, 0.920, 1)
+color = Color(0.894, 0.855, 0.792, 1)
+contact_spread = 0.25
 
 [node name="GoalPost2" type="StaticBody3D" parent="Props"]
 position = Vector3(3.600, 0.000, -35.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.120, 2.400, 0.120)
-color = Color(0.950, 0.950, 0.920, 1)
+color = Color(0.894, 0.855, 0.792, 1)
+contact_spread = 0.25
 
 [node name="GoalBar1" type="StaticBody3D" parent="Props"]
 position = Vector3(0.000, 2.340, -35.500)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(7.300, 0.120, 0.120)
-color = Color(0.950, 0.950, 0.920, 1)
+color = Color(0.894, 0.855, 0.792, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="GoalPost3" type="StaticBody3D" parent="Props"]
 position = Vector3(-3.600, 0.000, 19.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.120, 2.400, 0.120)
-color = Color(0.950, 0.950, 0.920, 1)
+color = Color(0.894, 0.855, 0.792, 1)
+contact_spread = 0.25
 
 [node name="GoalPost4" type="StaticBody3D" parent="Props"]
 position = Vector3(3.600, 0.000, 19.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.120, 2.400, 0.120)
-color = Color(0.950, 0.950, 0.920, 1)
+color = Color(0.894, 0.855, 0.792, 1)
+contact_spread = 0.25
 
 [node name="GoalBar2" type="StaticBody3D" parent="Props"]
 position = Vector3(0.000, 2.340, 19.500)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(7.300, 0.120, 0.120)
-color = Color(0.950, 0.950, 0.920, 1)
+color = Color(0.894, 0.855, 0.792, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="School1" type="StaticBody3D" parent="Props"]
 position = Vector3(0.000, 0.000, 36.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(46.000, 4.200, 9.000)
-color = Color(0.900, 0.840, 0.600, 1)
+color = Color(0.917, 0.769, 0.608, 1)
+contact_spread = 1.40
 
 [node name="SchoolRoof1" type="StaticBody3D" parent="Props"]
 position = Vector3(0.000, 4.200, 36.000)
@@ -128,692 +1768,720 @@ rotation = Vector3(0, 1.5708, 0)
 script = ExtResource("2_block")
 kind = 3
 size = Vector3(10.000, 1.600, 47.000)
-color = Color(0.580, 0.270, 0.200, 1)
+color = Color(0.651, 0.357, 0.243, 1)
+contact_shadow = false
 
 [node name="Veranda1" type="StaticBody3D" parent="Props"]
 position = Vector3(0.000, 0.000, 31.200)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(46.000, 0.300, 1.800)
-color = Color(0.700, 0.660, 0.600, 1)
+color = Color(0.682, 0.642, 0.606, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Hut1" type="StaticBody3D" parent="Props"]
 position = Vector3(-56.000, 0.000, -18.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(6.000, 2.800, 5.000)
-color = Color(0.620, 0.480, 0.340, 1)
+color = Color(0.773, 0.542, 0.409, 1)
+contact_spread = 1.00
 
 [node name="HutRoof1" type="StaticBody3D" parent="Props"]
 position = Vector3(-56.000, 2.800, -18.000)
 script = ExtResource("2_block")
 kind = 3
 size = Vector3(6.800, 1.800, 5.600)
-color = Color(0.560, 0.580, 0.620, 1)
+color = Color(0.504, 0.298, 0.232, 1)
+contact_shadow = false
 
 [node name="Hut2" type="StaticBody3D" parent="Props"]
 position = Vector3(-52.000, 0.000, -2.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(6.000, 2.800, 5.000)
-color = Color(0.620, 0.480, 0.340, 1)
+color = Color(0.773, 0.542, 0.409, 1)
+contact_spread = 1.00
 
 [node name="HutRoof2" type="StaticBody3D" parent="Props"]
 position = Vector3(-52.000, 2.800, -2.000)
 script = ExtResource("2_block")
 kind = 3
 size = Vector3(6.800, 1.800, 5.600)
-color = Color(0.560, 0.580, 0.620, 1)
+color = Color(0.530, 0.488, 0.473, 1)
+contact_shadow = false
 
 [node name="Hut3" type="StaticBody3D" parent="Props"]
 position = Vector3(-58.000, 0.000, 12.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(6.000, 2.800, 5.000)
-color = Color(0.620, 0.480, 0.340, 1)
+color = Color(0.773, 0.542, 0.409, 1)
+contact_spread = 1.00
 
 [node name="HutRoof3" type="StaticBody3D" parent="Props"]
 position = Vector3(-58.000, 2.800, 12.000)
 script = ExtResource("2_block")
 kind = 3
 size = Vector3(6.800, 1.800, 5.600)
-color = Color(0.560, 0.580, 0.620, 1)
+color = Color(0.530, 0.488, 0.473, 1)
+contact_shadow = false
 
 [node name="Hut4" type="StaticBody3D" parent="Props"]
 position = Vector3(-47.000, 0.000, 22.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(6.000, 2.800, 5.000)
-color = Color(0.620, 0.480, 0.340, 1)
+color = Color(0.773, 0.542, 0.409, 1)
+contact_spread = 1.00
 
 [node name="HutRoof4" type="StaticBody3D" parent="Props"]
 position = Vector3(-47.000, 2.800, 22.000)
 script = ExtResource("2_block")
 kind = 3
 size = Vector3(6.800, 1.800, 5.600)
-color = Color(0.560, 0.580, 0.620, 1)
+color = Color(0.504, 0.298, 0.232, 1)
+contact_shadow = false
 
 [node name="Haystack1" type="StaticBody3D" parent="Props"]
 position = Vector3(46.000, 0.000, -14.000)
 script = ExtResource("2_block")
 kind = 2
 size = Vector3(3.400, 3.800, 3.400)
-color = Color(0.820, 0.680, 0.320, 1)
+color = Color(0.930, 0.722, 0.507, 1)
+contact_spread = 0.90
 
 [node name="Haystack2" type="StaticBody3D" parent="Props"]
 position = Vector3(51.000, 0.000, -6.000)
 script = ExtResource("2_block")
 kind = 2
 size = Vector3(3.400, 3.800, 3.400)
-color = Color(0.820, 0.680, 0.320, 1)
+color = Color(0.930, 0.722, 0.507, 1)
+contact_spread = 0.90
 
 [node name="Haystack3" type="StaticBody3D" parent="Props"]
 position = Vector3(44.000, 0.000, 2.000)
 script = ExtResource("2_block")
 kind = 2
 size = Vector3(3.400, 3.800, 3.400)
-color = Color(0.820, 0.680, 0.320, 1)
+color = Color(0.930, 0.722, 0.507, 1)
+contact_spread = 0.90
 
 [node name="Haystack4" type="StaticBody3D" parent="Props"]
 position = Vector3(55.000, 0.000, 6.000)
 script = ExtResource("2_block")
 kind = 2
 size = Vector3(3.400, 3.800, 3.400)
-color = Color(0.820, 0.680, 0.320, 1)
+color = Color(0.930, 0.722, 0.507, 1)
+contact_spread = 0.90
 
 [node name="FencePost1" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, -30.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost2" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, -27.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost3" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, -25.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost4" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, -22.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost5" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, -20.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost6" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, -17.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost7" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, -15.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost8" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, -12.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost9" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, -10.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost10" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, -7.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost11" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, -5.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost12" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, -2.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost13" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, 0.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost14" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, 2.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost15" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, 5.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost16" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, 7.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost17" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, 10.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost18" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, 12.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost19" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, 15.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost20" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, 17.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FencePost21" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.000, 20.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.100, 1.300, 0.100)
-color = Color(0.620, 0.550, 0.320, 1)
+color = Color(0.784, 0.651, 0.390, 1)
 has_collision = false
+contact_spread = 0.20
 
 [node name="FenceRail1" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 0.500, -5.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(0.060, 0.060, 50.000)
-color = Color(0.660, 0.600, 0.360, 1)
+color = Color(0.812, 0.669, 0.422, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="FenceRail2" type="StaticBody3D" parent="Props"]
 position = Vector3(-42.000, 1.050, -5.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(0.060, 0.060, 50.000)
-color = Color(0.660, 0.600, 0.360, 1)
+color = Color(0.812, 0.669, 0.422, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Pole1" type="StaticBody3D" parent="Props"]
 position = Vector3(72.000, 0.000, -120.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.280, 9.500, 0.280)
-color = Color(0.600, 0.600, 0.580, 1)
+color = Color(0.682, 0.642, 0.606, 1)
+contact_spread = 0.40
 
 [node name="Pole2" type="StaticBody3D" parent="Props"]
 position = Vector3(72.000, 0.000, -88.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.280, 9.500, 0.280)
-color = Color(0.600, 0.600, 0.580, 1)
+color = Color(0.682, 0.642, 0.606, 1)
+contact_spread = 0.40
 
 [node name="Pole3" type="StaticBody3D" parent="Props"]
 position = Vector3(72.000, 0.000, -56.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.280, 9.500, 0.280)
-color = Color(0.600, 0.600, 0.580, 1)
+color = Color(0.682, 0.642, 0.606, 1)
+contact_spread = 0.40
 
 [node name="Pole4" type="StaticBody3D" parent="Props"]
 position = Vector3(72.000, 0.000, -24.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.280, 9.500, 0.280)
-color = Color(0.600, 0.600, 0.580, 1)
+color = Color(0.682, 0.642, 0.606, 1)
+contact_spread = 0.40
 
 [node name="Pole5" type="StaticBody3D" parent="Props"]
 position = Vector3(72.000, 0.000, 8.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.280, 9.500, 0.280)
-color = Color(0.600, 0.600, 0.580, 1)
+color = Color(0.682, 0.642, 0.606, 1)
+contact_spread = 0.40
 
 [node name="Pole6" type="StaticBody3D" parent="Props"]
 position = Vector3(72.000, 0.000, 40.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.280, 9.500, 0.280)
-color = Color(0.600, 0.600, 0.580, 1)
+color = Color(0.682, 0.642, 0.606, 1)
+contact_spread = 0.40
 
 [node name="Pole7" type="StaticBody3D" parent="Props"]
 position = Vector3(72.000, 0.000, 72.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.280, 9.500, 0.280)
-color = Color(0.600, 0.600, 0.580, 1)
+color = Color(0.682, 0.642, 0.606, 1)
+contact_spread = 0.40
 
 [node name="Tree1" type="StaticBody3D" parent="Trees"]
-position = Vector3(11.226, 0.000, 69.127)
+position = Vector3(15.863, 0.000, 81.435)
 script = ExtResource("3_tree")
-kind = 1
-height = 15.33
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
+kind = 0
+height = 13.86
+leaf_color = Color(0.397, 0.430, 0.198, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="Tree2" type="StaticBody3D" parent="Trees"]
-position = Vector3(19.774, 0.000, 73.833)
+position = Vector3(24.697, 0.000, 73.090)
 script = ExtResource("3_tree")
-kind = 2
-height = 9.24
-leaf_color = Color(0.380, 0.550, 0.220, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
+kind = 0
+height = 12.03
+leaf_color = Color(0.349, 0.411, 0.184, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="Tree3" type="StaticBody3D" parent="Trees"]
-position = Vector3(34.198, 0.000, 74.976)
+position = Vector3(28.500, 0.000, 47.802)
 script = ExtResource("3_tree")
-kind = 1
-height = 12.90
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
+kind = 0
+height = 11.00
+leaf_color = Color(0.349, 0.411, 0.184, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="Tree4" type="StaticBody3D" parent="Trees"]
-position = Vector3(43.747, 0.000, 61.354)
+position = Vector3(50.961, 0.000, 71.313)
 script = ExtResource("3_tree")
-kind = 0
-height = 8.94
-leaf_color = Color(0.220, 0.380, 0.140, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
+kind = 1
+height = 11.23
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
 
 [node name="Tree5" type="StaticBody3D" parent="Trees"]
-position = Vector3(41.131, 0.000, 44.597)
+position = Vector3(66.436, 0.000, 76.393)
 script = ExtResource("3_tree")
-kind = 2
-height = 11.97
-leaf_color = Color(0.380, 0.550, 0.220, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
+kind = 1
+height = 14.42
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
 
 [node name="Tree6" type="StaticBody3D" parent="Trees"]
-position = Vector3(64.270, 0.000, 60.021)
+position = Vector3(62.183, 0.000, 56.521)
 script = ExtResource("3_tree")
-kind = 0
-height = 13.32
-leaf_color = Color(0.300, 0.460, 0.180, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
+kind = 1
+height = 14.00
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
 
 [node name="Tree7" type="StaticBody3D" parent="Trees"]
-position = Vector3(54.915, 0.000, 37.742)
+position = Vector3(75.338, 0.000, 47.017)
 script = ExtResource("3_tree")
 kind = 0
-height = 13.34
-leaf_color = Color(0.300, 0.460, 0.180, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
+height = 12.31
+leaf_color = Color(0.349, 0.411, 0.184, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="Tree8" type="StaticBody3D" parent="Trees"]
-position = Vector3(70.105, 0.000, 30.643)
-script = ExtResource("3_tree")
-kind = 0
-height = 8.26
-leaf_color = Color(0.250, 0.420, 0.160, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree9" type="StaticBody3D" parent="Trees"]
-position = Vector3(60.959, 0.000, 11.472)
-script = ExtResource("3_tree")
-kind = 0
-height = 10.95
-leaf_color = Color(0.250, 0.420, 0.160, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree10" type="StaticBody3D" parent="Trees"]
-position = Vector3(94.937, 0.000, 11.491)
-script = ExtResource("3_tree")
-kind = 2
-height = 11.89
-leaf_color = Color(0.380, 0.550, 0.220, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree11" type="StaticBody3D" parent="Trees"]
-position = Vector3(97.828, 0.000, 3.008)
-script = ExtResource("3_tree")
-kind = 1
-height = 15.26
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
-
-[node name="Tree12" type="StaticBody3D" parent="Trees"]
-position = Vector3(104.837, 0.000, -9.384)
-script = ExtResource("3_tree")
-kind = 1
-height = 15.59
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
-
-[node name="Tree13" type="StaticBody3D" parent="Trees"]
-position = Vector3(88.637, 0.000, -22.420)
-script = ExtResource("3_tree")
-kind = 0
-height = 9.19
-leaf_color = Color(0.250, 0.420, 0.160, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree14" type="StaticBody3D" parent="Trees"]
-position = Vector3(89.227, 0.000, -34.984)
-script = ExtResource("3_tree")
-kind = 1
-height = 13.90
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
-
-[node name="Tree15" type="StaticBody3D" parent="Trees"]
-position = Vector3(84.651, 0.000, -44.006)
-script = ExtResource("3_tree")
-kind = 2
-height = 9.16
-leaf_color = Color(0.380, 0.550, 0.220, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree16" type="StaticBody3D" parent="Trees"]
-position = Vector3(78.466, 0.000, -56.297)
-script = ExtResource("3_tree")
-kind = 1
-height = 12.34
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
-
-[node name="Tree17" type="StaticBody3D" parent="Trees"]
-position = Vector3(81.714, 0.000, -83.494)
-script = ExtResource("3_tree")
-kind = 1
-height = 14.53
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
-
-[node name="Tree18" type="StaticBody3D" parent="Trees"]
-position = Vector3(53.034, 0.000, -80.682)
-script = ExtResource("3_tree")
-kind = 0
-height = 8.26
-leaf_color = Color(0.300, 0.460, 0.180, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree19" type="StaticBody3D" parent="Trees"]
-position = Vector3(38.703, 0.000, -87.983)
-script = ExtResource("3_tree")
-kind = 0
-height = 12.13
-leaf_color = Color(0.300, 0.460, 0.180, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree20" type="StaticBody3D" parent="Trees"]
-position = Vector3(36.612, 0.000, -107.686)
-script = ExtResource("3_tree")
-kind = 0
-height = 9.26
-leaf_color = Color(0.220, 0.380, 0.140, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree21" type="StaticBody3D" parent="Trees"]
-position = Vector3(14.281, 0.000, -98.427)
-script = ExtResource("3_tree")
-kind = 1
-height = 15.00
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
-
-[node name="Tree22" type="StaticBody3D" parent="Trees"]
-position = Vector3(2.812, 0.000, -92.764)
-script = ExtResource("3_tree")
-kind = 1
-height = 13.22
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
-
-[node name="Tree23" type="StaticBody3D" parent="Trees"]
-position = Vector3(-7.446, 0.000, -90.921)
-script = ExtResource("3_tree")
-kind = 0
-height = 8.62
-leaf_color = Color(0.250, 0.420, 0.160, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree24" type="StaticBody3D" parent="Trees"]
-position = Vector3(-18.254, 0.000, -107.785)
-script = ExtResource("3_tree")
-kind = 0
-height = 10.98
-leaf_color = Color(0.220, 0.380, 0.140, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree25" type="StaticBody3D" parent="Trees"]
-position = Vector3(-26.498, 0.000, -85.676)
-script = ExtResource("3_tree")
-kind = 0
-height = 8.57
-leaf_color = Color(0.270, 0.400, 0.200, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree26" type="StaticBody3D" parent="Trees"]
-position = Vector3(-50.094, 0.000, -105.545)
-script = ExtResource("3_tree")
-kind = 0
-height = 8.83
-leaf_color = Color(0.300, 0.460, 0.180, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree27" type="StaticBody3D" parent="Trees"]
-position = Vector3(-57.160, 0.000, -95.055)
-script = ExtResource("3_tree")
-kind = 1
-height = 11.25
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
-
-[node name="Tree28" type="StaticBody3D" parent="Trees"]
-position = Vector3(-60.527, 0.000, -70.094)
-script = ExtResource("3_tree")
-kind = 2
-height = 11.96
-leaf_color = Color(0.380, 0.550, 0.220, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree29" type="StaticBody3D" parent="Trees"]
-position = Vector3(-62.903, 0.000, -55.391)
-script = ExtResource("3_tree")
-kind = 1
-height = 12.04
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
-
-[node name="Tree30" type="StaticBody3D" parent="Trees"]
-position = Vector3(-80.506, 0.000, -53.180)
-script = ExtResource("3_tree")
-kind = 2
-height = 10.06
-leaf_color = Color(0.380, 0.550, 0.220, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree31" type="StaticBody3D" parent="Trees"]
-position = Vector3(-82.398, 0.000, -43.566)
+position = Vector3(60.519, 0.000, 25.582)
 script = ExtResource("3_tree")
 kind = 1
 height = 11.43
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
+
+[node name="Tree9" type="StaticBody3D" parent="Trees"]
+position = Vector3(98.170, 0.000, 29.298)
+script = ExtResource("3_tree")
+kind = 2
+height = 10.49
+leaf_color = Color(0.461, 0.487, 0.205, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree10" type="StaticBody3D" parent="Trees"]
+position = Vector3(61.311, 0.000, 5.186)
+script = ExtResource("3_tree")
+kind = 1
+height = 15.71
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
+
+[node name="Tree11" type="StaticBody3D" parent="Trees"]
+position = Vector3(73.306, 0.000, 0.551)
+script = ExtResource("3_tree")
+kind = 0
+height = 10.32
+leaf_color = Color(0.397, 0.430, 0.198, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree12" type="StaticBody3D" parent="Trees"]
+position = Vector3(104.343, 0.000, -12.964)
+script = ExtResource("3_tree")
+kind = 1
+height = 14.01
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
+
+[node name="Tree13" type="StaticBody3D" parent="Trees"]
+position = Vector3(96.577, 0.000, -31.425)
+script = ExtResource("3_tree")
+kind = 1
+height = 14.65
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
+
+[node name="Tree14" type="StaticBody3D" parent="Trees"]
+position = Vector3(78.284, 0.000, -42.302)
+script = ExtResource("3_tree")
+kind = 0
+height = 11.74
+leaf_color = Color(0.333, 0.379, 0.188, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree15" type="StaticBody3D" parent="Trees"]
+position = Vector3(65.965, 0.000, -54.055)
+script = ExtResource("3_tree")
+kind = 0
+height = 9.16
+leaf_color = Color(0.349, 0.411, 0.184, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree16" type="StaticBody3D" parent="Trees"]
+position = Vector3(60.130, 0.000, -60.896)
+script = ExtResource("3_tree")
+kind = 0
+height = 12.23
+leaf_color = Color(0.397, 0.430, 0.198, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree17" type="StaticBody3D" parent="Trees"]
+position = Vector3(64.975, 0.000, -91.131)
+script = ExtResource("3_tree")
+kind = 2
+height = 9.27
+leaf_color = Color(0.461, 0.487, 0.205, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree18" type="StaticBody3D" parent="Trees"]
+position = Vector3(35.652, 0.000, -79.277)
+script = ExtResource("3_tree")
+kind = 0
+height = 9.11
+leaf_color = Color(0.333, 0.379, 0.188, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree19" type="StaticBody3D" parent="Trees"]
+position = Vector3(28.190, 0.000, -91.012)
+script = ExtResource("3_tree")
+kind = 0
+height = 11.50
+leaf_color = Color(0.333, 0.379, 0.188, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree20" type="StaticBody3D" parent="Trees"]
+position = Vector3(11.624, 0.000, -89.885)
+script = ExtResource("3_tree")
+kind = 0
+height = 8.94
+leaf_color = Color(0.349, 0.411, 0.184, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree21" type="StaticBody3D" parent="Trees"]
+position = Vector3(-3.046, 0.000, -89.966)
+script = ExtResource("3_tree")
+kind = 1
+height = 11.37
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
+
+[node name="Tree22" type="StaticBody3D" parent="Trees"]
+position = Vector3(-21.184, 0.000, -109.065)
+script = ExtResource("3_tree")
+kind = 0
+height = 8.61
+leaf_color = Color(0.349, 0.411, 0.184, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree23" type="StaticBody3D" parent="Trees"]
+position = Vector3(-31.553, 0.000, -87.829)
+script = ExtResource("3_tree")
+kind = 1
+height = 14.87
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
+
+[node name="Tree24" type="StaticBody3D" parent="Trees"]
+position = Vector3(-42.379, 0.000, -74.587)
+script = ExtResource("3_tree")
+kind = 0
+height = 8.89
+leaf_color = Color(0.349, 0.411, 0.184, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree25" type="StaticBody3D" parent="Trees"]
+position = Vector3(-59.957, 0.000, -84.502)
+script = ExtResource("3_tree")
+kind = 0
+height = 10.62
+leaf_color = Color(0.363, 0.436, 0.181, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree26" type="StaticBody3D" parent="Trees"]
+position = Vector3(-72.415, 0.000, -71.075)
+script = ExtResource("3_tree")
+kind = 0
+height = 13.81
+leaf_color = Color(0.363, 0.436, 0.181, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree27" type="StaticBody3D" parent="Trees"]
+position = Vector3(-76.720, 0.000, -54.468)
+script = ExtResource("3_tree")
+kind = 0
+height = 12.64
+leaf_color = Color(0.397, 0.430, 0.198, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree28" type="StaticBody3D" parent="Trees"]
+position = Vector3(-97.860, 0.000, -45.989)
+script = ExtResource("3_tree")
+kind = 1
+height = 13.63
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
+
+[node name="Tree29" type="StaticBody3D" parent="Trees"]
+position = Vector3(-77.842, 0.000, -22.445)
+script = ExtResource("3_tree")
+kind = 2
+height = 11.71
+leaf_color = Color(0.461, 0.487, 0.205, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
+
+[node name="Tree30" type="StaticBody3D" parent="Trees"]
+position = Vector3(-98.831, 0.000, -15.067)
+script = ExtResource("3_tree")
+kind = 1
+height = 15.46
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
+
+[node name="Tree31" type="StaticBody3D" parent="Trees"]
+position = Vector3(-72.529, 0.000, -3.488)
+script = ExtResource("3_tree")
+kind = 1
+height = 15.90
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
 
 [node name="Tree32" type="StaticBody3D" parent="Trees"]
-position = Vector3(-92.770, 0.000, -32.278)
+position = Vector3(-84.158, 0.000, 10.399)
 script = ExtResource("3_tree")
-kind = 1
-height = 13.26
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
+kind = 0
+height = 12.31
+leaf_color = Color(0.397, 0.430, 0.198, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="Tree33" type="StaticBody3D" parent="Trees"]
-position = Vector3(-98.450, 0.000, -16.730)
+position = Vector3(-84.042, 0.000, 21.035)
 script = ExtResource("3_tree")
 kind = 0
-height = 13.32
-leaf_color = Color(0.220, 0.380, 0.140, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
+height = 9.22
+leaf_color = Color(0.349, 0.411, 0.184, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="Tree34" type="StaticBody3D" parent="Trees"]
-position = Vector3(-74.823, 0.000, -2.894)
+position = Vector3(-77.675, 0.000, 27.006)
 script = ExtResource("3_tree")
-kind = 0
-height = 11.65
-leaf_color = Color(0.300, 0.460, 0.180, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
+kind = 2
+height = 11.15
+leaf_color = Color(0.461, 0.487, 0.205, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="Tree35" type="StaticBody3D" parent="Trees"]
-position = Vector3(-63.099, 0.000, 2.503)
+position = Vector3(-75.724, 0.000, 36.993)
 script = ExtResource("3_tree")
-kind = 0
-height = 9.04
-leaf_color = Color(0.250, 0.420, 0.160, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
+kind = 1
+height = 14.47
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
 
 [node name="Tree36" type="StaticBody3D" parent="Trees"]
-position = Vector3(-95.339, 0.000, 19.853)
+position = Vector3(-55.514, 0.000, 38.648)
 script = ExtResource("3_tree")
-kind = 2
-height = 9.61
-leaf_color = Color(0.380, 0.550, 0.220, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
+kind = 1
+height = 14.12
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
 
 [node name="Tree37" type="StaticBody3D" parent="Trees"]
-position = Vector3(-81.568, 0.000, 28.956)
+position = Vector3(-44.670, 0.000, 37.961)
 script = ExtResource("3_tree")
 kind = 0
-height = 8.50
-leaf_color = Color(0.270, 0.400, 0.200, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
+height = 9.86
+leaf_color = Color(0.349, 0.411, 0.184, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="Tree38" type="StaticBody3D" parent="Trees"]
-position = Vector3(-61.535, 0.000, 32.168)
+position = Vector3(-57.770, 0.000, 70.880)
 script = ExtResource("3_tree")
-kind = 1
-height = 14.26
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
+kind = 0
+height = 12.76
+leaf_color = Color(0.333, 0.379, 0.188, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="Tree39" type="StaticBody3D" parent="Trees"]
-position = Vector3(-65.631, 0.000, 51.719)
+position = Vector3(-38.619, 0.000, 60.128)
 script = ExtResource("3_tree")
-kind = 0
-height = 9.85
-leaf_color = Color(0.250, 0.420, 0.160, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
+kind = 2
+height = 10.94
+leaf_color = Color(0.461, 0.487, 0.205, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="Tree40" type="StaticBody3D" parent="Trees"]
-position = Vector3(-52.726, 0.000, 62.377)
+position = Vector3(-39.469, 0.000, 83.435)
 script = ExtResource("3_tree")
-kind = 2
-height = 9.19
-leaf_color = Color(0.380, 0.550, 0.220, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
+kind = 0
+height = 12.95
+leaf_color = Color(0.363, 0.436, 0.181, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="Tree41" type="StaticBody3D" parent="Trees"]
-position = Vector3(-33.782, 0.000, 49.703)
+position = Vector3(-18.604, 0.000, 69.316)
 script = ExtResource("3_tree")
-kind = 1
-height = 13.46
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
+kind = 0
+height = 12.13
+leaf_color = Color(0.333, 0.379, 0.188, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="Tree42" type="StaticBody3D" parent="Trees"]
-position = Vector3(-42.514, 0.000, 85.644)
-script = ExtResource("3_tree")
-kind = 0
-height = 12.07
-leaf_color = Color(0.250, 0.420, 0.160, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree43" type="StaticBody3D" parent="Trees"]
-position = Vector3(-29.513, 0.000, 89.911)
+position = Vector3(-6.986, 0.000, 84.159)
 script = ExtResource("3_tree")
 kind = 1
-height = 15.12
-leaf_color = Color(0.300, 0.450, 0.180, 1)
-trunk_color = Color(0.450, 0.360, 0.260, 1)
+height = 15.65
+leaf_color = Color(0.425, 0.463, 0.198, 1)
+trunk_color = Color(0.515, 0.382, 0.339, 1)
 
-[node name="Tree44" type="StaticBody3D" parent="Trees"]
-position = Vector3(-10.737, 0.000, 81.371)
-script = ExtResource("3_tree")
-kind = 2
-height = 9.11
-leaf_color = Color(0.380, 0.550, 0.220, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
-
-[node name="Tree45" type="StaticBody3D" parent="Trees"]
-position = Vector3(3.537, 0.000, 81.369)
+[node name="Tree43" type="StaticBody3D" parent="Trees"]
+position = Vector3(6.831, 0.000, 99.635)
 script = ExtResource("3_tree")
 kind = 0
-height = 10.44
-leaf_color = Color(0.250, 0.420, 0.160, 1)
-trunk_color = Color(0.360, 0.260, 0.180, 1)
+height = 13.50
+leaf_color = Color(0.397, 0.430, 0.198, 1)
+trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="PlayerSpot" type="Marker3D" parent="."]
 position = Vector3(-9.000, 0.000, 6.000)

@@ -4,32 +4,9 @@
 [ext_resource type="Script" path="res://src/world/props/block_prop.gd" id="2_block"]
 [ext_resource type="Script" path="res://src/world/props/tree_prop.gd" id="3_tree"]
 [ext_resource type="Resource" path="res://tuning/wind_rooftop.tres" id="4_wind"]
-
-[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
-sky_top_color = Color(0.320, 0.520, 0.780, 1)
-sky_horizon_color = Color(0.940, 0.760, 0.580, 1)
-sky_curve = 0.12
-ground_bottom_color = Color(0.300, 0.270, 0.250, 1)
-ground_horizon_color = Color(0.850, 0.720, 0.580, 1)
-sun_angle_max = 18.0
-sun_curve = 0.08
-
-[sub_resource type="Sky" id="sky"]
-sky_material = SubResource("sky_mat")
-
-[sub_resource type="Environment" id="env"]
-background_mode = 2
-sky = SubResource("sky")
-ambient_light_source = 3
-ambient_light_energy = 0.55
-reflected_light_source = 1
-tonemap_mode = 3
-tonemap_exposure = 0.85
-tonemap_white = 2.0
-fog_enabled = true
-fog_light_color = Color(0.940, 0.760, 0.580, 1)
-fog_density = 0.0035
-fog_sky_affect = 0.15
+[ext_resource type="Script" path="res://src/world/atmosphere.gd" id="5_atmo"]
+[ext_resource type="Script" path="res://src/world/props/contact_shadow.gd" id="6_contact"]
+[ext_resource type="Resource" path="res://tuning/look_rooftop.tres" id="7_look"]
 
 [node name="RooftopTown" type="Node3D" node_paths=PackedStringArray("player_spot", "rival_spot")]
 script = ExtResource("1_loc")
@@ -38,15 +15,9 @@ wind_settings = ExtResource("4_wind")
 player_spot = NodePath("PlayerSpot")
 rival_spot = NodePath("RivalSpot")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("env")
-
-[node name="Sun" type="DirectionalLight3D" parent="."]
-rotation = Vector3(-0.62, 0.6, 0)
-light_color = Color(1, 0.9, 0.76, 1)
-light_energy = 0.8
-shadow_enabled = true
-directional_shadow_max_distance = 140.0
+[node name="Atmosphere" type="Node3D" parent="."]
+script = ExtResource("5_atmo")
+settings = ExtResource("7_look")
 
 [node name="Ground" type="Node3D" parent="."]
 
@@ -59,134 +30,168 @@ position = Vector3(0.000, -1.000, 0.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(700.000, 1.000, 700.000)
-color = Color(0.387, 0.361, 0.327, 1)
+color = Color(0.482, 0.411, 0.360, 1)
 cast_shadow = false
+contact_shadow = false
 
 [node name="PlayerHouse1" type="StaticBody3D" parent="Buildings"]
 position = Vector3(0.000, 0.000, 0.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(14.000, 12.000, 14.000)
-color = Color(0.748, 0.697, 0.593, 1)
+color = Color(0.904, 0.818, 0.713, 1)
+contact_spread = 1.60
 
 [node name="Parapet1" type="StaticBody3D" parent="Buildings"]
 position = Vector3(0.000, 12.000, -6.875)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(14.000, 1.000, 0.250)
-color = Color(0.748, 0.697, 0.593, 1)
+color = Color(0.904, 0.818, 0.713, 1)
+contact_shadow = false
 
 [node name="Parapet2" type="StaticBody3D" parent="Buildings"]
 position = Vector3(0.000, 12.000, 6.875)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(14.000, 1.000, 0.250)
-color = Color(0.748, 0.697, 0.593, 1)
+color = Color(0.904, 0.818, 0.713, 1)
+contact_shadow = false
 
 [node name="Parapet3" type="StaticBody3D" parent="Buildings"]
 position = Vector3(-6.875, 12.000, 0.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(0.250, 1.000, 13.500)
-color = Color(0.748, 0.697, 0.593, 1)
+color = Color(0.904, 0.818, 0.713, 1)
+contact_shadow = false
 
 [node name="Parapet4" type="StaticBody3D" parent="Buildings"]
 position = Vector3(6.875, 12.000, 0.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(0.250, 1.000, 13.500)
-color = Color(0.748, 0.697, 0.593, 1)
+color = Color(0.904, 0.818, 0.713, 1)
+contact_shadow = false
+
+[node name="RoofFloor1" type="StaticBody3D" parent="Buildings"]
+position = Vector3(0.000, 12.000, 0.000)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(13.500, 0.030, 13.500)
+color = Color(0.828, 0.788, 0.734, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="RoofEdgeShadow1" type="MeshInstance3D" parent="Buildings"]
+position = Vector3(0.000, 12.070, 0.000)
+script = ExtResource("6_contact")
+size = Vector2(13.500, 13.500)
+spread = 1.00
+inside = true
+strength = 1.00
 
 [node name="StairRoom1" type="StaticBody3D" parent="Props"]
 position = Vector3(-4.200, 12.000, 4.200)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.600, 2.700, 3.600)
-color = Color(0.679, 0.628, 0.542, 1)
+color = Color(0.862, 0.766, 0.652, 1)
+contact_spread = 0.80
 
 [node name="StairDoor1" type="StaticBody3D" parent="Props"]
 position = Vector3(-4.200, 12.000, 2.370)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(1.000, 2.000, 0.060)
-color = Color(0.258, 0.172, 0.120, 1)
+color = Color(0.399, 0.256, 0.224, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="TankStand1" type="StaticBody3D" parent="Props"]
 position = Vector3(4.300, 12.000, 4.300)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(2.200, 0.500, 2.200)
-color = Color(0.516, 0.499, 0.473, 1)
+color = Color(0.682, 0.642, 0.606, 1)
 
 [node name="WaterTank1" type="StaticBody3D" parent="Props"]
 position = Vector3(4.300, 12.500, 4.300)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.700, 1.900, 1.700)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
+contact_shadow = false
 
 [node name="LinePole1" type="StaticBody3D" parent="Props"]
 position = Vector3(-6.000, 12.000, 0.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.080, 2.000, 0.080)
-color = Color(0.387, 0.361, 0.344, 1)
+color = Color(0.682, 0.642, 0.606, 1)
+contact_spread = 0.25
 
 [node name="LinePole2" type="StaticBody3D" parent="Props"]
 position = Vector3(-0.800, 12.000, 0.500)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.080, 2.000, 0.080)
-color = Color(0.387, 0.361, 0.344, 1)
+color = Color(0.682, 0.642, 0.606, 1)
+contact_spread = 0.25
 
 [node name="ClothesLine1" type="StaticBody3D" parent="Props"]
 position = Vector3(-3.400, 13.900, 0.500)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(5.200, 0.020, 0.020)
-color = Color(0.172, 0.172, 0.172, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 cast_shadow = false
+contact_shadow = false
 
 [node name="Cloth1" type="StaticBody3D" parent="Props"]
 position = Vector3(-5.000, 12.950, 0.500)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(0.900, 0.950, 0.030)
-color = Color(0.731, 0.215, 0.258, 1)
+color = Color(0.687, 0.432, 0.325, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Cloth2" type="StaticBody3D" parent="Props"]
 position = Vector3(-3.500, 12.950, 0.500)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(0.900, 0.950, 0.030)
-color = Color(0.172, 0.387, 0.645, 1)
+color = Color(0.397, 0.566, 0.727, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Cloth3" type="StaticBody3D" parent="Props"]
 position = Vector3(-2.000, 12.950, 0.500)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(0.900, 0.950, 0.030)
-color = Color(0.817, 0.688, 0.258, 1)
+color = Color(0.938, 0.692, 0.441, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="PlantPot1" type="StaticBody3D" parent="Props"]
 position = Vector3(-6.600, 13.000, -6.600)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.450, 0.400, 0.450)
-color = Color(0.516, 0.275, 0.189, 1)
+color = Color(0.651, 0.357, 0.243, 1)
 has_collision = false
+contact_spread = 0.30
 
 [node name="Plant1" type="StaticBody3D" parent="Props"]
 position = Vector3(-6.600, 13.650, -6.600)
 script = ExtResource("2_block")
 kind = 4
 size = Vector3(0.700, 0.600, 0.700)
-color = Color(0.206, 0.430, 0.172, 1)
+color = Color(0.366, 0.442, 0.180, 1)
 has_collision = false
 
 [node name="PlantPot2" type="StaticBody3D" parent="Props"]
@@ -194,15 +199,16 @@ position = Vector3(6.600, 13.000, -6.600)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.450, 0.400, 0.450)
-color = Color(0.516, 0.275, 0.189, 1)
+color = Color(0.651, 0.357, 0.243, 1)
 has_collision = false
+contact_spread = 0.30
 
 [node name="Plant2" type="StaticBody3D" parent="Props"]
 position = Vector3(6.600, 13.650, -6.600)
 script = ExtResource("2_block")
 kind = 4
 size = Vector3(0.700, 0.600, 0.700)
-color = Color(0.206, 0.430, 0.172, 1)
+color = Color(0.366, 0.442, 0.180, 1)
 has_collision = false
 
 [node name="PlayerSpot" type="Marker3D" parent="."]
@@ -213,56 +219,81 @@ position = Vector3(26.000, 0.000, -2.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(12.000, 15.000, 12.000)
-color = Color(0.740, 0.602, 0.568, 1)
+color = Color(0.833, 0.730, 0.655, 1)
+contact_spread = 1.60
 
 [node name="Parapet5" type="StaticBody3D" parent="Buildings"]
 position = Vector3(26.000, 15.000, -7.875)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(12.000, 1.000, 0.250)
-color = Color(0.740, 0.602, 0.568, 1)
+color = Color(0.833, 0.730, 0.655, 1)
+contact_shadow = false
 
 [node name="Parapet6" type="StaticBody3D" parent="Buildings"]
 position = Vector3(26.000, 15.000, 3.875)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(12.000, 1.000, 0.250)
-color = Color(0.740, 0.602, 0.568, 1)
+color = Color(0.833, 0.730, 0.655, 1)
+contact_shadow = false
 
 [node name="Parapet7" type="StaticBody3D" parent="Buildings"]
 position = Vector3(20.125, 15.000, -2.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(0.250, 1.000, 11.500)
-color = Color(0.740, 0.602, 0.568, 1)
+color = Color(0.833, 0.730, 0.655, 1)
+contact_shadow = false
 
 [node name="Parapet8" type="StaticBody3D" parent="Buildings"]
 position = Vector3(31.875, 15.000, -2.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(0.250, 1.000, 11.500)
-color = Color(0.740, 0.602, 0.568, 1)
+color = Color(0.833, 0.730, 0.655, 1)
+contact_shadow = false
+
+[node name="RoofFloor2" type="StaticBody3D" parent="Buildings"]
+position = Vector3(26.000, 15.000, -2.000)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.500, 0.030, 11.500)
+color = Color(0.828, 0.788, 0.734, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="RoofEdgeShadow2" type="MeshInstance3D" parent="Buildings"]
+position = Vector3(26.000, 15.070, -2.000)
+script = ExtResource("6_contact")
+size = Vector2(11.500, 11.500)
+spread = 1.00
+inside = true
+strength = 1.00
 
 [node name="StairRoom2" type="StaticBody3D" parent="Props"]
 position = Vector3(22.400, 15.000, 1.600)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.600, 3.200)
-color = Color(0.671, 0.568, 0.533, 1)
+color = Color(0.783, 0.687, 0.616, 1)
+contact_spread = 0.80
 
 [node name="TankStand2" type="StaticBody3D" parent="Props"]
 position = Vector3(29.600, 15.000, 1.600)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(2.000, 0.500, 2.000)
-color = Color(0.516, 0.499, 0.473, 1)
+color = Color(0.682, 0.642, 0.606, 1)
 
 [node name="WaterTank2" type="StaticBody3D" parent="Props"]
 position = Vector3(29.600, 15.500, 1.600)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.800, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
+contact_shadow = false
 
 [node name="RivalSpot" type="Marker3D" parent="."]
 position = Vector3(21.800, 15.000, -5.500)
@@ -272,2457 +303,2681 @@ position = Vector3(13.500, 0.000, -46.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.300, 9.000, 0.300)
-color = Color(0.473, 0.473, 0.456, 1)
+color = Color(0.682, 0.642, 0.606, 1)
+contact_spread = 0.40
 
 [node name="PoleArm1" type="StaticBody3D" parent="Props"]
 position = Vector3(13.500, 8.400, -46.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(1.800, 0.140, 0.140)
-color = Color(0.344, 0.344, 0.344, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Pole2" type="StaticBody3D" parent="Props"]
 position = Vector3(13.500, 0.000, -24.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.300, 9.000, 0.300)
-color = Color(0.473, 0.473, 0.456, 1)
+color = Color(0.682, 0.642, 0.606, 1)
+contact_spread = 0.40
 
 [node name="PoleArm2" type="StaticBody3D" parent="Props"]
 position = Vector3(13.500, 8.400, -24.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(1.800, 0.140, 0.140)
-color = Color(0.344, 0.344, 0.344, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Pole3" type="StaticBody3D" parent="Props"]
 position = Vector3(13.500, 0.000, -2.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.300, 9.000, 0.300)
-color = Color(0.473, 0.473, 0.456, 1)
+color = Color(0.682, 0.642, 0.606, 1)
+contact_spread = 0.40
 
 [node name="PoleArm3" type="StaticBody3D" parent="Props"]
 position = Vector3(13.500, 8.400, -2.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(1.800, 0.140, 0.140)
-color = Color(0.344, 0.344, 0.344, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Pole4" type="StaticBody3D" parent="Props"]
 position = Vector3(13.500, 0.000, 20.000)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(0.300, 9.000, 0.300)
-color = Color(0.473, 0.473, 0.456, 1)
+color = Color(0.682, 0.642, 0.606, 1)
+contact_spread = 0.40
 
 [node name="PoleArm4" type="StaticBody3D" parent="Props"]
 position = Vector3(13.500, 8.400, 20.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(1.800, 0.140, 0.140)
-color = Color(0.344, 0.344, 0.344, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Block1" type="StaticBody3D" parent="Buildings"]
 position = Vector3(-127.584, 0.000, -146.381)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(10.980, 9.064, 9.775)
-color = Color(0.791, 0.774, 0.740, 1)
-
-[node name="Stair1" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-130.329, 9.064, -144.426)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.791, 0.774, 0.740, 1)
-has_collision = false
-
-[node name="Block2" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-127.264, 0.000, -123.060)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.294, 13.764, 11.602)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Block3" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-127.430, 0.000, -105.342)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.128, 12.164, 12.203)
-color = Color(0.757, 0.654, 0.447, 1)
+color = Color(0.747, 0.777, 0.786, 1)
+contact_shadow = false
 
 [node name="Tank1" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-125.148, 12.164, -102.291)
+position = Vector3(-124.839, 9.064, -143.937)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
+
+[node name="Block2" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-123.060, 0.000, -128.647)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.602, 20.476, 10.801)
+color = Color(0.778, 0.765, 0.658, 1)
+contact_shadow = false
+
+[node name="Block3" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-128.846, 0.000, -107.156)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(10.301, 10.637, 10.359)
+color = Color(0.897, 0.857, 0.794, 1)
+contact_shadow = false
 
 [node name="Block4" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-127.141, 0.000, -89.238)
+position = Vector3(-123.872, 0.000, -87.720)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.659, 22.081, 13.273)
-color = Color(0.731, 0.602, 0.568, 1)
-
-[node name="Block5" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-126.976, 0.000, -72.672)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.244, 12.480, 10.237)
-color = Color(0.671, 0.636, 0.722, 1)
-
-[node name="Block6" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-128.957, 0.000, -55.248)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.525, 20.243, 10.559)
-color = Color(0.636, 0.688, 0.585, 1)
-
-[node name="Stair2" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-132.088, 20.243, -53.137)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.636, 0.688, 0.585, 1)
-has_collision = false
-
-[node name="Block7" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-125.407, 0.000, -36.414)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.807, 21.001, 10.526)
-color = Color(0.740, 0.688, 0.585, 1)
+size = Vector3(9.434, 18.747, 12.029)
+color = Color(0.560, 0.375, 0.306, 1)
+contact_shadow = false
 
 [node name="Tank2" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-122.955, 21.001, -33.782)
+position = Vector3(-121.514, 18.747, -84.712)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
-[node name="Block8" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-126.224, 0.000, -15.015)
+[node name="Block5" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-127.320, 0.000, -69.333)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.594, 19.214, 12.240)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(13.089, 21.447, 13.711)
+color = Color(0.813, 0.825, 0.815, 1)
+contact_shadow = false
 
-[node name="Block9" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-127.827, 0.000, -0.523)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.013, 14.079, 12.163)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Stair3" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-130.330, 14.079, 1.909)
+[node name="Stair1" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-130.592, 21.447, -66.590)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.619, 0.602, 0.585, 1)
+color = Color(0.773, 0.784, 0.774, 1)
 has_collision = false
+contact_shadow = false
 
-[node name="Block10" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-125.467, 0.000, 18.807)
+[node name="Block6" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-123.706, 0.000, -51.912)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.994, 26.467, 10.618)
-color = Color(0.636, 0.688, 0.585, 1)
+size = Vector3(11.542, 17.583, 11.070)
+color = Color(0.739, 0.769, 0.778, 1)
+contact_shadow = false
 
 [node name="Tank3" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-122.969, 26.467, 21.461)
+position = Vector3(-120.821, 17.583, -49.144)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
-[node name="Block11" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-125.507, 0.000, 38.173)
+[node name="Block7" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-127.442, 0.000, -34.216)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.405, 23.960, 11.313)
+color = Color(0.577, 0.386, 0.315, 1)
+contact_shadow = false
+
+[node name="Stair2" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-129.793, 23.960, -31.953)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.548, 0.367, 0.300, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block8" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-126.943, 0.000, -15.016)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.978, 11.243, 11.064)
+color = Color(0.799, 0.692, 0.618, 1)
+contact_shadow = false
+
+[node name="Stair3" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-129.437, 11.243, -12.804)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.759, 0.658, 0.587, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block9" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-124.518, 0.000, -1.076)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.793, 10.222, 13.522)
+color = Color(0.797, 0.809, 0.799, 1)
+contact_shadow = false
+
+[node name="Tank4" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-121.570, 10.222, 2.304)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block10" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-125.507, 0.000, 20.173)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(9.611, 14.400, 13.673)
-color = Color(0.740, 0.688, 0.585, 1)
+color = Color(0.745, 0.756, 0.746, 1)
+contact_shadow = false
 
-[node name="Tank4" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-123.104, 14.400, 41.591)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
-
-[node name="Block12" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-124.816, 0.000, 56.376)
+[node name="Block11" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-123.624, 0.000, 38.728)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.774, 29.117, 12.674)
-color = Color(0.740, 0.688, 0.585, 1)
-
-[node name="Stair4" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-128.260, 29.117, 58.910)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.740, 0.688, 0.585, 1)
-has_collision = false
-
-[node name="Block13" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-127.070, 0.000, 69.917)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.260, 27.129, 13.307)
-color = Color(0.731, 0.602, 0.568, 1)
+size = Vector3(12.674, 8.400, 13.799)
+color = Color(0.869, 0.831, 0.770, 1)
+contact_shadow = false
 
 [node name="Tank5" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-124.005, 27.129, 73.244)
+position = Vector3(-120.456, 8.400, 42.178)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
-[node name="Block14" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-109.852, 0.000, -144.335)
+[node name="Block12" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-125.088, 0.000, 56.168)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.682, 23.389, 10.908)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Stair5" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-112.272, 23.389, -142.154)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.619, 0.602, 0.585, 1)
-has_collision = false
-
-[node name="Block15" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-108.820, 0.000, -126.271)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.826, 23.955, 13.022)
-color = Color(0.731, 0.602, 0.568, 1)
-
-[node name="Stair6" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-111.527, 23.955, -123.667)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.731, 0.602, 0.568, 1)
-has_collision = false
-
-[node name="Block16" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-109.757, 0.000, -105.501)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.568, 19.794, 9.311)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Block17" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-107.723, 0.000, -89.504)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.607, 21.358, 9.178)
-color = Color(0.757, 0.654, 0.447, 1)
-
-[node name="Block18" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-108.544, 0.000, -69.074)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(11.389, 14.570, 10.209)
-color = Color(0.740, 0.688, 0.585, 1)
+size = Vector3(13.348, 9.711, 12.400)
+color = Color(0.934, 0.830, 0.707, 1)
+contact_shadow = false
 
 [node name="Tank6" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-105.697, 14.570, -66.522)
+position = Vector3(-121.752, 9.711, 59.268)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
-[node name="Block19" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-108.339, 0.000, -53.115)
+[node name="Block13" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-127.500, 0.000, 72.593)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.139, 11.003, 10.079)
-color = Color(0.740, 0.688, 0.585, 1)
+size = Vector3(9.795, 15.993, 11.865)
+color = Color(0.790, 0.685, 0.611, 1)
+contact_shadow = false
+
+[node name="Block14" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-108.824, 0.000, -145.258)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.486, 14.783, 13.909)
+color = Color(0.863, 0.767, 0.653, 1)
+contact_shadow = false
 
 [node name="Tank7" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-105.554, 11.003, -50.596)
+position = Vector3(-106.452, 14.783, -141.781)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
-[node name="Block20" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-109.546, 0.000, -37.752)
+[node name="Block15" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-106.577, 0.000, -125.427)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.157, 10.267, 13.349)
-color = Color(0.740, 0.688, 0.585, 1)
-
-[node name="Block21" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-109.113, 0.000, -20.299)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(11.849, 18.447, 13.814)
-color = Color(0.740, 0.688, 0.585, 1)
-
-[node name="Stair7" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-112.075, 18.447, -17.536)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.740, 0.688, 0.585, 1)
-has_collision = false
-
-[node name="Block22" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-110.443, 0.000, -1.734)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(13.369, 28.341, 13.499)
-color = Color(0.619, 0.602, 0.585, 1)
+size = Vector3(13.853, 16.740, 12.033)
+color = Color(0.882, 0.784, 0.668, 1)
+contact_shadow = false
 
 [node name="Tank8" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-107.100, 28.341, 1.640)
+position = Vector3(-103.114, 16.740, -122.419)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
-[node name="Block23" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-108.173, 0.000, 20.404)
+[node name="Block16" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-105.991, 0.000, -109.243)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.575, 12.735, 11.100)
-color = Color(0.757, 0.654, 0.447, 1)
+size = Vector3(13.985, 11.204, 12.258)
+color = Color(0.875, 0.777, 0.662, 1)
+contact_shadow = false
 
-[node name="Stair8" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-110.816, 12.735, 22.624)
+[node name="Stair4" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-109.487, 11.204, -106.791)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.757, 0.654, 0.447, 1)
+color = Color(0.831, 0.738, 0.629, 1)
 has_collision = false
+contact_shadow = false
 
-[node name="Block24" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-108.647, 0.000, 35.978)
+[node name="Block17" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-110.779, 0.000, -90.473)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.293, 21.813, 10.400)
-color = Color(0.636, 0.688, 0.585, 1)
+size = Vector3(10.243, 21.297, 13.447)
+color = Color(0.792, 0.686, 0.612, 1)
+contact_shadow = false
 
 [node name="Tank9" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-105.324, 21.813, 38.578)
+position = Vector3(-108.218, 21.297, -87.111)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
-[node name="Block25" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-105.606, 0.000, 51.766)
+[node name="Block18" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-109.480, 0.000, -71.846)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.843, 9.331, 12.336)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(12.862, 12.187, 11.086)
+color = Color(0.732, 0.695, 0.650, 1)
+contact_shadow = false
 
-[node name="Block26" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-108.213, 0.000, 71.833)
+[node name="Block19" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-107.608, 0.000, -51.057)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.019, 25.556, 10.952)
-color = Color(0.636, 0.688, 0.585, 1)
-
-[node name="Block27" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-92.921, 0.000, -141.741)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.579, 20.528, 13.049)
-color = Color(0.636, 0.688, 0.585, 1)
-
-[node name="Stair9" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-95.316, 20.528, -139.132)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.636, 0.688, 0.585, 1)
-has_collision = false
-
-[node name="Block28" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-87.728, 0.000, -127.790)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.357, 22.268, 10.653)
-color = Color(0.688, 0.533, 0.430, 1)
-
-[node name="Block29" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-90.362, 0.000, -110.526)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.477, 16.973, 9.565)
-color = Color(0.757, 0.654, 0.447, 1)
-
-[node name="Block30" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-92.167, 0.000, -90.825)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.838, 8.169, 11.615)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Block31" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-92.489, 0.000, -71.740)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.906, 12.979, 12.937)
-color = Color(0.636, 0.688, 0.585, 1)
-
-[node name="Block32" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-87.867, 0.000, -54.600)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.386, 20.774, 13.579)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Stair10" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-90.214, 20.774, -51.884)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.619, 0.602, 0.585, 1)
-has_collision = false
-
-[node name="Block33" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-90.396, 0.000, -33.853)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.883, 22.101, 9.335)
-color = Color(0.636, 0.688, 0.585, 1)
-
-[node name="Block34" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-87.422, 0.000, -18.128)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.591, 13.946, 11.791)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(11.015, 18.464, 13.505)
+color = Color(0.781, 0.792, 0.782, 1)
+contact_shadow = false
 
 [node name="Tank10" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-85.024, 13.946, -15.180)
+position = Vector3(-104.854, 18.464, -47.680)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block20" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-109.734, 0.000, -33.757)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(13.499, 13.385, 13.623)
+color = Color(0.843, 0.730, 0.651, 1)
+contact_shadow = false
+
+[node name="Block21" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-106.111, 0.000, -17.832)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.274, 12.293, 12.430)
+color = Color(0.777, 0.809, 0.818, 1)
+contact_shadow = false
+
+[node name="Tank11" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-103.043, 12.293, -14.724)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block22" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-105.173, 0.000, 2.771)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.342, 27.777, 9.223)
+color = Color(0.860, 0.768, 0.694, 1)
+contact_shadow = false
+
+[node name="Tank12" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-102.088, 27.777, 5.076)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block23" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-105.862, 0.000, 20.220)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.439, 18.388, 11.323)
+color = Color(0.775, 0.806, 0.816, 1)
+contact_shadow = false
+
+[node name="Tank13" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-102.752, 18.388, 23.051)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block24" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-110.980, 0.000, 38.534)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.066, 10.550, 13.382)
+color = Color(0.771, 0.802, 0.812, 1)
+contact_shadow = false
+
+[node name="Stair5" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-113.247, 10.550, 41.211)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.733, 0.762, 0.771, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block25" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-105.728, 0.000, 52.210)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.357, 27.619, 10.653)
+color = Color(0.852, 0.738, 0.659, 1)
+contact_shadow = false
+
+[node name="Stair6" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-108.817, 27.619, 54.341)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.809, 0.701, 0.626, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block26" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-110.526, 0.000, 73.173)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.565, 13.653, 11.804)
+color = Color(0.798, 0.713, 0.644, 1)
+contact_shadow = false
+
+[node name="Tank14" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-108.135, 13.653, 76.124)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block27" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-87.726, 0.000, -141.570)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(10.485, 9.196, 10.735)
+color = Color(0.572, 0.383, 0.313, 1)
+contact_shadow = false
+
+[node name="Tank15" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-85.104, 9.196, -138.886)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block28" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-87.141, 0.000, -126.668)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.794, 14.401, 13.277)
+color = Color(0.766, 0.754, 0.648, 1)
+contact_shadow = false
+
+[node name="Block29" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-87.688, 0.000, -107.925)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.170, 20.425, 13.289)
+color = Color(0.807, 0.794, 0.683, 1)
+contact_shadow = false
+
+[node name="Block30" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-89.178, 0.000, -87.422)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.393, 16.933, 9.591)
+color = Color(0.796, 0.755, 0.707, 1)
+contact_shadow = false
+
+[node name="Tank16" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-86.330, 16.933, -85.024)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block31" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-92.104, 0.000, -72.034)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(10.693, 22.465, 11.709)
+color = Color(0.795, 0.710, 0.642, 1)
+contact_shadow = false
+
+[node name="Stair7" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-94.777, 22.465, -69.693)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.755, 0.675, 0.610, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block32" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-89.730, 0.000, -54.081)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.578, 9.211, 11.421)
+color = Color(0.890, 0.791, 0.674, 1)
+contact_shadow = false
+
+[node name="Tank17" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-86.586, 9.211, -51.226)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block33" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-91.625, 0.000, -37.918)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(13.320, 8.847, 9.008)
+color = Color(0.770, 0.731, 0.684, 1)
+contact_spread = 1.40
+
+[node name="Block34" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-88.305, 0.000, -17.590)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(13.684, 15.052, 11.533)
+color = Color(0.809, 0.701, 0.625, 1)
+contact_spread = 1.40
+
+[node name="Tank18" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-84.884, 15.052, -14.707)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block35" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-92.104, 0.000, -0.034)
+position = Vector3(-89.417, 0.000, 2.915)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.693, 27.890, 11.709)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Tank11" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-89.431, 27.890, 2.893)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(10.700, 21.324, 11.167)
+color = Color(0.819, 0.732, 0.661, 1)
+contact_spread = 1.40
 
 [node name="Block36" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-91.129, 0.000, 18.270)
+position = Vector3(-91.815, 0.000, 19.763)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.433, 18.653, 12.578)
-color = Color(0.731, 0.602, 0.568, 1)
+size = Vector3(12.375, 9.695, 13.416)
+color = Color(0.823, 0.735, 0.664, 1)
+contact_spread = 1.40
 
-[node name="Stair11" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-93.987, 18.653, 20.785)
+[node name="Stair8" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-94.909, 9.695, 22.447)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.731, 0.602, 0.568, 1)
+color = Color(0.782, 0.698, 0.631, 1)
 has_collision = false
 
 [node name="Block37" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-90.533, 0.000, 34.761)
+position = Vector3(-91.952, 0.000, 38.300)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.146, 27.007, 9.902)
-color = Color(0.740, 0.688, 0.585, 1)
+size = Vector3(12.019, 24.600, 11.620)
+color = Color(0.821, 0.808, 0.694, 1)
+contact_shadow = false
 
 [node name="Block38" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-89.343, 0.000, 52.880)
+position = Vector3(-87.280, 0.000, 51.951)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.564, 28.051, 11.335)
-color = Color(0.757, 0.654, 0.447, 1)
+size = Vector3(11.921, 20.625, 11.476)
+color = Color(0.818, 0.805, 0.692, 1)
+contact_shadow = false
 
 [node name="Block39" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-89.960, 0.000, 71.645)
+position = Vector3(-92.299, 0.000, 72.909)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.087, 13.537, 10.959)
-color = Color(0.619, 0.602, 0.585, 1)
+size = Vector3(12.377, 21.593, 12.726)
+color = Color(0.917, 0.877, 0.812, 1)
+contact_shadow = false
 
 [node name="Block40" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-72.960, 0.000, -144.400)
+position = Vector3(-69.714, 0.000, -145.575)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.028, 17.954, 12.377)
-color = Color(0.757, 0.654, 0.447, 1)
+size = Vector3(11.449, 13.882, 10.106)
+color = Color(0.770, 0.730, 0.683, 1)
+contact_shadow = false
+
+[node name="Stair9" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-72.576, 13.882, -143.554)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.731, 0.694, 0.649, 1)
+has_collision = false
+contact_shadow = false
 
 [node name="Block41" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-72.768, 0.000, -125.544)
+position = Vector3(-72.289, 0.000, -124.183)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.752, 9.495, 12.104)
-color = Color(0.791, 0.774, 0.740, 1)
+size = Vector3(11.531, 13.010, 13.848)
+color = Color(0.810, 0.702, 0.626, 1)
+contact_shadow = false
 
-[node name="Block42" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-69.574, 0.000, -109.022)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.859, 22.133, 9.873)
-color = Color(0.740, 0.688, 0.585, 1)
-
-[node name="Stair12" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-72.289, 22.133, -107.047)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.740, 0.688, 0.585, 1)
-has_collision = false
-
-[node name="Block43" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-70.473, 0.000, -92.468)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.795, 9.574, 13.064)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Stair13" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-73.172, 9.574, -89.855)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.602, 0.671, 0.688, 1)
-has_collision = false
-
-[node name="Block44" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-72.029, 0.000, -71.557)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(13.690, 23.496, 12.801)
-color = Color(0.731, 0.602, 0.568, 1)
-
-[node name="Tank12" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-68.606, 23.496, -68.356)
+[node name="Tank19" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-69.406, 13.010, -120.721)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block42" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-73.897, 0.000, -107.759)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.466, 13.829, 12.074)
+color = Color(0.752, 0.783, 0.792, 1)
+contact_shadow = false
+
+[node name="Tank20" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-70.780, 13.829, -104.740)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block43" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-74.594, 0.000, -87.157)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(13.939, 17.661, 13.600)
+color = Color(0.922, 0.881, 0.817, 1)
+contact_shadow = false
+
+[node name="Block44" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-72.099, 0.000, -71.160)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.384, 9.061, 12.018)
+color = Color(0.859, 0.763, 0.650, 1)
+contact_spread = 1.40
+
+[node name="Tank21" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-69.253, 9.061, -68.156)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block45" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-72.125, 0.000, -51.682)
+position = Vector3(-74.719, 0.000, -54.613)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.111, 18.564, 12.933)
-color = Color(0.791, 0.774, 0.740, 1)
+size = Vector3(11.909, 19.409, 12.103)
+color = Color(0.561, 0.375, 0.307, 1)
+contact_spread = 1.40
 
-[node name="Block46" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-73.575, 0.000, -36.061)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.106, 19.931, 10.838)
-color = Color(0.671, 0.636, 0.722, 1)
-
-[node name="Block47" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-69.021, 0.000, -15.606)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(11.001, 21.080, 11.003)
-color = Color(0.757, 0.654, 0.447, 1)
-
-[node name="Stair14" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-71.772, 21.080, -13.405)
+[node name="Stair10" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-77.696, 19.409, -52.192)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.757, 0.654, 0.447, 1)
+color = Color(0.533, 0.357, 0.291, 1)
 has_collision = false
 
-[node name="Block48" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-71.471, 0.000, -1.492)
+[node name="Block46" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-74.055, 0.000, -38.419)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.487, 20.345, 11.293)
-color = Color(0.619, 0.602, 0.585, 1)
+size = Vector3(9.159, 9.948, 10.583)
+color = Color(0.811, 0.823, 0.812, 1)
+contact_spread = 1.40
 
-[node name="Stair15" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-74.843, 20.345, 0.766)
+[node name="Block47" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-71.342, 0.000, -17.211)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.619, 0.602, 0.585, 1)
+size = Vector3(9.862, 14.639, 9.746)
+color = Color(0.869, 0.776, 0.701, 1)
+contact_spread = 1.40
+
+[node name="Block48" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-71.640, 0.000, 1.163)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.619, 19.056, 11.762)
+color = Color(0.813, 0.726, 0.656, 1)
+contact_spread = 1.40
+
+[node name="Tank22" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-68.486, 19.056, 4.103)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block49" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-72.668, 0.000, 15.168)
+position = Vector3(-71.954, 0.000, 17.256)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.557, 29.231, 11.291)
-color = Color(0.619, 0.602, 0.585, 1)
+size = Vector3(9.817, 19.326, 13.448)
+color = Color(0.585, 0.392, 0.320, 1)
+contact_spread = 1.40
 
 [node name="Block50" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-73.127, 0.000, 33.548)
+position = Vector3(-73.029, 0.000, 35.321)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.290, 28.421, 10.111)
-color = Color(0.731, 0.602, 0.568, 1)
-
-[node name="Tank13" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-70.554, 28.421, 36.076)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(11.115, 27.286, 9.140)
+color = Color(0.766, 0.777, 0.767, 1)
+contact_spread = 1.40
 
 [node name="Block51" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-73.570, 0.000, 52.795)
+position = Vector3(-74.485, 0.000, 51.696)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.740, 25.390, 9.817)
-color = Color(0.671, 0.636, 0.722, 1)
+size = Vector3(12.047, 13.088, 9.077)
+color = Color(0.779, 0.791, 0.781, 1)
+contact_spread = 1.40
 
 [node name="Block52" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-71.769, 0.000, 69.111)
+position = Vector3(-73.889, 0.000, 73.953)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.227, 12.521, 12.757)
-color = Color(0.619, 0.602, 0.585, 1)
+size = Vector3(13.982, 28.267, 12.532)
+color = Color(0.731, 0.760, 0.769, 1)
+contact_shadow = false
 
-[node name="Tank14" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-69.212, 12.521, 72.300)
+[node name="Tank23" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-70.394, 28.267, 77.086)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Block53" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-55.376, 0.000, -141.728)
+position = Vector3(-53.818, 0.000, -145.872)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.217, 18.104, 12.049)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(11.375, 13.709, 13.515)
+color = Color(0.751, 0.781, 0.790, 1)
+contact_shadow = false
+
+[node name="Tank24" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-50.974, 13.709, -142.493)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
 
 [node name="Block54" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-53.069, 0.000, -123.284)
+position = Vector3(-53.208, 0.000, -127.466)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.392, 16.959, 12.597)
-color = Color(0.740, 0.688, 0.585, 1)
+size = Vector3(13.290, 12.918, 12.310)
+color = Color(0.828, 0.717, 0.640, 1)
+contact_shadow = false
+
+[node name="Stair11" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-56.531, 12.918, -125.004)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.787, 0.681, 0.608, 1)
+has_collision = false
+contact_shadow = false
 
 [node name="Block55" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-53.686, 0.000, -107.985)
+position = Vector3(-51.995, 0.000, -105.650)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.771, 15.747, 13.222)
-color = Color(0.731, 0.602, 0.568, 1)
+size = Vector3(13.466, 18.533, 13.416)
+color = Color(0.789, 0.801, 0.791, 1)
+contact_shadow = false
 
-[node name="Stair16" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-56.129, 15.747, -105.340)
+[node name="Stair12" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-55.361, 18.533, -102.967)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.731, 0.602, 0.568, 1)
+color = Color(0.750, 0.761, 0.751, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Block56" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-56.020, 0.000, -87.662)
+position = Vector3(-51.075, 0.000, -90.882)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.574, 12.846, 11.687)
-color = Color(0.791, 0.774, 0.740, 1)
-
-[node name="Stair17" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-58.913, 12.846, -85.325)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.791, 0.774, 0.740, 1)
-has_collision = false
+size = Vector3(9.408, 15.969, 12.568)
+color = Color(0.594, 0.397, 0.325, 1)
+contact_spread = 1.40
 
 [node name="Block57" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-54.679, 0.000, -72.461)
+position = Vector3(-56.766, 0.000, -70.944)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.140, 8.304, 13.383)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Tank15" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-52.394, 8.304, -69.116)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(10.682, 10.205, 12.009)
+color = Color(0.851, 0.814, 0.754, 1)
+contact_spread = 1.40
 
 [node name="Block58" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-56.304, 0.000, -53.344)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.077, 8.138, 10.156)
-color = Color(0.671, 0.636, 0.722, 1)
-
-[node name="Tank16" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-54.035, 8.138, -50.805)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
-
-[node name="Block59" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-52.047, 0.000, -33.021)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.532, 22.994, 13.606)
-color = Color(0.791, 0.774, 0.740, 1)
-
-[node name="Stair18" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-55.180, 22.994, -30.300)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.791, 0.774, 0.740, 1)
-has_collision = false
-
-[node name="Block60" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-55.965, 0.000, -17.818)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.940, 22.449, 11.375)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Stair19" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-58.449, 22.449, -15.543)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.619, 0.602, 0.585, 1)
-has_collision = false
-
-[node name="Block61" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-53.119, 0.000, 2.383)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.001, 21.903, 9.186)
-color = Color(0.757, 0.654, 0.447, 1)
-
-[node name="Stair20" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-56.119, 21.903, 4.220)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.757, 0.654, 0.447, 1)
-has_collision = false
-
-[node name="Block62" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-52.186, 0.000, 18.546)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.922, 26.343, 11.387)
-color = Color(0.731, 0.602, 0.568, 1)
-
-[node name="Block63" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-51.641, 0.000, 38.300)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.292, 21.303, 12.494)
-color = Color(0.671, 0.636, 0.722, 1)
-
-[node name="Stair21" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-54.714, 21.303, 40.798)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.671, 0.636, 0.722, 1)
-has_collision = false
-
-[node name="Block64" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-51.269, 0.000, 56.570)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.886, 19.421, 9.216)
-color = Color(0.636, 0.688, 0.585, 1)
-
-[node name="Tank17" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-48.797, 19.421, 58.874)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
-
-[node name="Block65" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-52.944, 0.000, 71.018)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.009, 14.788, 9.689)
-color = Color(0.671, 0.636, 0.722, 1)
-
-[node name="Block66" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-34.040, 0.000, -143.944)
+position = Vector3(-52.040, 0.000, -53.944)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(9.005, 17.974, 13.219)
-color = Color(0.740, 0.688, 0.585, 1)
+color = Color(0.812, 0.824, 0.813, 1)
+contact_spread = 1.40
 
-[node name="Block67" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-33.159, 0.000, -128.937)
+[node name="Block59" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-56.937, 0.000, -34.814)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.488, 11.987, 10.066)
-color = Color(0.619, 0.602, 0.585, 1)
+size = Vector3(10.066, 19.815, 10.246)
+color = Color(0.792, 0.751, 0.703, 1)
+contact_spread = 1.40
 
-[node name="Block68" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-37.211, 0.000, -108.669)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.024, 14.597, 9.170)
-color = Color(0.731, 0.602, 0.568, 1)
-
-[node name="Block69" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-33.824, 0.000, -91.207)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.454, 19.273, 12.944)
-color = Color(0.791, 0.774, 0.740, 1)
-
-[node name="Stair22" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-36.937, 19.273, -88.619)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.791, 0.774, 0.740, 1)
-has_collision = false
-
-[node name="Block70" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-37.712, 0.000, -72.128)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(11.186, 13.302, 13.859)
-color = Color(0.791, 0.774, 0.740, 1)
-
-[node name="Block71" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-33.434, 0.000, -54.543)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.751, 12.474, 10.051)
-color = Color(0.731, 0.602, 0.568, 1)
-
-[node name="Tank18" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-30.246, 12.474, -52.030)
+[node name="Tank25" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-54.421, 19.815, -32.252)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
-[node name="Block72" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-37.419, 0.000, -37.277)
+[node name="Block60" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-54.669, 0.000, -17.371)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.573, 20.132, 9.662)
-color = Color(0.731, 0.602, 0.568, 1)
+size = Vector3(9.170, 23.598, 11.061)
+color = Color(0.596, 0.399, 0.326, 1)
+contact_spread = 1.40
 
-[node name="Block73" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-34.307, 0.000, -17.279)
+[node name="Tank26" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-52.377, 23.598, -14.606)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+
+[node name="Block61" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-52.856, 0.000, 1.733)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.505, 6.268, 13.672)
-color = Color(0.636, 0.688, 0.585, 1)
+size = Vector3(12.523, 11.847, 11.187)
+color = Color(0.779, 0.791, 0.781, 1)
+contact_spread = 1.40
 
-[node name="Block74" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-36.005, 0.000, -2.316)
+[node name="Stair13" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-55.986, 11.847, 3.970)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.740, 0.751, 0.742, 1)
+has_collision = false
+
+[node name="Block62" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-51.170, 0.000, 16.988)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(13.543, 28.409, 13.750)
+color = Color(0.730, 0.759, 0.768, 1)
+contact_spread = 1.40
+
+[node name="Block63" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-55.464, 0.000, 36.067)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.150, 14.317, 10.318)
+color = Color(0.847, 0.756, 0.683, 1)
+contact_spread = 1.40
+
+[node name="Stair14" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-57.752, 14.317, 38.130)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.804, 0.718, 0.649, 1)
+has_collision = false
+
+[node name="Block64" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-51.389, 0.000, 55.693)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.101, 28.557, 12.505)
+color = Color(0.900, 0.861, 0.798, 1)
+contact_spread = 1.40
+
+[node name="Block65" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-54.005, 0.000, 69.684)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(10.702, 29.787, 11.278)
-color = Color(0.602, 0.671, 0.688, 1)
+color = Color(0.803, 0.717, 0.648, 1)
+contact_spread = 1.40
 
-[node name="Tank19" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-33.329, 29.787, 0.504)
+[node name="Stair15" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-56.680, 29.787, 71.940)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.763, 0.681, 0.615, 1)
+has_collision = false
+
+[node name="Block66" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-38.428, 0.000, -142.215)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(10.580, 17.311, 13.346)
+color = Color(0.871, 0.778, 0.703, 1)
+contact_shadow = false
+
+[node name="Tank27" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-35.783, 17.311, -138.878)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block67" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-33.919, 0.000, -127.924)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.591, 20.267, 9.136)
+color = Color(0.852, 0.761, 0.688, 1)
+contact_shadow = false
+
+[node name="Tank28" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-30.771, 20.267, -125.640)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block68" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-35.438, 0.000, -107.212)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.680, 21.501, 12.850)
+color = Color(0.809, 0.723, 0.653, 1)
+contact_shadow = false
+
+[node name="Tank29" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-32.268, 21.501, -103.999)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block69" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-33.263, 0.000, -87.291)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.421, 8.920, 13.893)
+color = Color(0.903, 0.864, 0.800, 1)
+contact_spread = 1.40
+
+[node name="Block70" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-33.941, 0.000, -74.375)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.998, 15.660, 9.689)
+color = Color(0.574, 0.385, 0.314, 1)
+contact_spread = 1.40
+
+[node name="Stair16" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-36.441, 15.660, -72.437)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.546, 0.365, 0.298, 1)
+has_collision = false
+
+[node name="Block71" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-36.420, 0.000, -54.565)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.181, 10.900, 13.593)
+color = Color(0.745, 0.707, 0.662, 1)
+contact_spread = 1.40
+
+[node name="Tank30" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-34.125, 10.900, -51.167)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+
+[node name="Block72" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-35.557, 0.000, -37.833)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.123, 13.819, 10.720)
+color = Color(0.833, 0.819, 0.704, 1)
+contact_spread = 1.40
+
+[node name="Tank31" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-32.526, 13.819, -35.153)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+
+[node name="Block73" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-36.911, 0.000, -15.111)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(10.063, 11.058, 9.135)
+color = Color(0.801, 0.760, 0.711, 1)
+contact_spread = 1.40
+
+[node name="Stair17" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-39.426, 11.058, -13.284)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.761, 0.722, 0.675, 1)
+has_collision = false
+
+[node name="Block74" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-38.752, 0.000, -1.163)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.596, 11.071, 10.964)
+color = Color(0.752, 0.782, 0.791, 1)
+contact_spread = 1.40
+
+[node name="Stair18" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-41.901, 11.071, 1.030)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.714, 0.743, 0.752, 1)
 has_collision = false
 
 [node name="Block75" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-35.886, 0.000, 15.572)
+position = Vector3(-38.965, 0.000, 19.188)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.988, 27.123, 10.580)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(11.237, 28.301, 12.717)
+color = Color(0.721, 0.750, 0.759, 1)
+contact_spread = 1.40
 
-[node name="Block76" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-38.546, 0.000, 38.081)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.896, 8.599, 12.591)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Block77" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-37.422, 0.000, 54.562)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.157, 24.941, 12.680)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Block78" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-38.026, 0.000, 73.533)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.248, 11.532, 9.267)
-color = Color(0.740, 0.688, 0.585, 1)
-
-[node name="Block79" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-19.429, 0.000, -141.473)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.352, 21.550, 11.469)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Stair23" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-22.517, 21.550, -139.179)
+[node name="Stair19" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-41.774, 28.301, 21.731)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.602, 0.671, 0.688, 1)
+color = Color(0.685, 0.713, 0.721, 1)
 has_collision = false
 
-[node name="Block80" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-17.392, 0.000, -126.025)
+[node name="Block76" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-35.414, 0.000, 33.326)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.619, 14.493, 11.150)
-color = Color(0.740, 0.688, 0.585, 1)
+size = Vector3(9.392, 22.859, 9.807)
+color = Color(0.756, 0.767, 0.757, 1)
+contact_spread = 1.40
 
-[node name="Block81" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-20.773, 0.000, -110.083)
+[node name="Block77" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-35.399, 0.000, 54.595)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.096, 17.181, 10.191)
-color = Color(0.636, 0.688, 0.585, 1)
+size = Vector3(12.623, 17.613, 9.114)
+color = Color(0.847, 0.757, 0.684, 1)
+contact_spread = 1.40
 
-[node name="Block82" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-16.935, 0.000, -90.698)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(11.678, 11.592, 9.559)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Tank20" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-14.016, 11.592, -88.308)
+[node name="Tank32" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-32.244, 17.613, 56.874)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+
+[node name="Block78" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-35.369, 0.000, 70.401)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.700, 16.183, 11.705)
+color = Color(0.800, 0.759, 0.710, 1)
+contact_spread = 1.40
+
+[node name="Block79" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-17.044, 0.000, -143.565)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(10.724, 23.442, 11.984)
+color = Color(0.784, 0.796, 0.786, 1)
+contact_shadow = false
+
+[node name="Stair20" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-19.725, 23.442, -141.168)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.745, 0.756, 0.747, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block80" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-15.824, 0.000, -127.818)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.356, 22.129, 9.597)
+color = Color(0.942, 0.837, 0.713, 1)
+contact_shadow = false
+
+[node name="Tank33" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-12.985, 22.129, -125.419)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block81" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-16.733, 0.000, -107.419)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.257, 21.987, 13.100)
+color = Color(0.814, 0.801, 0.688, 1)
+contact_spread = 1.40
+
+[node name="Tank34" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-14.419, 21.987, -104.144)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+
+[node name="Block82" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-15.980, 0.000, -92.105)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.880, 12.723, 12.125)
+color = Color(0.859, 0.821, 0.761, 1)
+contact_spread = 1.40
+
+[node name="Stair21" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-18.450, 12.723, -89.680)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.816, 0.780, 0.723, 1)
 has_collision = false
 
 [node name="Block83" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-17.793, 0.000, -74.873)
+position = Vector3(-19.305, 0.000, -70.854)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.589, 19.040, 10.484)
-color = Color(0.619, 0.602, 0.585, 1)
+size = Vector3(13.798, 12.606, 13.440)
+color = Color(0.709, 0.737, 0.746, 1)
+contact_spread = 1.40
+
+[node name="Stair22" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-22.755, 12.606, -68.166)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.673, 0.701, 0.709, 1)
+has_collision = false
 
 [node name="Block84" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-18.016, 0.000, -56.752)
+position = Vector3(-17.379, 0.000, -51.496)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.531, 14.285, 12.596)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(10.802, 18.834, 10.001)
+color = Color(0.765, 0.796, 0.805, 1)
+contact_spread = 1.40
 
-[node name="Block85" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-17.296, 0.000, -36.896)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.029, 7.237, 12.490)
-color = Color(0.791, 0.774, 0.740, 1)
-
-[node name="Tank21" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-15.039, 7.237, -33.774)
+[node name="Tank35" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-14.679, 18.834, -48.996)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+
+[node name="Block85" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-19.807, 0.000, -34.935)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.980, 8.576, 9.860)
+color = Color(0.837, 0.824, 0.708, 1)
+contact_spread = 1.40
+
+[node name="Tank36" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-17.312, 8.576, -32.470)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block86" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-19.017, 0.000, -17.414)
+position = Vector3(-20.978, 0.000, -19.251)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.272, 5.807, 9.392)
-color = Color(0.671, 0.636, 0.722, 1)
-
-[node name="Tank22" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-16.699, 5.807, -15.066)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(11.588, 5.462, 11.120)
+color = Color(0.780, 0.740, 0.692, 1)
+contact_spread = 1.40
 
 [node name="Block87" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-19.004, 0.000, 15.117)
+position = Vector3(-17.936, 0.000, 0.296)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.305, 13.090, 10.914)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(12.449, 17.597, 9.322)
+color = Color(0.870, 0.777, 0.702, 1)
+contact_spread = 1.40
 
 [node name="Block88" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-20.196, 0.000, 36.631)
+position = Vector3(-17.897, 0.000, 18.082)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.168, 19.901, 12.700)
-color = Color(0.619, 0.602, 0.585, 1)
+size = Vector3(12.325, 20.878, 9.665)
+color = Color(0.805, 0.792, 0.681, 1)
+contact_spread = 1.40
 
-[node name="Tank23" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-17.654, 19.901, 39.806)
+[node name="Tank37" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-14.816, 20.878, 20.498)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block89" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-18.927, 0.000, 55.054)
+position = Vector3(-20.741, 0.000, 34.634)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.722, 28.596, 13.794)
-color = Color(0.757, 0.654, 0.447, 1)
+size = Vector3(12.219, 21.043, 12.872)
+color = Color(0.839, 0.750, 0.677, 1)
+contact_spread = 1.40
 
-[node name="Stair24" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-21.857, 28.596, 57.813)
+[node name="Stair23" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-23.796, 21.043, 37.208)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.757, 0.654, 0.447, 1)
+color = Color(0.797, 0.712, 0.643, 1)
 has_collision = false
 
 [node name="Block90" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-15.209, 0.000, 69.193)
+position = Vector3(-19.515, 0.000, 54.749)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.761, 26.774, 11.853)
-color = Color(0.688, 0.533, 0.430, 1)
+size = Vector3(9.853, 22.332, 11.412)
+color = Color(0.547, 0.366, 0.299, 1)
+contact_spread = 1.40
 
-[node name="Stair25" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-17.649, 26.774, 71.563)
+[node name="Stair24" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-21.978, 22.332, 57.032)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.688, 0.533, 0.430, 1)
+color = Color(0.520, 0.348, 0.284, 1)
 has_collision = false
 
 [node name="Block91" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-2.283, 0.000, -141.701)
+position = Vector3(-15.198, 0.000, 70.569)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.978, 10.292, 13.939)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(11.935, 21.162, 11.868)
+color = Color(0.854, 0.740, 0.660, 1)
+contact_spread = 1.40
 
-[node name="Stair26" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-5.278, 10.292, -138.914)
+[node name="Tank38" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-12.214, 21.162, 73.536)
 script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.602, 0.671, 0.688, 1)
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block92" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-2.691, 0.000, -124.080)
+position = Vector3(-2.037, 0.000, -141.254)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.371, 23.067, 9.403)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Stair27" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-6.034, 23.067, -122.199)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.602, 0.671, 0.688, 1)
-has_collision = false
+size = Vector3(13.251, 16.534, 12.529)
+color = Color(0.865, 0.827, 0.766, 1)
+contact_shadow = false
 
 [node name="Block93" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-1.421, 0.000, -110.656)
+position = Vector3(-2.005, 0.000, -128.417)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.377, 11.346, 13.330)
-color = Color(0.688, 0.533, 0.430, 1)
+size = Vector3(10.165, 18.198, 13.486)
+color = Color(0.869, 0.772, 0.658, 1)
+contact_shadow = false
+
+[node name="Tank39" type="StaticBody3D" parent="Buildings"]
+position = Vector3(0.536, 18.198, -125.045)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
 
 [node name="Block94" type="StaticBody3D" parent="Buildings"]
-position = Vector3(0.177, 0.000, -88.479)
+position = Vector3(2.969, 0.000, -110.802)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.312, 22.700, 9.702)
-color = Color(0.740, 0.688, 0.585, 1)
-
-[node name="Tank24" type="StaticBody3D" parent="Buildings"]
-position = Vector3(2.505, 22.700, -86.053)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(9.028, 8.042, 13.336)
+color = Color(0.556, 0.372, 0.304, 1)
+contact_spread = 1.40
 
 [node name="Block95" type="StaticBody3D" parent="Buildings"]
-position = Vector3(0.176, 0.000, -69.879)
+position = Vector3(-0.763, 0.000, -89.132)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.224, 14.934, 9.360)
-color = Color(0.731, 0.602, 0.568, 1)
+size = Vector3(10.932, 23.177, 12.163)
+color = Color(0.727, 0.757, 0.765, 1)
+contact_spread = 1.40
 
-[node name="Block96" type="StaticBody3D" parent="Buildings"]
-position = Vector3(1.733, 0.000, -56.805)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.994, 5.980, 12.388)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Tank25" type="StaticBody3D" parent="Buildings"]
-position = Vector3(4.232, 5.980, -53.708)
+[node name="Tank40" type="StaticBody3D" parent="Buildings"]
+position = Vector3(1.970, 23.177, -86.091)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+
+[node name="Block96" type="StaticBody3D" parent="Buildings"]
+position = Vector3(1.744, 0.000, -74.423)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.277, 23.896, 9.024)
+color = Color(0.757, 0.787, 0.796, 1)
+contact_spread = 1.40
+
+[node name="Tank41" type="StaticBody3D" parent="Buildings"]
+position = Vector3(4.064, 23.896, -72.167)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block97" type="StaticBody3D" parent="Buildings"]
-position = Vector3(2.509, 0.000, -33.463)
+position = Vector3(-1.664, 0.000, -54.756)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.993, 5.018, 9.053)
-color = Color(0.757, 0.654, 0.447, 1)
-
-[node name="Stair28" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-0.989, 5.018, -31.652)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.757, 0.654, 0.447, 1)
-has_collision = false
+size = Vector3(11.542, 5.663, 13.392)
+color = Color(0.757, 0.718, 0.671, 1)
+contact_spread = 1.40
 
 [node name="Block98" type="StaticBody3D" parent="Buildings"]
-position = Vector3(0.150, 0.000, -20.611)
+position = Vector3(0.437, 0.000, -36.060)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.616, 5.843, 10.693)
-color = Color(0.636, 0.688, 0.585, 1)
+size = Vector3(13.684, 8.654, 11.164)
+color = Color(0.717, 0.746, 0.755, 1)
+contact_spread = 1.40
 
-[node name="Stair29" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-2.754, 5.843, -18.473)
+[node name="Stair25" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-2.984, 8.654, -33.828)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.636, 0.688, 0.585, 1)
+color = Color(0.682, 0.709, 0.717, 1)
 has_collision = false
 
 [node name="Block99" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-2.613, 0.000, 17.617)
+position = Vector3(0.150, 0.000, -16.493)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.677, 24.764, 9.520)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Stair30" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-5.033, 24.764, 19.522)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.619, 0.602, 0.585, 1)
-has_collision = false
+size = Vector3(9.461, 5.635, 9.502)
+color = Color(0.837, 0.725, 0.647, 1)
+contact_spread = 1.40
 
 [node name="Block100" type="StaticBody3D" parent="Buildings"]
-position = Vector3(0.990, 0.000, 33.798)
+position = Vector3(1.017, 0.000, 20.335)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.927, 21.711, 11.900)
-color = Color(0.740, 0.688, 0.585, 1)
+size = Vector3(10.979, 10.264, 13.568)
+color = Color(0.797, 0.756, 0.707, 1)
+contact_spread = 1.40
 
-[node name="Tank26" type="StaticBody3D" parent="Buildings"]
-position = Vector3(3.972, 21.711, 36.773)
+[node name="Block101" type="StaticBody3D" parent="Buildings"]
+position = Vector3(1.985, 0.000, 37.265)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.175, 27.328, 12.587)
+color = Color(0.873, 0.780, 0.704, 1)
+contact_spread = 1.40
+
+[node name="Tank42" type="StaticBody3D" parent="Buildings"]
+position = Vector3(4.779, 27.328, 40.412)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
-
-[node name="Block101" type="StaticBody3D" parent="Buildings"]
-position = Vector3(1.606, 0.000, 54.272)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(11.125, 15.904, 10.521)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Stair31" type="StaticBody3D" parent="Buildings"]
-position = Vector3(-1.175, 15.904, 56.376)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.602, 0.671, 0.688, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block102" type="StaticBody3D" parent="Buildings"]
-position = Vector3(0.218, 0.000, 70.485)
+position = Vector3(-0.989, 0.000, 51.213)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.124, 18.614, 9.853)
-color = Color(0.671, 0.636, 0.722, 1)
-
-[node name="Tank27" type="StaticBody3D" parent="Buildings"]
-position = Vector3(3.249, 18.614, 72.949)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(13.389, 22.801, 12.147)
+color = Color(0.909, 0.807, 0.688, 1)
+contact_spread = 1.40
 
 [node name="Block103" type="StaticBody3D" parent="Buildings"]
-position = Vector3(18.348, 0.000, -141.198)
+position = Vector3(-1.612, 0.000, 72.108)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.307, 17.178, 11.935)
-color = Color(0.688, 0.533, 0.430, 1)
+size = Vector3(13.619, 19.696, 11.198)
+color = Color(0.797, 0.784, 0.673, 1)
+contact_spread = 1.40
 
 [node name="Block104" type="StaticBody3D" parent="Buildings"]
-position = Vector3(20.746, 0.000, -105.899)
+position = Vector3(20.036, 0.000, -144.414)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.529, 17.876, 11.667)
-color = Color(0.757, 0.654, 0.447, 1)
+size = Vector3(10.788, 19.989, 13.411)
+color = Color(0.866, 0.769, 0.655, 1)
+contact_shadow = false
 
-[node name="Stair32" type="StaticBody3D" parent="Buildings"]
-position = Vector3(17.614, 17.876, -103.565)
+[node name="Stair26" type="StaticBody3D" parent="Buildings"]
+position = Vector3(17.339, 19.989, -141.732)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.757, 0.654, 0.447, 1)
+color = Color(0.822, 0.731, 0.622, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Block105" type="StaticBody3D" parent="Buildings"]
-position = Vector3(18.982, 0.000, -91.109)
+position = Vector3(18.385, 0.000, -107.036)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.317, 13.256, 12.988)
-color = Color(0.636, 0.688, 0.585, 1)
-
-[node name="Tank28" type="StaticBody3D" parent="Buildings"]
-position = Vector3(22.311, 13.256, -87.862)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(13.879, 20.665, 12.866)
+color = Color(0.853, 0.739, 0.659, 1)
+contact_spread = 1.40
 
 [node name="Block106" type="StaticBody3D" parent="Buildings"]
-position = Vector3(20.203, 0.000, -38.984)
+position = Vector3(19.534, 0.000, -70.280)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.276, 6.114, 11.779)
-color = Color(0.636, 0.688, 0.585, 1)
-
-[node name="Stair33" type="StaticBody3D" parent="Buildings"]
-position = Vector3(17.134, 6.114, -36.628)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.636, 0.688, 0.585, 1)
-has_collision = false
+size = Vector3(13.499, 18.702, 12.712)
+color = Color(0.893, 0.854, 0.792, 1)
+contact_spread = 1.40
 
 [node name="Block107" type="StaticBody3D" parent="Buildings"]
-position = Vector3(18.868, 0.000, -18.681)
+position = Vector3(20.297, 0.000, -53.784)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.163, 7.162, 13.743)
-color = Color(0.671, 0.636, 0.722, 1)
+size = Vector3(13.229, 8.432, 11.298)
+color = Color(0.852, 0.815, 0.755, 1)
+contact_spread = 1.40
 
-[node name="Tank29" type="StaticBody3D" parent="Buildings"]
-position = Vector3(21.909, 7.162, -15.246)
+[node name="Tank43" type="StaticBody3D" parent="Buildings"]
+position = Vector3(23.604, 8.432, -50.960)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block108" type="StaticBody3D" parent="Buildings"]
-position = Vector3(20.961, 0.000, 35.605)
+position = Vector3(19.765, 0.000, 19.008)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.686, 29.447, 11.789)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Stair34" type="StaticBody3D" parent="Buildings"]
-position = Vector3(17.789, 29.447, 37.963)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.619, 0.602, 0.585, 1)
-has_collision = false
+size = Vector3(9.178, 24.204, 9.556)
+color = Color(0.873, 0.776, 0.661, 1)
+contact_spread = 1.40
 
 [node name="Block109" type="StaticBody3D" parent="Buildings"]
-position = Vector3(20.270, 0.000, 51.796)
+position = Vector3(34.319, 0.000, -146.916)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.732, 16.328, 9.483)
-color = Color(0.636, 0.688, 0.585, 1)
-
-[node name="Stair35" type="StaticBody3D" parent="Buildings"]
-position = Vector3(17.587, 16.328, 53.692)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.636, 0.688, 0.585, 1)
-has_collision = false
+size = Vector3(11.413, 17.183, 10.745)
+color = Color(0.855, 0.763, 0.690, 1)
+contact_shadow = false
 
 [node name="Block110" type="StaticBody3D" parent="Buildings"]
-position = Vector3(20.621, 0.000, 71.597)
+position = Vector3(35.030, 0.000, -125.190)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.654, 9.901, 10.962)
-color = Color(0.791, 0.774, 0.740, 1)
+size = Vector3(9.593, 9.538, 10.256)
+color = Color(0.798, 0.757, 0.708, 1)
+contact_shadow = false
 
-[node name="Stair36" type="StaticBody3D" parent="Buildings"]
-position = Vector3(17.457, 9.901, 73.789)
+[node name="Tank44" type="StaticBody3D" parent="Buildings"]
+position = Vector3(37.428, 9.538, -122.626)
 script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.791, 0.774, 0.740, 1)
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Block111" type="StaticBody3D" parent="Buildings"]
-position = Vector3(37.507, 0.000, -146.447)
+position = Vector3(37.678, 0.000, -110.587)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.502, 15.005, 9.635)
-color = Color(0.619, 0.602, 0.585, 1)
+size = Vector3(12.560, 19.732, 9.253)
+color = Color(0.734, 0.696, 0.651, 1)
+contact_spread = 1.40
 
 [node name="Block112" type="StaticBody3D" parent="Buildings"]
-position = Vector3(38.301, 0.000, -127.094)
+position = Vector3(36.836, 0.000, -87.768)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.348, 14.334, 13.446)
-color = Color(0.731, 0.602, 0.568, 1)
+size = Vector3(13.227, 21.184, 12.627)
+color = Color(0.744, 0.774, 0.783, 1)
+contact_spread = 1.40
 
-[node name="Block113" type="StaticBody3D" parent="Buildings"]
-position = Vector3(35.044, 0.000, -108.747)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(11.546, 15.801, 9.384)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Block114" type="StaticBody3D" parent="Buildings"]
-position = Vector3(36.455, 0.000, -89.270)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(13.622, 13.363, 10.423)
-color = Color(0.740, 0.688, 0.585, 1)
-
-[node name="Stair37" type="StaticBody3D" parent="Buildings"]
-position = Vector3(33.050, 13.363, -87.185)
+[node name="Stair27" type="StaticBody3D" parent="Buildings"]
+position = Vector3(33.530, 21.184, -85.242)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.740, 0.688, 0.585, 1)
+color = Color(0.707, 0.735, 0.744, 1)
+has_collision = false
+
+[node name="Block113" type="StaticBody3D" parent="Buildings"]
+position = Vector3(37.187, 0.000, -73.975)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.173, 16.527, 12.152)
+color = Color(0.573, 0.384, 0.313, 1)
+contact_spread = 1.40
+
+[node name="Stair28" type="StaticBody3D" parent="Buildings"]
+position = Vector3(34.894, 16.527, -71.544)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.544, 0.364, 0.298, 1)
+has_collision = false
+
+[node name="Block114" type="StaticBody3D" parent="Buildings"]
+position = Vector3(38.678, 0.000, -54.404)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(13.277, 17.132, 10.250)
+color = Color(0.876, 0.838, 0.776, 1)
+contact_spread = 1.40
+
+[node name="Stair29" type="StaticBody3D" parent="Buildings"]
+position = Vector3(35.359, 17.132, -52.354)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.832, 0.796, 0.737, 1)
 has_collision = false
 
 [node name="Block115" type="StaticBody3D" parent="Buildings"]
-position = Vector3(37.660, 0.000, -70.118)
+position = Vector3(38.287, 0.000, -37.282)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.420, 20.406, 12.071)
-color = Color(0.636, 0.688, 0.585, 1)
+size = Vector3(13.634, 5.788, 13.058)
+color = Color(0.938, 0.833, 0.710, 1)
+contact_spread = 1.40
 
 [node name="Block116" type="StaticBody3D" parent="Buildings"]
-position = Vector3(35.128, 0.000, -54.468)
+position = Vector3(37.152, 0.000, -18.658)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.089, 5.620, 13.222)
-color = Color(0.740, 0.688, 0.585, 1)
+size = Vector3(11.719, 8.065, 12.254)
+color = Color(0.904, 0.803, 0.684, 1)
+contact_spread = 1.40
 
-[node name="Block117" type="StaticBody3D" parent="Buildings"]
-position = Vector3(35.586, 0.000, -36.854)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(13.411, 5.986, 12.747)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Stair38" type="StaticBody3D" parent="Buildings"]
-position = Vector3(32.233, 5.986, -34.305)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.619, 0.602, 0.585, 1)
-has_collision = false
-
-[node name="Block118" type="StaticBody3D" parent="Buildings"]
-position = Vector3(34.591, 0.000, -16.698)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(11.821, 9.879, 12.304)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Block119" type="StaticBody3D" parent="Buildings"]
-position = Vector3(35.087, 0.000, 18.050)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.778, 27.797, 12.933)
-color = Color(0.791, 0.774, 0.740, 1)
-
-[node name="Tank30" type="StaticBody3D" parent="Buildings"]
-position = Vector3(38.282, 27.797, 21.283)
+[node name="Tank45" type="StaticBody3D" parent="Buildings"]
+position = Vector3(40.081, 8.065, -15.594)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+
+[node name="Block117" type="StaticBody3D" parent="Buildings"]
+position = Vector3(33.187, 0.000, 18.033)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.372, 8.156, 12.235)
+color = Color(0.914, 0.874, 0.810, 1)
+contact_spread = 1.40
+
+[node name="Block118" type="StaticBody3D" parent="Buildings"]
+position = Vector3(34.126, 0.000, 37.869)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.910, 28.046, 10.349)
+color = Color(0.750, 0.761, 0.751, 1)
+contact_spread = 1.40
+
+[node name="Stair30" type="StaticBody3D" parent="Buildings"]
+position = Vector3(31.148, 28.046, 39.939)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.712, 0.723, 0.714, 1)
+has_collision = false
+
+[node name="Block119" type="StaticBody3D" parent="Buildings"]
+position = Vector3(37.852, 0.000, 55.416)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.006, 28.926, 12.616)
+color = Color(0.930, 0.826, 0.704, 1)
+contact_spread = 1.40
+
+[node name="Stair31" type="StaticBody3D" parent="Buildings"]
+position = Vector3(34.851, 28.926, 57.940)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.883, 0.785, 0.669, 1)
 has_collision = false
 
 [node name="Block120" type="StaticBody3D" parent="Buildings"]
-position = Vector3(36.729, 0.000, 34.122)
+position = Vector3(34.469, 0.000, 74.684)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.235, 8.388, 9.880)
-color = Color(0.757, 0.654, 0.447, 1)
+size = Vector3(9.840, 28.511, 12.664)
+color = Color(0.919, 0.816, 0.696, 1)
+contact_spread = 1.40
 
-[node name="Tank31" type="StaticBody3D" parent="Buildings"]
-position = Vector3(39.788, 8.388, 36.592)
+[node name="Stair32" type="StaticBody3D" parent="Buildings"]
+position = Vector3(32.009, 28.511, 77.216)
 script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.873, 0.776, 0.661, 1)
 has_collision = false
 
 [node name="Block121" type="StaticBody3D" parent="Buildings"]
-position = Vector3(33.012, 0.000, 52.396)
+position = Vector3(54.177, 0.000, -146.233)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.700, 15.217, 10.577)
-color = Color(0.688, 0.533, 0.430, 1)
-
-[node name="Stair39" type="StaticBody3D" parent="Buildings"]
-position = Vector3(30.337, 15.217, 54.511)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.688, 0.533, 0.430, 1)
-has_collision = false
+size = Vector3(9.858, 16.219, 10.826)
+color = Color(0.807, 0.699, 0.623, 1)
+contact_shadow = false
 
 [node name="Block122" type="StaticBody3D" parent="Buildings"]
-position = Vector3(34.643, 0.000, 69.339)
+position = Vector3(56.930, 0.000, -124.441)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.317, 23.872, 11.205)
-color = Color(0.636, 0.688, 0.585, 1)
-
-[node name="Tank32" type="StaticBody3D" parent="Buildings"]
-position = Vector3(36.972, 23.872, 72.140)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(9.391, 12.360, 11.297)
+color = Color(0.804, 0.718, 0.649, 1)
+contact_shadow = false
 
 [node name="Block123" type="StaticBody3D" parent="Buildings"]
-position = Vector3(55.789, 0.000, -146.621)
+position = Vector3(55.491, 0.000, -105.587)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.070, 8.087, 9.870)
-color = Color(0.636, 0.688, 0.585, 1)
+size = Vector3(13.597, 15.822, 11.518)
+color = Color(0.784, 0.679, 0.606, 1)
+contact_shadow = false
 
-[node name="Stair40" type="StaticBody3D" parent="Buildings"]
-position = Vector3(52.771, 8.087, -144.647)
+[node name="Stair33" type="StaticBody3D" parent="Buildings"]
+position = Vector3(52.092, 15.822, -103.283)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.636, 0.688, 0.585, 1)
+color = Color(0.744, 0.645, 0.575, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Block124" type="StaticBody3D" parent="Buildings"]
-position = Vector3(52.143, 0.000, -123.269)
+position = Vector3(54.273, 0.000, -89.390)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.506, 12.244, 10.635)
-color = Color(0.791, 0.774, 0.740, 1)
+size = Vector3(12.055, 16.131, 9.792)
+color = Color(0.852, 0.761, 0.688, 1)
+contact_spread = 1.40
 
-[node name="Stair41" type="StaticBody3D" parent="Buildings"]
-position = Vector3(49.266, 12.244, -121.142)
+[node name="Stair34" type="StaticBody3D" parent="Buildings"]
+position = Vector3(51.259, 16.131, -87.432)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.791, 0.774, 0.740, 1)
+color = Color(0.809, 0.723, 0.653, 1)
 has_collision = false
 
 [node name="Block125" type="StaticBody3D" parent="Buildings"]
-position = Vector3(55.247, 0.000, -105.507)
+position = Vector3(51.198, 0.000, -73.681)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.692, 9.897, 12.175)
-color = Color(0.757, 0.654, 0.447, 1)
+size = Vector3(10.212, 11.059, 11.663)
+color = Color(0.801, 0.694, 0.619, 1)
+contact_spread = 1.40
 
-[node name="Tank33" type="StaticBody3D" parent="Buildings"]
-position = Vector3(57.920, 9.897, -102.464)
+[node name="Tank46" type="StaticBody3D" parent="Buildings"]
+position = Vector3(53.751, 11.059, -70.765)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block126" type="StaticBody3D" parent="Buildings"]
-position = Vector3(51.345, 0.000, -87.130)
+position = Vector3(53.617, 0.000, -52.826)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.506, 20.474, 9.283)
-color = Color(0.731, 0.602, 0.568, 1)
-
-[node name="Tank34" type="StaticBody3D" parent="Buildings"]
-position = Vector3(54.722, 20.474, -84.809)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(9.182, 8.880, 12.365)
+color = Color(0.557, 0.373, 0.305, 1)
+contact_spread = 1.40
 
 [node name="Block127" type="StaticBody3D" parent="Buildings"]
-position = Vector3(52.488, 0.000, -72.063)
+position = Vector3(51.204, 0.000, -36.040)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.937, 21.608, 9.350)
-color = Color(0.731, 0.602, 0.568, 1)
+size = Vector3(10.284, 8.855, 12.880)
+color = Color(0.826, 0.738, 0.667, 1)
+contact_spread = 1.40
 
 [node name="Block128" type="StaticBody3D" parent="Buildings"]
-position = Vector3(55.353, 0.000, -52.056)
+position = Vector3(53.412, 0.000, -16.195)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.519, 21.100, 11.140)
-color = Color(0.731, 0.602, 0.568, 1)
+size = Vector3(10.245, 6.990, 11.191)
+color = Color(0.772, 0.784, 0.774, 1)
+contact_spread = 1.40
 
-[node name="Tank35" type="StaticBody3D" parent="Buildings"]
-position = Vector3(58.483, 21.100, -49.271)
+[node name="Tank47" type="StaticBody3D" parent="Buildings"]
+position = Vector3(55.973, 6.990, -13.397)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block129" type="StaticBody3D" parent="Buildings"]
-position = Vector3(51.208, 0.000, -35.217)
+position = Vector3(53.829, 0.000, 2.931)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.665, 7.360, 13.628)
-color = Color(0.688, 0.533, 0.430, 1)
+size = Vector3(12.833, 28.408, 12.592)
+color = Color(0.820, 0.710, 0.634, 1)
+contact_spread = 1.40
 
-[node name="Stair42" type="StaticBody3D" parent="Buildings"]
-position = Vector3(48.291, 7.360, -32.491)
+[node name="Stair35" type="StaticBody3D" parent="Buildings"]
+position = Vector3(50.620, 28.408, 5.449)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.688, 0.533, 0.430, 1)
+color = Color(0.779, 0.675, 0.602, 1)
 has_collision = false
 
 [node name="Block130" type="StaticBody3D" parent="Buildings"]
-position = Vector3(54.393, 0.000, -19.518)
+position = Vector3(54.382, 0.000, 19.771)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.201, 5.037, 10.351)
-color = Color(0.791, 0.774, 0.740, 1)
+size = Vector3(9.903, 28.154, 10.523)
+color = Color(0.800, 0.715, 0.646, 1)
+contact_spread = 1.40
 
 [node name="Block131" type="StaticBody3D" parent="Buildings"]
-position = Vector3(52.993, 0.000, 1.205)
+position = Vector3(55.962, 0.000, 33.233)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.928, 10.623, 12.524)
-color = Color(0.671, 0.636, 0.722, 1)
+size = Vector3(12.418, 24.375, 10.400)
+color = Color(0.776, 0.787, 0.777, 1)
+contact_spread = 1.40
+
+[node name="Tank48" type="StaticBody3D" parent="Buildings"]
+position = Vector3(59.067, 24.375, 35.833)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
 
 [node name="Block132" type="StaticBody3D" parent="Buildings"]
-position = Vector3(56.613, 0.000, 20.772)
+position = Vector3(52.001, 0.000, 55.989)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.460, 19.963, 10.952)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(13.714, 28.284, 9.546)
+color = Color(0.890, 0.851, 0.789, 1)
+contact_spread = 1.40
 
 [node name="Block133" type="StaticBody3D" parent="Buildings"]
-position = Vector3(52.135, 0.000, 38.308)
+position = Vector3(55.922, 0.000, 74.267)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.704, 14.737, 9.356)
-color = Color(0.731, 0.602, 0.568, 1)
+size = Vector3(12.172, 24.157, 10.296)
+color = Color(0.791, 0.685, 0.611, 1)
+contact_spread = 1.40
 
-[node name="Stair43" type="StaticBody3D" parent="Buildings"]
-position = Vector3(49.209, 14.737, 40.179)
+[node name="Tank49" type="StaticBody3D" parent="Buildings"]
+position = Vector3(58.964, 24.157, 76.841)
 script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.731, 0.602, 0.568, 1)
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block134" type="StaticBody3D" parent="Buildings"]
-position = Vector3(55.046, 0.000, 54.883)
+position = Vector3(71.047, 0.000, -145.465)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.036, 12.329, 10.323)
-color = Color(0.636, 0.688, 0.585, 1)
+size = Vector3(10.935, 17.769, 9.299)
+color = Color(0.770, 0.801, 0.810, 1)
+contact_shadow = false
 
-[node name="Tank36" type="StaticBody3D" parent="Buildings"]
-position = Vector3(57.305, 12.329, 57.463)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
-
-[node name="Block135" type="StaticBody3D" parent="Buildings"]
-position = Vector3(52.533, 0.000, 71.393)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(11.640, 10.244, 10.360)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Stair44" type="StaticBody3D" parent="Buildings"]
-position = Vector3(49.623, 10.244, 73.465)
+[node name="Stair36" type="StaticBody3D" parent="Buildings"]
+position = Vector3(68.313, 17.769, -143.605)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.619, 0.602, 0.585, 1)
+color = Color(0.731, 0.761, 0.770, 1)
 has_collision = false
+contact_shadow = false
+
+[node name="Block135" type="StaticBody3D" parent="Buildings"]
+position = Vector3(70.424, 0.000, -128.380)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.478, 14.548, 12.005)
+color = Color(0.835, 0.822, 0.706, 1)
+contact_shadow = false
+
+[node name="Stair37" type="StaticBody3D" parent="Buildings"]
+position = Vector3(67.554, 14.548, -125.979)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.793, 0.781, 0.671, 1)
+has_collision = false
+contact_shadow = false
 
 [node name="Block136" type="StaticBody3D" parent="Buildings"]
-position = Vector3(69.976, 0.000, -144.051)
+position = Vector3(71.807, 0.000, -107.218)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.421, 19.338, 10.718)
-color = Color(0.636, 0.688, 0.585, 1)
+size = Vector3(11.883, 18.776, 13.702)
+color = Color(0.819, 0.709, 0.633, 1)
+contact_shadow = false
 
-[node name="Block137" type="StaticBody3D" parent="Buildings"]
-position = Vector3(71.944, 0.000, -127.531)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(13.736, 19.723, 9.840)
-color = Color(0.636, 0.688, 0.585, 1)
-
-[node name="Tank37" type="StaticBody3D" parent="Buildings"]
-position = Vector3(75.378, 19.723, -125.071)
+[node name="Tank50" type="StaticBody3D" parent="Buildings"]
+position = Vector3(74.777, 18.776, -103.793)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block137" type="StaticBody3D" parent="Buildings"]
+position = Vector3(71.100, 0.000, -91.329)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.163, 16.289, 11.204)
+color = Color(0.586, 0.392, 0.321, 1)
+contact_spread = 1.40
+
+[node name="Tank51" type="StaticBody3D" parent="Buildings"]
+position = Vector3(74.140, 16.289, -88.528)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block138" type="StaticBody3D" parent="Buildings"]
-position = Vector3(72.231, 0.000, -105.347)
+position = Vector3(72.994, 0.000, -70.846)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.613, 21.031, 12.048)
-color = Color(0.671, 0.636, 0.722, 1)
+size = Vector3(13.541, 16.515, 10.931)
+color = Color(0.565, 0.378, 0.309, 1)
+contact_spread = 1.40
 
-[node name="Stair45" type="StaticBody3D" parent="Buildings"]
-position = Vector3(69.577, 21.031, -102.937)
+[node name="Stair38" type="StaticBody3D" parent="Buildings"]
+position = Vector3(69.609, 16.515, -68.660)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.671, 0.636, 0.722, 1)
+color = Color(0.537, 0.359, 0.294, 1)
 has_collision = false
 
 [node name="Block139" type="StaticBody3D" parent="Buildings"]
-position = Vector3(73.459, 0.000, -90.814)
+position = Vector3(72.726, 0.000, -54.759)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.948, 20.159, 13.942)
-color = Color(0.731, 0.602, 0.568, 1)
+size = Vector3(13.237, 11.524, 10.736)
+color = Color(0.775, 0.735, 0.688, 1)
+contact_spread = 1.40
 
 [node name="Block140" type="StaticBody3D" parent="Buildings"]
-position = Vector3(71.908, 0.000, -73.439)
+position = Vector3(74.654, 0.000, -36.471)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.560, 19.977, 12.287)
-color = Color(0.671, 0.636, 0.722, 1)
+size = Vector3(11.243, 16.075, 12.259)
+color = Color(0.722, 0.751, 0.760, 1)
+contact_spread = 1.40
 
-[node name="Block141" type="StaticBody3D" parent="Buildings"]
-position = Vector3(73.182, 0.000, -54.256)
+[node name="Stair39" type="StaticBody3D" parent="Buildings"]
+position = Vector3(71.844, 16.075, -34.019)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.344, 9.591, 12.734)
-color = Color(0.757, 0.654, 0.447, 1)
-
-[node name="Block142" type="StaticBody3D" parent="Buildings"]
-position = Vector3(69.950, 0.000, -35.951)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.880, 10.864, 10.920)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Tank38" type="StaticBody3D" parent="Buildings"]
-position = Vector3(72.420, 10.864, -33.221)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.686, 0.714, 0.722, 1)
 has_collision = false
 
-[node name="Block143" type="StaticBody3D" parent="Buildings"]
-position = Vector3(70.454, 0.000, -17.804)
+[node name="Block141" type="StaticBody3D" parent="Buildings"]
+position = Vector3(70.699, 0.000, -19.123)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.956, 15.335, 12.575)
-color = Color(0.791, 0.774, 0.740, 1)
+size = Vector3(9.694, 15.037, 13.176)
+color = Color(0.871, 0.774, 0.659, 1)
+contact_spread = 1.40
 
-[node name="Tank39" type="StaticBody3D" parent="Buildings"]
-position = Vector3(72.943, 15.335, -14.660)
+[node name="Tank52" type="StaticBody3D" parent="Buildings"]
+position = Vector3(73.123, 15.037, -15.829)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+
+[node name="Block142" type="StaticBody3D" parent="Buildings"]
+position = Vector3(71.969, 0.000, -2.052)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(10.280, 11.269, 12.029)
+color = Color(0.730, 0.760, 0.768, 1)
+contact_spread = 1.40
+
+[node name="Block143" type="StaticBody3D" parent="Buildings"]
+position = Vector3(69.840, 0.000, 18.569)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.306, 23.842, 10.852)
+color = Color(0.735, 0.697, 0.652, 1)
+contact_spread = 1.40
+
+[node name="Stair40" type="StaticBody3D" parent="Buildings"]
+position = Vector3(67.513, 23.842, 20.740)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.698, 0.662, 0.620, 1)
 has_collision = false
 
 [node name="Block144" type="StaticBody3D" parent="Buildings"]
-position = Vector3(71.617, 0.000, 1.174)
+position = Vector3(69.656, 0.000, 38.524)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.182, 9.210, 12.365)
-color = Color(0.671, 0.636, 0.722, 1)
-
-[node name="Tank40" type="StaticBody3D" parent="Buildings"]
-position = Vector3(73.912, 9.210, 4.265)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(12.350, 23.278, 11.501)
+color = Color(0.805, 0.719, 0.650, 1)
+contact_spread = 1.40
 
 [node name="Block145" type="StaticBody3D" parent="Buildings"]
-position = Vector3(73.946, 0.000, 15.204)
+position = Vector3(71.454, 0.000, 56.117)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.467, 25.072, 10.284)
-color = Color(0.740, 0.688, 0.585, 1)
+size = Vector3(9.661, 14.593, 11.729)
+color = Color(0.874, 0.780, 0.705, 1)
+contact_spread = 1.40
 
-[node name="Tank41" type="StaticBody3D" parent="Buildings"]
-position = Vector3(76.813, 25.072, 17.775)
+[node name="Tank53" type="StaticBody3D" parent="Buildings"]
+position = Vector3(73.869, 14.593, 59.049)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block146" type="StaticBody3D" parent="Buildings"]
-position = Vector3(69.309, 0.000, 37.382)
+position = Vector3(74.974, 0.000, 71.633)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.095, 15.665, 10.864)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Stair46" type="StaticBody3D" parent="Buildings"]
-position = Vector3(66.535, 15.665, 39.555)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.619, 0.602, 0.585, 1)
-has_collision = false
+size = Vector3(12.167, 8.662, 9.649)
+color = Color(0.873, 0.780, 0.704, 1)
+contact_spread = 1.40
 
 [node name="Block147" type="StaticBody3D" parent="Buildings"]
-position = Vector3(69.162, 0.000, 55.428)
+position = Vector3(90.596, 0.000, -144.987)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.691, 13.523, 11.035)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(11.522, 13.040, 10.137)
+color = Color(0.775, 0.806, 0.815, 1)
+contact_shadow = false
 
 [node name="Block148" type="StaticBody3D" parent="Buildings"]
-position = Vector3(74.566, 0.000, 71.668)
+position = Vector3(92.146, 0.000, -128.761)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.811, 10.261, 12.964)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(11.552, 15.019, 10.496)
+color = Color(0.906, 0.866, 0.803, 1)
+contact_shadow = false
 
-[node name="Tank42" type="StaticBody3D" parent="Buildings"]
-position = Vector3(77.269, 10.261, 74.909)
+[node name="Tank54" type="StaticBody3D" parent="Buildings"]
+position = Vector3(95.035, 15.019, -126.137)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Block149" type="StaticBody3D" parent="Buildings"]
-position = Vector3(90.740, 0.000, -143.917)
+position = Vector3(88.026, 0.000, -110.580)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.859, 18.745, 9.314)
-color = Color(0.671, 0.636, 0.722, 1)
-
-[node name="Tank43" type="StaticBody3D" parent="Buildings"]
-position = Vector3(93.955, 18.745, -141.588)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(12.698, 9.473, 13.113)
+color = Color(0.874, 0.781, 0.705, 1)
+contact_shadow = false
 
 [node name="Block150" type="StaticBody3D" parent="Buildings"]
-position = Vector3(91.102, 0.000, -127.320)
+position = Vector3(92.135, 0.000, -91.938)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.722, 8.044, 13.893)
-color = Color(0.791, 0.774, 0.740, 1)
+size = Vector3(10.318, 8.766, 13.424)
+color = Color(0.753, 0.714, 0.668, 1)
+contact_shadow = false
 
-[node name="Tank44" type="StaticBody3D" parent="Buildings"]
-position = Vector3(94.282, 8.044, -123.847)
+[node name="Tank55" type="StaticBody3D" parent="Buildings"]
+position = Vector3(94.714, 8.766, -88.582)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Block151" type="StaticBody3D" parent="Buildings"]
-position = Vector3(88.001, 0.000, -106.011)
+position = Vector3(89.839, 0.000, -70.552)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.714, 22.752, 9.546)
-color = Color(0.757, 0.654, 0.447, 1)
-
-[node name="Stair47" type="StaticBody3D" parent="Buildings"]
-position = Vector3(84.572, 22.752, -104.102)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.757, 0.654, 0.447, 1)
-has_collision = false
+size = Vector3(9.556, 12.646, 10.576)
+color = Color(0.926, 0.886, 0.821, 1)
+contact_spread = 1.40
 
 [node name="Block152" type="StaticBody3D" parent="Buildings"]
-position = Vector3(92.528, 0.000, -88.078)
+position = Vector3(87.346, 0.000, -56.972)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.389, 12.148, 12.172)
-color = Color(0.688, 0.533, 0.430, 1)
-
-[node name="Tank45" type="StaticBody3D" parent="Buildings"]
-position = Vector3(95.876, 12.148, -85.036)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(13.961, 20.663, 12.330)
+color = Color(0.567, 0.379, 0.310, 1)
+contact_spread = 1.40
 
 [node name="Block153" type="StaticBody3D" parent="Buildings"]
-position = Vector3(87.133, 0.000, -72.953)
+position = Vector3(90.884, 0.000, -38.639)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.279, 8.955, 10.935)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(11.694, 16.902, 13.649)
+color = Color(0.796, 0.783, 0.673, 1)
+contact_spread = 1.40
 
-[node name="Stair48" type="StaticBody3D" parent="Buildings"]
-position = Vector3(84.563, 8.955, -70.766)
+[node name="Stair41" type="StaticBody3D" parent="Buildings"]
+position = Vector3(87.961, 16.902, -35.909)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.602, 0.671, 0.688, 1)
+color = Color(0.756, 0.744, 0.639, 1)
 has_collision = false
 
 [node name="Block154" type="StaticBody3D" parent="Buildings"]
-position = Vector3(88.591, 0.000, -56.391)
+position = Vector3(89.848, 0.000, -15.830)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.871, 21.767, 9.497)
-color = Color(0.757, 0.654, 0.447, 1)
+size = Vector3(12.750, 8.688, 10.615)
+color = Color(0.914, 0.812, 0.692, 1)
+contact_spread = 1.40
 
-[node name="Stair49" type="StaticBody3D" parent="Buildings"]
-position = Vector3(85.623, 21.767, -54.492)
+[node name="Stair42" type="StaticBody3D" parent="Buildings"]
+position = Vector3(86.660, 8.688, -13.708)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.757, 0.654, 0.447, 1)
+color = Color(0.868, 0.771, 0.657, 1)
 has_collision = false
 
 [node name="Block155" type="StaticBody3D" parent="Buildings"]
-position = Vector3(91.373, 0.000, -33.165)
+position = Vector3(89.373, 0.000, -1.286)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.187, 18.085, 11.339)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(13.319, 23.685, 10.772)
+color = Color(0.854, 0.816, 0.756, 1)
+contact_spread = 1.40
 
-[node name="Block156" type="StaticBody3D" parent="Buildings"]
-position = Vector3(89.859, 0.000, -19.956)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(13.224, 18.848, 13.375)
-color = Color(0.731, 0.602, 0.568, 1)
-
-[node name="Stair50" type="StaticBody3D" parent="Buildings"]
-position = Vector3(86.553, 18.848, -17.281)
+[node name="Stair43" type="StaticBody3D" parent="Buildings"]
+position = Vector3(86.043, 23.685, 0.868)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.731, 0.602, 0.568, 1)
+color = Color(0.811, 0.775, 0.719, 1)
+has_collision = false
+
+[node name="Block156" type="StaticBody3D" parent="Buildings"]
+position = Vector3(90.226, 0.000, 20.132)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.525, 17.249, 10.066)
+color = Color(0.905, 0.804, 0.685, 1)
+contact_spread = 1.40
+
+[node name="Stair44" type="StaticBody3D" parent="Buildings"]
+position = Vector3(87.844, 17.249, 22.146)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.860, 0.764, 0.651, 1)
 has_collision = false
 
 [node name="Block157" type="StaticBody3D" parent="Buildings"]
-position = Vector3(90.108, 0.000, 0.895)
+position = Vector3(87.706, 0.000, 38.188)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.298, 14.506, 12.492)
-color = Color(0.671, 0.636, 0.722, 1)
+size = Vector3(12.359, 22.815, 12.565)
+color = Color(0.816, 0.802, 0.689, 1)
+contact_spread = 1.40
 
 [node name="Block158" type="StaticBody3D" parent="Buildings"]
-position = Vector3(89.317, 0.000, 18.193)
+position = Vector3(89.423, 0.000, 51.595)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.783, 15.176, 10.673)
-color = Color(0.688, 0.533, 0.430, 1)
+size = Vector3(13.808, 29.790, 11.827)
+color = Color(0.809, 0.723, 0.653, 1)
+contact_spread = 1.40
 
-[node name="Stair51" type="StaticBody3D" parent="Buildings"]
-position = Vector3(86.121, 15.176, 20.328)
+[node name="Tank56" type="StaticBody3D" parent="Buildings"]
+position = Vector3(92.875, 29.790, 54.552)
 script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.688, 0.533, 0.430, 1)
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
 
 [node name="Block159" type="StaticBody3D" parent="Buildings"]
-position = Vector3(92.084, 0.000, 35.083)
+position = Vector3(91.530, 0.000, 70.583)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.101, 21.164, 12.049)
-color = Color(0.757, 0.654, 0.447, 1)
+size = Vector3(10.493, 20.385, 12.917)
+color = Color(0.791, 0.778, 0.669, 1)
+contact_shadow = false
 
 [node name="Block160" type="StaticBody3D" parent="Buildings"]
-position = Vector3(89.529, 0.000, 53.692)
+position = Vector3(110.133, 0.000, -143.873)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.259, 20.927, 11.524)
-color = Color(0.791, 0.774, 0.740, 1)
-
-[node name="Tank46" type="StaticBody3D" parent="Buildings"]
-position = Vector3(92.594, 20.927, 56.573)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(13.566, 11.404, 13.879)
+color = Color(0.739, 0.769, 0.777, 1)
+contact_shadow = false
 
 [node name="Block161" type="StaticBody3D" parent="Buildings"]
-position = Vector3(89.344, 0.000, 70.699)
+position = Vector3(109.718, 0.000, -126.103)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.564, 26.373, 9.694)
-color = Color(0.688, 0.533, 0.430, 1)
+size = Vector3(13.497, 13.690, 10.485)
+color = Color(0.878, 0.780, 0.664, 1)
+contact_shadow = false
 
 [node name="Block162" type="StaticBody3D" parent="Buildings"]
-position = Vector3(106.211, 0.000, -146.393)
+position = Vector3(106.329, 0.000, -107.680)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.475, 12.096, 9.790)
-color = Color(0.740, 0.688, 0.585, 1)
+size = Vector3(13.312, 10.284, 10.611)
+color = Color(0.767, 0.727, 0.680, 1)
+contact_shadow = false
 
-[node name="Tank47" type="StaticBody3D" parent="Buildings"]
-position = Vector3(109.079, 12.096, -143.945)
+[node name="Block163" type="StaticBody3D" parent="Buildings"]
+position = Vector3(106.407, 0.000, -87.631)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.118, 18.153, 9.758)
+color = Color(0.603, 0.404, 0.330, 1)
+contact_shadow = false
+
+[node name="Tank57" type="StaticBody3D" parent="Buildings"]
+position = Vector3(108.686, 18.153, -85.191)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
-
-[node name="Block163" type="StaticBody3D" parent="Buildings"]
-position = Vector3(107.387, 0.000, -126.800)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(13.716, 16.157, 9.393)
-color = Color(0.688, 0.533, 0.430, 1)
-
-[node name="Stair52" type="StaticBody3D" parent="Buildings"]
-position = Vector3(103.958, 16.157, -124.922)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.688, 0.533, 0.430, 1)
-has_collision = false
+contact_shadow = false
 
 [node name="Block164" type="StaticBody3D" parent="Buildings"]
-position = Vector3(109.320, 0.000, -106.515)
+position = Vector3(108.773, 0.000, -72.190)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.431, 9.748, 11.542)
-color = Color(0.688, 0.533, 0.430, 1)
+size = Vector3(12.875, 8.428, 11.609)
+color = Color(0.861, 0.823, 0.763, 1)
+contact_shadow = false
 
 [node name="Block165" type="StaticBody3D" parent="Buildings"]
-position = Vector3(108.002, 0.000, -88.833)
+position = Vector3(105.913, 0.000, -51.164)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.928, 13.105, 12.734)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(9.938, 22.814, 9.991)
+color = Color(0.795, 0.782, 0.672, 1)
+contact_spread = 1.40
 
 [node name="Block166" type="StaticBody3D" parent="Buildings"]
-position = Vector3(110.769, 0.000, -72.215)
+position = Vector3(105.752, 0.000, -34.229)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.985, 21.267, 12.552)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(13.219, 20.107, 13.837)
+color = Color(0.884, 0.785, 0.669, 1)
+contact_spread = 1.40
 
 [node name="Block167" type="StaticBody3D" parent="Buildings"]
-position = Vector3(106.357, 0.000, -51.026)
+position = Vector3(107.291, 0.000, -15.259)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.194, 10.077, 12.167)
-color = Color(0.740, 0.688, 0.585, 1)
+size = Vector3(9.103, 11.491, 10.895)
+color = Color(0.728, 0.757, 0.766, 1)
+contact_spread = 1.40
 
-[node name="Stair53" type="StaticBody3D" parent="Buildings"]
-position = Vector3(103.558, 10.077, -48.593)
+[node name="Stair45" type="StaticBody3D" parent="Buildings"]
+position = Vector3(105.016, 11.491, -13.080)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.740, 0.688, 0.585, 1)
+color = Color(0.692, 0.720, 0.728, 1)
 has_collision = false
 
 [node name="Block168" type="StaticBody3D" parent="Buildings"]
-position = Vector3(110.540, 0.000, -34.221)
+position = Vector3(110.792, 0.000, -1.186)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.997, 16.069, 10.677)
-color = Color(0.636, 0.688, 0.585, 1)
+size = Vector3(13.330, 10.111, 9.540)
+color = Color(0.735, 0.765, 0.773, 1)
+contact_spread = 1.40
 
 [node name="Block169" type="StaticBody3D" parent="Buildings"]
-position = Vector3(109.158, 0.000, -15.463)
+position = Vector3(106.169, 0.000, 16.897)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(13.119, 8.637, 13.289)
-color = Color(0.671, 0.636, 0.722, 1)
+size = Vector3(9.334, 24.423, 10.283)
+color = Color(0.580, 0.389, 0.317, 1)
+contact_spread = 1.40
 
 [node name="Block170" type="StaticBody3D" parent="Buildings"]
-position = Vector3(106.020, 0.000, -2.414)
+position = Vector3(105.184, 0.000, 34.688)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.442, 21.778, 13.080)
-color = Color(0.731, 0.602, 0.568, 1)
+size = Vector3(12.174, 29.489, 10.797)
+color = Color(0.918, 0.816, 0.695, 1)
+contact_spread = 1.40
 
-[node name="Stair54" type="StaticBody3D" parent="Buildings"]
-position = Vector3(103.409, 21.778, 0.202)
+[node name="Stair46" type="StaticBody3D" parent="Buildings"]
+position = Vector3(102.141, 29.489, 36.848)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.731, 0.602, 0.568, 1)
+color = Color(0.872, 0.775, 0.660, 1)
 has_collision = false
 
 [node name="Block171" type="StaticBody3D" parent="Buildings"]
-position = Vector3(109.124, 0.000, 16.887)
+position = Vector3(110.877, 0.000, 52.745)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.150, 21.565, 13.678)
-color = Color(0.731, 0.602, 0.568, 1)
-
-[node name="Tank48" type="StaticBody3D" parent="Buildings"]
-position = Vector3(111.411, 21.565, 20.306)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(12.436, 9.493, 11.428)
+color = Color(0.761, 0.791, 0.800, 1)
+contact_shadow = false
 
 [node name="Block172" type="StaticBody3D" parent="Buildings"]
-position = Vector3(106.582, 0.000, 38.309)
+position = Vector3(108.785, 0.000, 73.751)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(9.240, 14.949, 13.360)
-color = Color(0.757, 0.654, 0.447, 1)
+size = Vector3(12.329, 10.820, 12.888)
+color = Color(0.821, 0.711, 0.634, 1)
+contact_shadow = false
 
-[node name="Stair55" type="StaticBody3D" parent="Buildings"]
-position = Vector3(104.272, 14.949, 40.981)
+[node name="Stair47" type="StaticBody3D" parent="Buildings"]
+position = Vector3(105.703, 10.820, 76.329)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.757, 0.654, 0.447, 1)
+color = Color(0.780, 0.675, 0.602, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Block173" type="StaticBody3D" parent="Buildings"]
-position = Vector3(105.895, 0.000, 56.383)
+position = Vector3(123.776, 0.000, -143.361)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.501, 21.096, 13.910)
-color = Color(0.757, 0.654, 0.447, 1)
+size = Vector3(10.099, 16.739, 10.808)
+color = Color(0.926, 0.822, 0.701, 1)
+contact_shadow = false
 
-[node name="Tank49" type="StaticBody3D" parent="Buildings"]
-position = Vector3(108.770, 21.096, 59.861)
+[node name="Stair48" type="StaticBody3D" parent="Buildings"]
+position = Vector3(121.252, 16.739, -141.200)
 script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.879, 0.781, 0.666, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Block174" type="StaticBody3D" parent="Buildings"]
-position = Vector3(105.028, 0.000, 74.953)
+position = Vector3(123.858, 0.000, -127.800)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.330, 26.440, 12.957)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Tank50" type="StaticBody3D" parent="Buildings"]
-position = Vector3(108.110, 26.440, 78.192)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
+size = Vector3(11.777, 9.505, 12.619)
+color = Color(0.895, 0.855, 0.793, 1)
+contact_shadow = false
 
 [node name="Block175" type="StaticBody3D" parent="Buildings"]
-position = Vector3(124.562, 0.000, -143.436)
+position = Vector3(124.124, 0.000, -106.076)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.671, 20.920, 12.873)
-color = Color(0.688, 0.533, 0.430, 1)
+size = Vector3(9.052, 9.505, 9.585)
+color = Color(0.712, 0.740, 0.749, 1)
+contact_shadow = false
 
 [node name="Block176" type="StaticBody3D" parent="Buildings"]
-position = Vector3(123.402, 0.000, -126.508)
+position = Vector3(124.253, 0.000, -91.210)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.529, 21.537, 11.776)
-color = Color(0.688, 0.533, 0.430, 1)
+size = Vector3(9.499, 13.932, 13.055)
+color = Color(0.853, 0.762, 0.689, 1)
+contact_shadow = false
 
-[node name="Stair56" type="StaticBody3D" parent="Buildings"]
-position = Vector3(120.520, 21.537, -124.153)
+[node name="Stair49" type="StaticBody3D" parent="Buildings"]
+position = Vector3(121.879, 13.932, -88.599)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.688, 0.533, 0.430, 1)
+color = Color(0.811, 0.724, 0.654, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Block177" type="StaticBody3D" parent="Buildings"]
-position = Vector3(123.258, 0.000, -109.725)
+position = Vector3(125.765, 0.000, -71.624)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.298, 17.256, 9.836)
-color = Color(0.619, 0.602, 0.585, 1)
+size = Vector3(11.900, 11.521, 13.847)
+color = Color(0.867, 0.775, 0.700, 1)
+contact_shadow = false
 
-[node name="Stair57" type="StaticBody3D" parent="Buildings"]
-position = Vector3(120.183, 17.256, -107.758)
+[node name="Stair50" type="StaticBody3D" parent="Buildings"]
+position = Vector3(122.790, 11.521, -68.855)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.619, 0.602, 0.585, 1)
+color = Color(0.824, 0.736, 0.665, 1)
 has_collision = false
+contact_shadow = false
 
 [node name="Block178" type="StaticBody3D" parent="Buildings"]
-position = Vector3(123.189, 0.000, -92.112)
+position = Vector3(125.333, 0.000, -51.699)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.092, 21.686, 11.688)
-color = Color(0.731, 0.602, 0.568, 1)
+size = Vector3(11.618, 23.099, 12.672)
+color = Color(0.865, 0.827, 0.766, 1)
+contact_shadow = false
 
 [node name="Block179" type="StaticBody3D" parent="Buildings"]
-position = Vector3(127.390, 0.000, -73.426)
+position = Vector3(125.930, 0.000, -37.965)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(10.218, 15.145, 12.716)
-color = Color(0.602, 0.671, 0.688, 1)
+size = Vector3(9.281, 19.407, 9.328)
+color = Color(0.924, 0.821, 0.699, 1)
+contact_shadow = false
 
 [node name="Block180" type="StaticBody3D" parent="Buildings"]
-position = Vector3(127.030, 0.000, -52.722)
+position = Vector3(127.728, 0.000, -17.830)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(12.367, 19.667, 12.615)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Stair58" type="StaticBody3D" parent="Buildings"]
-position = Vector3(123.939, 19.667, -50.199)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.602, 0.671, 0.688, 1)
-has_collision = false
+size = Vector3(13.772, 16.533, 13.808)
+color = Color(0.835, 0.746, 0.674, 1)
+contact_shadow = false
 
 [node name="Block181" type="StaticBody3D" parent="Buildings"]
-position = Vector3(123.595, 0.000, -33.231)
+position = Vector3(127.721, 0.000, 2.261)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.827, 19.978, 13.952)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Tank51" type="StaticBody3D" parent="Buildings"]
-position = Vector3(126.552, 19.978, -29.743)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
-
-[node name="Block182" type="StaticBody3D" parent="Buildings"]
-position = Vector3(124.600, 0.000, -16.470)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.319, 20.535, 10.493)
-color = Color(0.731, 0.602, 0.568, 1)
-
-[node name="Stair59" type="StaticBody3D" parent="Buildings"]
-position = Vector3(122.021, 20.535, -14.371)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.731, 0.602, 0.568, 1)
-has_collision = false
-
-[node name="Block183" type="StaticBody3D" parent="Buildings"]
-position = Vector3(128.909, 0.000, 2.133)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(11.606, 29.468, 13.566)
-color = Color(0.636, 0.688, 0.585, 1)
-
-[node name="Tank52" type="StaticBody3D" parent="Buildings"]
-position = Vector3(131.810, 29.468, 5.525)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
-
-[node name="Block184" type="StaticBody3D" parent="Buildings"]
-position = Vector3(125.665, 0.000, 18.770)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.932, 27.787, 11.414)
-color = Color(0.757, 0.654, 0.447, 1)
-
-[node name="Block185" type="StaticBody3D" parent="Buildings"]
-position = Vector3(128.877, 0.000, 34.636)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(13.091, 20.175, 10.107)
-color = Color(0.688, 0.533, 0.430, 1)
-
-[node name="Stair60" type="StaticBody3D" parent="Buildings"]
-position = Vector3(125.604, 20.175, 36.658)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.688, 0.533, 0.430, 1)
-has_collision = false
-
-[node name="Block186" type="StaticBody3D" parent="Buildings"]
-position = Vector3(123.856, 0.000, 53.210)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.094, 28.959, 10.301)
-color = Color(0.688, 0.533, 0.430, 1)
-
-[node name="Tank53" type="StaticBody3D" parent="Buildings"]
-position = Vector3(126.380, 28.959, 55.785)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
-
-[node name="Block187" type="StaticBody3D" parent="Buildings"]
-position = Vector3(123.910, 0.000, 72.807)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(11.652, 21.693, 11.635)
-color = Color(0.619, 0.602, 0.585, 1)
-
-[node name="Stair61" type="StaticBody3D" parent="Buildings"]
-position = Vector3(120.997, 21.693, 75.134)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.619, 0.602, 0.585, 1)
-has_collision = false
-
-[node name="Block188" type="StaticBody3D" parent="Buildings"]
-position = Vector3(145.650, 0.000, -143.869)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.134, 11.672, 12.123)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Block189" type="StaticBody3D" parent="Buildings"]
-position = Vector3(141.375, 0.000, -126.443)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(9.820, 15.561, 9.840)
-color = Color(0.757, 0.654, 0.447, 1)
-
-[node name="Tank54" type="StaticBody3D" parent="Buildings"]
-position = Vector3(143.830, 15.561, -123.983)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
-
-[node name="Block190" type="StaticBody3D" parent="Buildings"]
-position = Vector3(145.771, 0.000, -105.937)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(13.837, 11.353, 12.784)
-color = Color(0.791, 0.774, 0.740, 1)
-
-[node name="Tank55" type="StaticBody3D" parent="Buildings"]
-position = Vector3(149.230, 11.353, -102.741)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
-
-[node name="Block191" type="StaticBody3D" parent="Buildings"]
-position = Vector3(145.747, 0.000, -91.011)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(13.201, 14.349, 13.402)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Stair62" type="StaticBody3D" parent="Buildings"]
-position = Vector3(142.447, 14.349, -88.330)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.602, 0.671, 0.688, 1)
-has_collision = false
-
-[node name="Block192" type="StaticBody3D" parent="Buildings"]
-position = Vector3(146.792, 0.000, -73.186)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(13.330, 9.535, 9.540)
-color = Color(0.791, 0.774, 0.740, 1)
-
-[node name="Stair63" type="StaticBody3D" parent="Buildings"]
-position = Vector3(143.460, 9.535, -71.278)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.791, 0.774, 0.740, 1)
-has_collision = false
-
-[node name="Block193" type="StaticBody3D" parent="Buildings"]
-position = Vector3(145.338, 0.000, -55.831)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.581, 12.107, 9.334)
-color = Color(0.671, 0.636, 0.722, 1)
-
-[node name="Stair64" type="StaticBody3D" parent="Buildings"]
-position = Vector3(142.693, 12.107, -53.964)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.671, 0.636, 0.722, 1)
-has_collision = false
-
-[node name="Block194" type="StaticBody3D" parent="Buildings"]
-position = Vector3(146.390, 0.000, -38.816)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.407, 13.751, 12.174)
-color = Color(0.636, 0.688, 0.585, 1)
-
-[node name="Block195" type="StaticBody3D" parent="Buildings"]
-position = Vector3(143.348, 0.000, -15.123)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.454, 15.771, 12.436)
-color = Color(0.731, 0.602, 0.568, 1)
-
-[node name="Stair65" type="StaticBody3D" parent="Buildings"]
-position = Vector3(140.734, 15.771, -12.636)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.731, 0.602, 0.568, 1)
-has_collision = false
-
-[node name="Block196" type="StaticBody3D" parent="Buildings"]
-position = Vector3(145.412, 0.000, 1.927)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.155, 22.647, 12.960)
-color = Color(0.602, 0.671, 0.688, 1)
-
-[node name="Tank56" type="StaticBody3D" parent="Buildings"]
-position = Vector3(148.451, 22.647, 5.167)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
-
-[node name="Block197" type="StaticBody3D" parent="Buildings"]
-position = Vector3(143.959, 0.000, 17.113)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(13.263, 17.272, 12.039)
-color = Color(0.757, 0.654, 0.447, 1)
-
-[node name="Stair66" type="StaticBody3D" parent="Buildings"]
-position = Vector3(140.643, 17.272, 19.521)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.757, 0.654, 0.447, 1)
-has_collision = false
-
-[node name="Block198" type="StaticBody3D" parent="Buildings"]
-position = Vector3(144.277, 0.000, 34.255)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(10.160, 15.670, 9.381)
-color = Color(0.671, 0.636, 0.722, 1)
-
-[node name="Tank57" type="StaticBody3D" parent="Buildings"]
-position = Vector3(146.817, 15.670, 36.600)
-script = ExtResource("2_block")
-kind = 1
-size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
-has_collision = false
-
-[node name="Block199" type="StaticBody3D" parent="Buildings"]
-position = Vector3(142.602, 0.000, 51.809)
-script = ExtResource("2_block")
-kind = 0
-size = Vector3(12.034, 12.122, 12.705)
-color = Color(0.740, 0.688, 0.585, 1)
+size = Vector3(11.649, 10.852, 9.506)
+color = Color(0.787, 0.682, 0.609, 1)
+contact_shadow = false
 
 [node name="Tank58" type="StaticBody3D" parent="Buildings"]
-position = Vector3(145.610, 12.122, 54.985)
+position = Vector3(130.633, 10.852, 4.637)
 script = ExtResource("2_block")
 kind = 1
 size = Vector3(1.600, 1.700, 1.600)
-color = Color(0.103, 0.103, 0.112, 1)
+color = Color(0.231, 0.188, 0.212, 1)
 has_collision = false
+contact_shadow = false
 
-[node name="Block200" type="StaticBody3D" parent="Buildings"]
-position = Vector3(144.037, 0.000, 74.297)
+[node name="Block182" type="StaticBody3D" parent="Buildings"]
+position = Vector3(123.576, 0.000, 16.342)
 script = ExtResource("2_block")
 kind = 0
-size = Vector3(11.117, 10.853, 12.306)
-color = Color(0.757, 0.654, 0.447, 1)
+size = Vector3(12.764, 26.281, 10.280)
+color = Color(0.761, 0.749, 0.644, 1)
+contact_shadow = false
 
-[node name="Stair67" type="StaticBody3D" parent="Buildings"]
-position = Vector3(141.258, 10.853, 76.759)
+[node name="Stair51" type="StaticBody3D" parent="Buildings"]
+position = Vector3(120.385, 26.281, 18.398)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(3.200, 2.500, 3.200)
-color = Color(0.757, 0.654, 0.447, 1)
+color = Color(0.723, 0.712, 0.612, 1)
 has_collision = false
+contact_shadow = false
+
+[node name="Block183" type="StaticBody3D" parent="Buildings"]
+position = Vector3(126.830, 0.000, 33.016)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(12.965, 18.887, 12.857)
+color = Color(0.719, 0.748, 0.756, 1)
+contact_shadow = false
+
+[node name="Stair52" type="StaticBody3D" parent="Buildings"]
+position = Vector3(123.589, 18.887, 35.587)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.683, 0.710, 0.718, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block184" type="StaticBody3D" parent="Buildings"]
+position = Vector3(124.015, 0.000, 55.533)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.098, 15.649, 9.780)
+color = Color(0.575, 0.385, 0.314, 1)
+contact_shadow = false
+
+[node name="Tank59" type="StaticBody3D" parent="Buildings"]
+position = Vector3(126.790, 15.649, 57.978)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block185" type="StaticBody3D" parent="Buildings"]
+position = Vector3(124.743, 0.000, 73.841)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.989, 19.213, 12.077)
+color = Color(0.753, 0.783, 0.792, 1)
+contact_shadow = false
+
+[node name="Block186" type="StaticBody3D" parent="Buildings"]
+position = Vector3(143.506, 0.000, -146.027)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.859, 10.493, 10.018)
+color = Color(0.732, 0.694, 0.650, 1)
+contact_shadow = false
+
+[node name="Stair53" type="StaticBody3D" parent="Buildings"]
+position = Vector3(141.041, 10.493, -144.023)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.696, 0.660, 0.617, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block187" type="StaticBody3D" parent="Buildings"]
+position = Vector3(141.053, 0.000, -123.832)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(13.300, 19.876, 11.628)
+color = Color(0.922, 0.819, 0.698, 1)
+contact_shadow = false
+
+[node name="Block188" type="StaticBody3D" parent="Buildings"]
+position = Vector3(146.535, 0.000, -108.727)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(10.518, 23.197, 9.707)
+color = Color(0.810, 0.822, 0.812, 1)
+contact_shadow = false
+
+[node name="Stair54" type="StaticBody3D" parent="Buildings"]
+position = Vector3(143.905, 23.197, -106.785)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.770, 0.781, 0.771, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block189" type="StaticBody3D" parent="Buildings"]
+position = Vector3(141.794, 0.000, -88.038)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.472, 12.665, 12.564)
+color = Color(0.829, 0.718, 0.641, 1)
+contact_shadow = false
+
+[node name="Stair55" type="StaticBody3D" parent="Buildings"]
+position = Vector3(139.426, 12.665, -85.525)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.788, 0.682, 0.609, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block190" type="StaticBody3D" parent="Buildings"]
+position = Vector3(143.877, 0.000, -73.208)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(13.996, 23.354, 11.782)
+color = Color(0.814, 0.801, 0.688, 1)
+contact_shadow = false
+
+[node name="Block191" type="StaticBody3D" parent="Buildings"]
+position = Vector3(142.429, 0.000, -53.494)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(10.059, 20.811, 11.405)
+color = Color(0.781, 0.769, 0.661, 1)
+contact_shadow = false
+
+[node name="Tank60" type="StaticBody3D" parent="Buildings"]
+position = Vector3(144.943, 20.811, -50.643)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block192" type="StaticBody3D" parent="Buildings"]
+position = Vector3(142.275, 0.000, -38.674)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.910, 11.457, 11.809)
+color = Color(0.558, 0.374, 0.305, 1)
+contact_shadow = false
+
+[node name="Tank61" type="StaticBody3D" parent="Buildings"]
+position = Vector3(145.252, 11.457, -35.722)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block193" type="StaticBody3D" parent="Buildings"]
+position = Vector3(141.238, 0.000, -19.075)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.856, 10.839, 9.187)
+color = Color(0.738, 0.700, 0.655, 1)
+contact_shadow = false
+
+[node name="Tank62" type="StaticBody3D" parent="Buildings"]
+position = Vector3(144.202, 10.839, -16.779)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block194" type="StaticBody3D" parent="Buildings"]
+position = Vector3(142.999, 0.000, -1.307)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.266, 13.743, 13.457)
+color = Color(0.837, 0.747, 0.675, 1)
+contact_shadow = false
+
+[node name="Stair56" type="StaticBody3D" parent="Buildings"]
+position = Vector3(140.682, 13.743, 1.384)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.795, 0.710, 0.641, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block195" type="StaticBody3D" parent="Buildings"]
+position = Vector3(141.134, 0.000, 19.913)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(11.548, 15.562, 13.239)
+color = Color(0.855, 0.760, 0.647, 1)
+contact_shadow = false
+
+[node name="Tank63" type="StaticBody3D" parent="Buildings"]
+position = Vector3(144.021, 15.562, 23.223)
+script = ExtResource("2_block")
+kind = 1
+size = Vector3(1.600, 1.700, 1.600)
+color = Color(0.231, 0.188, 0.212, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block196" type="StaticBody3D" parent="Buildings"]
+position = Vector3(145.866, 0.000, 37.344)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.753, 28.716, 11.282)
+color = Color(0.848, 0.758, 0.685, 1)
+contact_shadow = false
+
+[node name="Stair57" type="StaticBody3D" parent="Buildings"]
+position = Vector3(143.428, 28.716, 39.601)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.806, 0.720, 0.651, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="Block197" type="StaticBody3D" parent="Buildings"]
+position = Vector3(146.604, 0.000, 51.843)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(9.185, 12.258, 12.953)
+color = Color(0.748, 0.710, 0.664, 1)
+contact_shadow = false
+
+[node name="Block198" type="StaticBody3D" parent="Buildings"]
+position = Vector3(141.332, 0.000, 69.751)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(13.118, 27.057, 13.161)
+color = Color(0.783, 0.795, 0.785, 1)
+contact_shadow = false
+
+[node name="Stair58" type="StaticBody3D" parent="Buildings"]
+position = Vector3(138.053, 27.057, 72.383)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(3.200, 2.500, 3.200)
+color = Color(0.744, 0.755, 0.746, 1)
+has_collision = false
+contact_shadow = false

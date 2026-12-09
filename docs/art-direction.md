@@ -28,7 +28,8 @@ and then softened slightly.
 **Derived colours:**
 - **Pastel walls:** lime-wash tinted 15–25% toward sky blue, paddy green, brick or sun gold.
   This gives the mint, pale blue, pink and cream blocks seen in the rooftop photos.
-- **Field dust:** about halfway between lime-wash and brick, which gives about `#C9AE8A`.
+- **Field dust:** `#C9AE8A`, sampled from the playground photos. It sits between lime-wash,
+  sun gold and brick.
 
 **Kite colours are kept for kites only:**
 - Player: red `#D7263D` with yellow `#F6C431`.

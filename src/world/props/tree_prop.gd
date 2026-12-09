@@ -23,6 +23,11 @@ enum Kind { ROUND, PALM, BAMBOO }
 	set(value):
 		trunk_color = value
 		_rebuild()
+## Soft dark patch on the ground under the canopy (fake ambient occlusion).
+@export var contact_shadow := true:
+	set(value):
+		contact_shadow = value
+		_rebuild()
 
 var _parts: Node3D
 var _shapes: Array[CollisionShape3D] = []
@@ -42,6 +47,14 @@ func _rebuild() -> void:
 	_shapes.clear()
 	_parts = Node3D.new()
 	add_child(_parts, false, Node.INTERNAL_MODE_FRONT)
+	if contact_shadow:
+		var blob := ContactShadow.new()
+		blob.round = true
+		blob.size = Vector2(height * 0.08, height * 0.08)
+		blob.spread = height * (0.3 if kind == Kind.ROUND else 0.16)
+		blob.strength = 0.7
+		blob.position = Vector3(0, BlockProp.CONTACT_LIFT, 0)
+		_parts.add_child(blob)
 	match kind:
 		Kind.ROUND:
 			var trunk_h := height * 0.45
