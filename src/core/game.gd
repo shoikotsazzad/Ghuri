@@ -17,6 +17,7 @@ extends Node
 ##   --hide-hud                 dev: no HUD (clean screenshots)
 ##   --menu-panel=start|profile|settings  dev: open this main-menu panel at once
 ##   --pause-at=SECONDS         dev: open the pause menu at this time (screenshots)
+##   --dev-xp=N                 dev: pretend the profile has N XP (nothing is saved)
 
 const MENU_SCENE := "res://src/ui/main_menu.tscn"
 const KITE_SELECT_SCENE := "res://src/ui/kite_select.tscn"

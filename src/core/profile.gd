@@ -31,6 +31,8 @@ var show_hints := true
 
 func _ready() -> void:
 	load_profile()
+	if Game.flags.has("dev-xp"):  # dev: pretend to have this much XP (never saved)
+		xp = int(Game.flags["dev-xp"])
 	apply_settings()
 
 
@@ -113,9 +115,9 @@ func record_match(result: Match.Result, player_cuts: int, survival: float) -> Di
 	return report
 
 
-## Autopilot demos and the headless tests never change the saved profile.
+## Autopilot demos, the headless tests and --dev-xp runs never change the saved profile.
 func can_save() -> bool:
-	return not Game.autopilot and not Game.flags.has("test")
+	return not Game.autopilot and not Game.flags.has("test") and not Game.flags.has("dev-xp")
 
 
 func reset_progress() -> void:

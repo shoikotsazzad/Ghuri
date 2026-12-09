@@ -1,0 +1,180 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/kite_card.gd" id="1_card"]
+[ext_resource type="Script" path="res://src/ui/kite_preview.gd" id="2_preview"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/locked.png" id="3_lock"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/check.png" id="4_check"]
+
+[node name="KiteCard" type="Button"]
+custom_minimum_size = Vector2(244, 292)
+theme_type_variation = &"CardButton"
+script = ExtResource("1_card")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="Col" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Picture" type="Control" parent="Margin/Col"]
+custom_minimum_size = Vector2(0, 148)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Preview" type="SubViewportContainer" parent="Margin/Col/Picture"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+stretch = true
+script = ExtResource("2_preview")
+framing = 1.25
+
+[node name="LockBadge" type="PanelContainer" parent="Margin/Col/Picture"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -104.0
+offset_top = 2.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_type_variation = &"BadgePanel"
+
+[node name="Row" type="HBoxContainer" parent="Margin/Col/Picture/LockBadge"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="Icon" type="TextureRect" parent="Margin/Col/Picture/LockBadge/Row"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("3_lock")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LockText" type="Label" parent="Margin/Col/Picture/LockBadge/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+theme_override_font_sizes/font_size = 14
+text = "600 XP"
+
+[node name="InUse" type="PanelContainer" parent="Margin/Col/Picture"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+offset_top = 2.0
+mouse_filter = 2
+theme_type_variation = &"TealBadgePanel"
+
+[node name="Row" type="HBoxContainer" parent="Margin/Col/Picture/InUse"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="Margin/Col/Picture/InUse/Row"]
+self_modulate = Color(0.0666667, 0.101961, 0.156863, 1)
+custom_minimum_size = Vector2(14, 14)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("4_check")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Text" type="Label" parent="Margin/Col/Picture/InUse/Row"]
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+theme_override_colors/font_color = Color(0.0666667, 0.101961, 0.156863, 1)
+text = "IN USE"
+
+[node name="Name" type="Label" parent="Margin/Col"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CardTitleLabel"
+theme_override_font_sizes/font_size = 28
+text = "Classic Fighter"
+
+[node name="Stats" type="GridContainer" parent="Margin/Col"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 7
+columns = 2
+
+[node name="WeightLabel" type="Label" parent="Margin/Col/Stats"]
+custom_minimum_size = Vector2(92, 0)
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "WEIGHT"
+
+[node name="Weight" type="ProgressBar" parent="Margin/Col/Stats"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"StatBar"
+max_value = 1.0
+step = 0.01
+value = 0.5
+show_percentage = false
+
+[node name="WindLabel" type="Label" parent="Margin/Col/Stats"]
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "WIND"
+
+[node name="Wind" type="ProgressBar" parent="Margin/Col/Stats"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"StatBar"
+max_value = 1.0
+step = 0.01
+value = 0.5
+show_percentage = false
+
+[node name="CutLabel" type="Label" parent="Margin/Col/Stats"]
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "CUT"
+
+[node name="Cut" type="ProgressBar" parent="Margin/Col/Stats"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"StatBar"
+max_value = 1.0
+step = 0.01
+value = 0.5
+show_percentage = false
