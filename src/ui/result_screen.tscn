@@ -1,0 +1,287 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/result_screen.gd" id="1_result"]
+[ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/restart.png" id="3_restart"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/shop.png" id="4_shop"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/home.png" id="5_home"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/quit.png" id="6_quit"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/trophy.png" id="7_trophy"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/star.png" id="8_star"]
+
+[node name="ResultScreen" type="CanvasLayer"]
+layer = 15
+script = ExtResource("1_result")
+
+[node name="Root" type="Control" parent="."]
+unique_name_in_owner = true
+texture_filter = 4
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+
+[node name="Dim" type="Panel" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"DimPanel"
+
+[node name="Center" type="CenterContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="Root/Center"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+
+[node name="Col" type="VBoxContainer" parent="Root/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleRow" type="HBoxContainer" parent="Root/Center/Panel/Col"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="Trophy" type="TextureRect" parent="Root/Center/Panel/Col/TitleRow"]
+unique_name_in_owner = true
+self_modulate = Color(0.211765, 0.760784, 0.690196, 1)
+custom_minimum_size = Vector2(54, 54)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("7_trophy")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Root/Center/Panel/Col/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+theme_override_font_sizes/font_size = 96
+text = "You win!"
+
+[node name="Winner" type="Label" parent="Root/Center/Panel/Col"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"BodyLabel"
+text = "You cut the rival's kite 3 times."
+horizontal_alignment = 1
+
+[node name="ScoreRow" type="HBoxContainer" parent="Root/Center/Panel/Col"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 26
+
+[node name="YouCol" type="VBoxContainer" parent="Root/Center/Panel/Col/ScoreRow"]
+layout_mode = 2
+theme_override_constants/separation = -6
+
+[node name="PlayerScore" type="Label" parent="Root/Center/Panel/Col/ScoreRow/YouCol"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+theme_override_font_sizes/font_size = 84
+text = "3"
+horizontal_alignment = 1
+
+[node name="You" type="Label" parent="Root/Center/Panel/Col/ScoreRow/YouCol"]
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "YOU"
+horizontal_alignment = 1
+
+[node name="Dash" type="Label" parent="Root/Center/Panel/Col/ScoreRow"]
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"HeadingLabel"
+theme_override_colors/font_color = Color(0.968627, 0.92549, 0.847059, 0.5)
+theme_override_font_sizes/font_size = 70
+text = "-"
+
+[node name="RivalCol" type="VBoxContainer" parent="Root/Center/Panel/Col/ScoreRow"]
+layout_mode = 2
+theme_override_constants/separation = -6
+
+[node name="RivalScore" type="Label" parent="Root/Center/Panel/Col/ScoreRow/RivalCol"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+theme_override_font_sizes/font_size = 84
+text = "1"
+horizontal_alignment = 1
+
+[node name="Rival" type="Label" parent="Root/Center/Panel/Col/ScoreRow/RivalCol"]
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "RIVAL"
+horizontal_alignment = 1
+
+[node name="Sep" type="HSeparator" parent="Root/Center/Panel/Col"]
+layout_mode = 2
+
+[node name="Tiles" type="HBoxContainer" parent="Root/Center/Panel/Col"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="SurvivedTile" type="PanelContainer" parent="Root/Center/Panel/Col/Tiles"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"InsetPanel"
+
+[node name="Col" type="VBoxContainer" parent="Root/Center/Panel/Col/Tiles/SurvivedTile"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Root/Center/Panel/Col/Tiles/SurvivedTile/Col"]
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "TIME SURVIVED"
+
+[node name="Survived" type="Label" parent="Root/Center/Panel/Col/Tiles/SurvivedTile/Col"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"ValueLabel"
+theme_override_font_sizes/font_size = 36
+text = "1:42"
+
+[node name="SurvivedNote" type="Label" parent="Root/Center/Panel/Col/Tiles/SurvivedTile/Col"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Your kite was up for 1:42 of the fight."
+autowrap_mode = 3
+
+[node name="XpTile" type="PanelContainer" parent="Root/Center/Panel/Col/Tiles"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"InsetPanel"
+
+[node name="Col" type="VBoxContainer" parent="Root/Center/Panel/Col/Tiles/XpTile"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Root/Center/Panel/Col/Tiles/XpTile/Col"]
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "XP EARNED"
+
+[node name="XpTotal" type="Label" parent="Root/Center/Panel/Col/Tiles/XpTile/Col"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"ValueLabel"
+theme_override_colors/font_color = Color(0.211765, 0.760784, 0.690196, 1)
+theme_override_font_sizes/font_size = 36
+text = "+241 XP"
+
+[node name="XpBreakdown" type="Label" parent="Root/Center/Panel/Col/Tiles/XpTile/Col"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Win  +100
+3 cuts  +90
+Time up  +51"
+
+[node name="LevelRow" type="HBoxContainer" parent="Root/Center/Panel/Col"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Star" type="TextureRect" parent="Root/Center/Panel/Col/LevelRow"]
+self_modulate = Color(0.211765, 0.760784, 0.690196, 1)
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("8_star")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LevelLabel" type="Label" parent="Root/Center/Panel/Col/LevelRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "LEVEL 1"
+
+[node name="XpBar" type="ProgressBar" parent="Root/Center/Panel/Col/LevelRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_type_variation = &"XpBar"
+max_value = 200.0
+step = 1.0
+show_percentage = false
+
+[node name="XpText" type="Label" parent="Root/Center/Panel/Col"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "241 XP  -  159 to level 2"
+horizontal_alignment = 2
+
+[node name="News" type="Label" parent="Root/Center/Panel/Col"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TealLabel"
+text = "LEVEL UP!"
+horizontal_alignment = 1
+
+[node name="NotSaved" type="Label" parent="Root/Center/Panel/Col"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "DEMO MATCH (AUTOPILOT): XP NOT SAVED"
+horizontal_alignment = 1
+
+[node name="Sep2" type="HSeparator" parent="Root/Center/Panel/Col"]
+layout_mode = 2
+
+[node name="Buttons" type="HBoxContainer" parent="Root/Center/Panel/Col"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PlayAgainButton" type="Button" parent="Root/Center/Panel/Col/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"PrimaryButton"
+text = "Play Again"
+icon = ExtResource("3_restart")
+
+[node name="ChangeKiteButton" type="Button" parent="Root/Center/Panel/Col/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Change Kite"
+icon = ExtResource("4_shop")
+
+[node name="MenuButton" type="Button" parent="Root/Center/Panel/Col/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Main Menu"
+icon = ExtResource("5_home")
+
+[node name="QuitButton" type="Button" parent="Root/Center/Panel/Col/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Quit"
+icon = ExtResource("6_quit")

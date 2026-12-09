@@ -40,6 +40,8 @@ func _ready() -> void:
 			await test_launch()
 		"launch_trace":
 			await test_launch_trace()
+		"menus":
+			await test_menus()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -1006,3 +1008,97 @@ func _player_climb(f: Flyer, t: float) -> void:
 	# Pull in the power zone (low in the window), release higher up so line runs out.
 	if f.line_length >= f.launch_settings.min_climb_line and _elevation_deg(f) < 50.0:
 		f.pull = fmod(t, 1.0) < 0.4
+
+
+# ---------------------------------------------------------------- menus
+
+## Menus and progression: the level curve and XP rules, the kite list and its locks, the
+## pause menu freezing a fight mid-way, and the result screen recording XP at the end
+## (tests never save the profile).
+func test_menus() -> void:
+	var p := Profile.PROGRESSION
+	var curve_ok := p.level_for_xp(0) == 1 and p.xp_for_level(2) == p.first_level_xp
+	for xp in [0, 1, 199, 200, 499, 500, 5000, 100000]:
+		var lv := p.level_for_xp(xp)
+		curve_ok = curve_ok and xp >= p.xp_for_level(lv) and (lv >= p.max_level or xp < p.xp_for_level(lv + 1))
+	_check(curve_ok, "menus: the level curve is consistent (level 2 at %d XP)" % p.xp_for_level(2))
+	var r := Profile.xp_for_match(Match.Result.PLAYER_WIN, 3, 100.0)
+	var want := p.xp_win + 3 * p.xp_per_cut + roundi(100.0 * p.xp_per_survival_second)
+	_check(int(r["total"]) == want, "menus: a win with 3 cuts and 100 s up is worth %d XP (got %d)" % [want, int(r["total"])])
+	var kites := Profile.KITES
+	var ids := {}
+	var with_physics := 0
+	for k in kites.kites:
+		ids[k.id] = true
+		if k.kite_settings:
+			with_physics += 1
+	_check(kites.kites.size() >= 5 and kites.starter().xp_required == 0,
+		"menus: %d kites, and the starter needs no XP" % kites.kites.size())
+	_check(ids.size() == kites.kites.size() and with_physics == kites.kites.size(),
+		"menus: kite ids are unique and every kite has physics")
+	_check(kites.find("no_such_kite") == kites.starter(), "menus: an unknown kite id falls back to the starter")
+	var keep_xp := Profile.xp
+	var keep_kite := Profile.kite_id
+	Profile.xp = 0
+	var top := kites.kites[kites.kites.size() - 1]
+	_check(not Profile.select_kite(top) and Profile.selected_kite() == kites.starter(),
+		"menus: a locked kite can't be chosen (%s needs %d XP)" % [top.display_name, top.xp_required])
+	Profile.xp = top.xp_required
+	_check(Profile.select_kite(top) and Profile.selected_kite() == top, "menus: with enough XP it can")
+	Profile.xp = keep_xp
+	Profile.kite_id = keep_kite
+
+	# A real match: pause it mid-fight, resume, then let it finish.
+	Game.selected_location = "field"
+	Game.autopilot = true
+	Game.flags["match-seconds"] = "20"
+	var m := (load("res://src/match/match.tscn") as PackedScene).instantiate() as Match
+	add_child(m)
+	Game.flags.erase("match-seconds")
+	var frames := 0
+	while m.phase != Match.Phase.PLAYING and frames < 60 * 90:
+		await get_tree().physics_frame
+		frames += 1
+	for i in 120:
+		await get_tree().physics_frame
+	var pm := m.get_node("PauseMenu") as PauseMenu
+	var esc := InputEventAction.new()
+	esc.action = "menu"
+	esc.pressed = true
+	Input.parse_input_event(esc)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var t0 := m.time_left
+	var kite0 := m.player.kite.global_position if m.player.kite else Vector3.ZERO
+	_check(get_tree().paused and pm.is_open(), "menus: Esc mid-fight opens the pause menu and pauses the game")
+	for i in 60:
+		await get_tree().process_frame
+	var kite1 := m.player.kite.global_position if m.player.kite else Vector3.ZERO
+	_check(is_equal_approx(m.time_left, t0) and kite0.distance_to(kite1) < 0.001,
+		"menus: while paused the clock and the kite stand still")
+	Input.parse_input_event(esc)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var t1 := m.time_left
+	for i in 60:
+		await get_tree().physics_frame
+	_check(not get_tree().paused and not pm.is_open() and t1 - m.time_left > 0.9,
+		"menus: Esc again resumes (clock ran %.2f s in 60 frames)" % (t1 - m.time_left))
+	frames = 0
+	while m.phase != Match.Phase.FINISHED and frames < 60 * 60:
+		await get_tree().physics_frame
+		frames += 1
+	var rs := m.get_node("ResultScreen") as ResultScreen
+	var expect := Profile.xp_for_match(m.result, m.player_cuts, m.player_air_time)
+	_check(not rs.report.is_empty() and int(rs.report["total"]) == int(expect["total"]),
+		"menus: the result records %s XP (%s, %d cuts, %.0f s up)" % [
+			rs.report.get("total", "no"), Match.Result.keys()[m.result], m.player_cuts, m.player_air_time])
+	_check(not bool(rs.report.get("saved", true)) and Profile.xp == keep_xp, "menus: tests never save the profile")
+	_check(not pm.can_pause(), "menus: the pause menu stays shut after the result")
+	for i in roundi((rs.show_delay + 0.6) * 60.0):
+		await get_tree().physics_frame
+	_check((rs.get_node("%Root") as Control).visible, "menus: the result screen appears after the result banner")
+	m.queue_free()
+	Game.autopilot = false
+	await get_tree().physics_frame
+

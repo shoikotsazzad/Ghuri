@@ -58,7 +58,6 @@ func setup(m: Match) -> void:
 	m.phase_changed.connect(_on_phase_changed)
 	m.scored.connect(_on_scored)
 	m.kite_crashed.connect(_on_kite_crashed)
-	m.packed_up.connect(_on_packed_up)
 	m.player.nosedive_started.connect(_on_nosedive)
 	player_score.add_theme_color_override("font_color", player_color)
 	rival_score.add_theme_color_override("font_color", rival_color)
@@ -146,9 +145,8 @@ func _on_phase_changed(phase: Match.Phase) -> void:
 			elif game.result == Match.Result.RIVAL_WIN:
 				title = "YOU LOSE"
 				c = rival_color
-			var sub := "%d - %d     Press %s to play again, %s for the menu" % [
-				game.player_cuts, game.rival_cuts, _keys("restart", 1), _keys("menu", 1)]
-			_show_banner(title, sub, c, 0.0)
+			# The result screen takes over after this.
+			_show_banner(title, "%d - %d" % [game.player_cuts, game.rival_cuts], c, banner_seconds)
 
 
 func _on_scored(attacker: Flyer, _victim: Flyer) -> void:
@@ -171,12 +169,6 @@ func _on_kite_crashed(flyer: Flyer) -> void:
 
 func _on_nosedive(_flyer: Flyer) -> void:
 	_nosedived = true
-
-
-func _on_packed_up() -> void:
-	if game.phase == Match.Phase.FINISHED:
-		sub_banner.text = "%d - %d     Kites packed away. Press %s to play again, %s for the menu" % [
-			game.player_cuts, game.rival_cuts, _keys("restart", 1), _keys("menu", 1)]
 
 
 ## Short warning when the kite is in trouble (empty when it isn't).

@@ -15,6 +15,7 @@
 [ext_resource type="Resource" path="res://tuning/launch.tres" id="13_launch"]
 [ext_resource type="PackedScene" path="res://assets/characters/rival_kid.gltf" id="20_rival_model"]
 [ext_resource type="PackedScene" path="res://src/ui/pause_menu.tscn" id="21_pause"]
+[ext_resource type="PackedScene" path="res://src/ui/result_screen.tscn" id="22_result"]
 
 [node name="Match" type="Node3D"]
 script = ExtResource("1_match")
@@ -61,5 +62,7 @@ settings = ExtResource("10_cutset")
 [node name="HUD" parent="." instance=ExtResource("12_hud")]
 
 [node name="PauseMenu" parent="." instance=ExtResource("21_pause")]
+
+[node name="ResultScreen" parent="." instance=ExtResource("22_result")]
 
 [editable path="Rival"]
