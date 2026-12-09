@@ -30,17 +30,23 @@ lines with abrasive manja string. A cut kite drifts away.
 project.godot          Godot project (Compatibility renderer, Jolt physics, 60 Hz)
 CLAUDE.md              This file
 docs/                  Art direction (art-direction.md, palette) and screenshots. Godot-ignored
-assets/                Shipped assets only (fonts, later models/textures/audio)
+assets/                Shipped assets only
   fonts/               Bebas Neue + Roboto with OFL licences
+  sky/                 Poly Haven CC0 sky HDRI
+  textures/            ambientCG CC0 surface textures, painted foliage cards, noise
+  characters/          The four character glTFs and their painted textures
   CREDITS.md           Third-party asset licences
 reference/             Mood/shape references (git-ignored, Godot-ignored). INDEX.md lists them
 tuning/                All tuning values as .tres resources (edit these in the Inspector)
 src/
   core/                Game autoload (scene flow, command-line flags), sfx helper
   core/tuning/         Resource classes behind tuning/*.tres
-  world/               Wind field, location base script, Atmosphere (sky, lights, fog, grade),
-                       placeholder prop builders, fake contact shadows, crash dust
+  world/               Wind field, location base script, Atmosphere (sky, lights, fog, grade)
+  world/props/         Blocks, trees/palms/bamboo, scattered stones and grass, contact
+                       shadows, crash dust
+  world/surfaces/      Triplanar surface shader and its materials (dirt, grass, plaster...)
   world/locations/     rooftop_town.tscn, field_village.tscn
+  characters/          CharacterModel (toon people, animation, arm IK), toon/outline shaders
   kite/                Kite rigid body (aerodynamics, bridle) and its procedural mesh
   line/                KiteLine: Verlet chain string, rendering, cutting
   flyer/               Flyer: person + spool + kite + line + helper; launch, landing,
@@ -51,6 +57,8 @@ src/
   ui/                  Title screen, HUD, theme
 tests/                 Headless simulation tests (run_tests.sh)
 tools/                 One-off editor scripts (e.g. writing the Input Map)
+  blender/             Blender Python that builds the characters; outfit texture painter
+  textures/            Painters for the foliage cards and the noise texture
 ```
 
 ## Phase 1 scope (current sprint)
@@ -72,6 +80,17 @@ cuts work reliably, and the fight feels satisfying to the project owner.
 Out of scope for Phase 1: characters, kite selection, shops, missions, multiplayer,
 final art, music.
 
+## Sprint 3 (current)
+
+- **3A, look only:** HDRI sky, natural trees, textured ground and walls, four toon characters.
+  No physics, rule or menu changes.
+- **3B, menus and HUD:** one shared theme, main menu, profile and XP, kite select, pause menu,
+  result screen, HUD restyle. No gameplay changes.
+- **3C, Phase 2 content:** kite assembly, tails, 5–8 kites with stats, spools, two new
+  locations. Physics values change only where a new kite needs them. Describe each new model
+  (shape, size, colours) and wait for the owner's approval before building it; after building,
+  load it in Godot and ask the owner to check it.
+
 ## Look (art direction)
 
 `docs/art-direction.md` sets the look: late afternoon, hazy, warm sun against cool shadows, and
@@ -80,7 +99,10 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 
 - **Atmosphere** (`src/world/atmosphere.gd`): one node per location builds everything from
   `tuning/look_rooftop.tres` / `tuning/look_field.tres` (`LookSettings`):
-  - the gradient sky (`gradient_sky.gdshader`, no image) and its clouds;
+  - the sky (`hdri_sky.gdshader`): a Poly Haven CC0 photo (`sky_panorama`) rotated so its sun
+    matches the sun light, clamped, pulled a little toward the palette (`palette_blend`), with
+    warm horizon haze and thin procedural wisps that drift with the wind. With no photo it
+    falls back to the procedural gradient (`gradient_sky.gdshader`);
   - the sun, the fill light, the ambient;
   - depth fog;
   - tone mapping (Filmic), contrast and saturation, and glow.
@@ -96,6 +118,20 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
     off for slabs, roofs and anything that doesn't touch a floor.
   - Roof floors use an "inside" ring along their parapets.
   - Colour and global strength come from the LookSettings.
+- **Surfaces** (`src/world/surfaces/`): BlockProp's `surface` picks a material (dirt, grass,
+  worn grass, paddy, concrete, tiles, plaster, brick, tin). `surface.gdshader` maps a CC0
+  texture in world space (triplanar), so tiling stays the same size on every block. The texture
+  is divided by its own average and multiplied by the block's palette colour, so colours stay
+  on palette. Large blotches, dust patches, grime at wall feet, rain streaks and chipped
+  plaster (thin walls only) come from the shared noise texture. Blocks share unit meshes scaled
+  to size, and one material per surface and colour (instance uniforms run out on the
+  Compatibility renderer).
+- **Plants** (`src/world/props/tree_prop.gd`): round trees, coconut palms and bamboo built in
+  code from a bark shader and alpha-cut leaf cards (`foliage.gdshader`). They sway in the
+  vertex shader (`sway.gdshaderinc`), stronger with height. Leaf textures are painted by
+  `tools/textures/make_foliage.py`.
+- **Scatter** (`src/world/props/scatter_prop.gd`): stones, dry grass and green tufts over an
+  area, clumped by noise. One MultiMesh each, no collision.
 - **Readability:**
   - **Kite size:** kites are drawn bigger than their physics (`visual_scale`) and never smaller
     than `min_screen_height` of the screen (`tuning/kite.tres`, Visual group). Physics and
@@ -111,6 +147,30 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   buried.
 - **Locations** are generated, with palette colours, by a script kept outside the repo. Edit the
   scenes directly in Godot.
+
+## Characters
+
+- **CharacterModel** (`src/characters/character_model.gd`, `@tool`): shows one glTF from
+  `assets/characters/` with toon shading (`toon.gdshader`: soft light band, cool shade tint, rim)
+  and an inverted-hull outline (`outline.gdshader`).
+- **Roles:**
+  - FLYER, a child of a Flyer: idle, pull, holding poses, launch, cheer and sad, picked from
+    the Flyer's kite state and the Match.
+  - HELPER, under `Flyer/Helper`: walks or runs, then holds the kite up with both hands.
+  - SPECTATOR: the neighbour uncle on the player's roof. He cheers or sulks at cuts and at
+    the result.
+- **It only reads state.** Two-bone IK (`arm_ik.gd`, a SkeletonModifier3D) puts the right
+  wrist on the Flyer's `Hand` marker, where the line is pinned, and turns the fist along the
+  line. The left hand holds a spool (latai) built in code, with a thread to the line hand.
+  The Flyer's own spool mesh is hidden. The model stands 0.13 m behind the Flyer's origin, so
+  the line arm reaches forward instead of folding up to the face.
+- **Models:**
+  - `tools/blender/make_characters.py` builds, rigs, animates and exports all four (main boy,
+    helper boy, rival kid, uncle) in Blender 5.
+  - `tools/blender/paint_outfits.py` paints their faces, hair and outfits as flat patterns.
+  - Both are run by hand (see Running), and the outputs are committed.
+- **Cost:** each visible skinned character costs about 1.7 ms on macOS OpenGL, so keep the
+  count small.
 
 ## How the simulation works
 
@@ -243,6 +303,12 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --debug-cut=4
 # Helper launches for both flyers, and a short match (seconds) to reach the pack-up quickly
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --helper-launch --match-seconds=20
+# Dev screenshots: --screenshot=t1,t2 (seconds) --screenshot-dir=DIR --quit-at=T, and a fixed
+# camera in the player's frame: --camera=px,py,pz,tx,ty,tz[,fov] (x right, y up, -z downwind)
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=field --autopilot --camera=1.5,1.45,-2.3,0,1.0,0,42 --screenshot=14 --screenshot-dir=/tmp/shots --quit-at=14.5
+# Rebuild the characters (textures first, then models; Blender 5, Python 3 with Pillow + NumPy)
+python3 tools/blender/paint_outfits.py
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/blender/make_characters.py -- [main_boy helper_boy rival_kid uncle] [--preview DIR]
 # Headless tests (physics sims, faster than real time): flight, line, cut, ai, launch, match
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test

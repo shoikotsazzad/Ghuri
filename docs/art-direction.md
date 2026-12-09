@@ -51,9 +51,10 @@ Those two kite colours are also used for each side's score and health bar on the
   and buildings are pale, low-contrast silhouettes.
 - **Clouds:** only a few thin, high wisps, warm on their undersides. No heavy monsoon clouds
   for now; those could become a weather variant later.
-- **How it's built:** a procedural gradient sky set to these colours. It matches the palette
-  exactly, needs no download and runs on Android. A Poly Haven CC0 HDRI would add real clouds,
-  but its colours would fight the palette.
+- **How it's built:** a Poly Haven CC0 sky photo (Hilly Terrain 01, pure sky), turned so its
+  sun lines up with the sun light. To keep it on palette it is clamped, pulled about 20% toward
+  the palette gradient, and given warm haze at the horizon. Thin procedural wisps drift slowly
+  with the wind on top. Without the photo, the procedural gradient alone is the fallback.
 
 ## Light direction and mood
 
@@ -67,8 +68,8 @@ Those two kite colours are also used for each side's score and health bar on the
 - **Fill:**
   - A soft, cool sky-blue fill from the opposite side, with no shadows.
   - Shadows are blue-violet (lifted dusk shadow) and never pure black, so shapes keep detail.
-- **Shaping:** the warm lit side against the cool shadow side is the main way to give form,
-  since the placeholder shapes have no textures.
+- **Shaping:** the warm lit side against the cool shadow side is the main way to give form.
+  Textures add detail, never contrast that competes with it.
 - **Exposure:**
   - Lower than now, so lime-wash roofs don't blow out to white.
   - Filmic tone mapping, a small saturation lift and gentle glow around the sun.
@@ -77,9 +78,14 @@ Those two kite colours are also used for each side's score and health bar on the
 ## Ground and rooftop materials
 
 - **All surfaces:**
-  - Matte (rough, never shiny or metallic), with flat palette colours.
-  - Large surfaces can get a faint procedural noise to break up the flatness. It is made in
-    Godot, so no texture assets are needed.
+  - Matte (rough, never shiny or metallic). Tin roofs are the only slight sheen.
+  - Tiled CC0 photo textures (ambientCG) give the grain: dirt, grass, concrete, floor tiles,
+    plaster, brick and tin. Each texture is divided by its own average colour and tinted with
+    the block's palette colour, so it adds detail without changing the palette.
+  - Large soft blotches and dust patches break up the tiling. Walls darken toward the floor
+    (grime) and carry faint rain streaks. Thin walls such as parapets have chipped plaster
+    showing brick at the edges.
+  - A few stones and dry grass tufts sit on the field and in roof corners.
 - **Rooftop:**
   - Whitewashed concrete floor (lime-wash), slightly dirtier and darker toward the parapet.
   - Parapet walls in pastel lime-wash, some with brick coping.
@@ -98,6 +104,22 @@ Those two kite colours are also used for each side's score and health bar on the
   - Soft directional shadows.
   - A dark gradient where walls meet floors.
   - A soft blob shadow under the flyer and small props.
+
+## Characters
+
+- **Style:** soft toon shading, not photoreal. One light band with a soft edge, shade tinted
+  cool violet-grey (never black), a faint warm rim on the lit side, and a thin dark outline
+  (`#3B3036`) that stays readable against the haze.
+- **Proportions:** kids 1.46–1.52 m (12–14 years), slim, with slightly large heads and hands
+  for readability. The uncle is 1.68 m and heavier.
+- **Outfits are painted patterns and flat colour, never photos:**
+  - Main boy: beige checked shirt, brown half pants, red checked gamcha, bare feet, black hair.
+  - Helper boy: light striped shirt, grey shorts, bare feet, short hair.
+  - Rival kid: orange #7 jersey, black sports shorts, white sneakers with red laces, spiky
+    brown hair.
+  - Neighbour uncle: off-white panjabi, checked lungi, sandals, glasses, receding grey hair.
+- **Colour rule:** clothes stay muted and earthy so the kites remain the most saturated things
+  on screen. The rival's orange jersey and the gamcha's red are the brightest clothes allowed.
 
 ## HUD style
 
