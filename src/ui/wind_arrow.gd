@@ -1,9 +1,9 @@
 class_name WindArrow
 extends Control
-## Round wind dial: a sun gold arrow showing where the wind blows, relative to
+## Round wind dial: an arrow showing where the wind blows, relative to
 ## the camera's view (pointing up = blowing away from you, into the screen).
 
-## Arrow colour (palette: sun gold).
+## Arrow colour (the HUD sets the theme teal).
 @export var color := Color("f2a65a")
 ## Dial face colour.
 @export var dial_color := Color(0.953, 0.925, 0.875, 0.12)

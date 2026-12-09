@@ -1,9 +1,11 @@
 class_name Hud
 extends CanvasLayer
-## Match HUD: clock, score, your line (length, tension or reel speed, health),
-## the rival's line health, wind, banners for the launch, countdown, cuts and the
-## result, step-by-step launch and landing prompts, and flight warnings
-## (sinking, diving, reeling too fast). It only reads the match; it never drives gameplay.
+## Match HUD: a scoreboard pill (score and clock), a wind card, your line card
+## (length, tension or reel speed, health), the rival's status card, banners for the
+## launch, countdown, cuts and the result, a fading toast with launch and landing
+## prompts, a control-hints toast, and flight warnings (sinking, diving, reeling too
+## fast). Styles come from the shared theme. It only reads the match; it never drives
+## gameplay.
 
 ## How long a banner stays up, s (game time).
 @export var banner_seconds := 1.8
@@ -13,14 +15,26 @@ extends CanvasLayer
 @export var player_color := Color("e15c6d")
 ## Rival text: the rival kite violet, lightened to read on dark panels.
 @export var rival_color := Color("a283db")
-## Accent for neutral highlights: FIGHT!, CUT!, crossed lines (palette: sun gold).
-@export var accent_color := Color("f2a65a")
-## Main text colour (palette: lime-wash, a little brighter).
-@export var text_color := Color("f3ecdf")
+## Accent for neutral highlights: FIGHT!, CUT!, crossed lines (theme accent).
+@export var accent_color := Color("ef6a3a")
+## Main text colour (theme cream).
+@export var text_color := Color("f7ecd8")
+## How long the prompt toast takes to fade in or out, s.
+@export var toast_fade_seconds := 0.25
+## How long the control hints stay up at the launch and at FIGHT, s (game time).
+## They show only when hints are on in Settings.
+@export var hint_seconds := 7.0
+## How long the control hints take to fade out, s.
+@export var hint_fade_seconds := 0.8
+## How faded a kite icon is while that kite isn't flying (0 = invisible, 1 = solid).
+@export_range(0.0, 1.0) var grounded_icon_alpha := 0.4
 
 var game: Match
 
 var _banner_tween: Tween
+var _status_tween: Tween
+var _hint_tween: Tween
+var _status_shown := ""
 var _last_count := -1
 var _nosedived := false
 
@@ -40,7 +54,11 @@ var _nosedived := false
 @onready var wind_label: Label = %WindLabel
 @onready var crossed: Label = %Crossed
 @onready var status: Label = %Status
+@onready var status_toast: Control = %StatusToast
 @onready var hints: Label = %Hints
+@onready var hint_toast: Control = %HintToast
+@onready var player_icon: KiteIcon = %PlayerIcon
+@onready var rival_icon: KiteIcon = %RivalIcon
 
 
 func _ready() -> void:
@@ -61,12 +79,23 @@ func setup(m: Match) -> void:
 	m.player.nosedive_started.connect(_on_nosedive)
 	player_score.add_theme_color_override("font_color", player_color)
 	rival_score.add_theme_color_override("font_color", rival_color)
-	hints.text = "%s: pull     %s / %s: steer     %s: reel in     %s: helper     %s: restart     %s: menu" % [
+	# Each card's kite icon wears that flyer's paper colours (the chosen kite for you).
+	player_icon.body_color = m.player.kite_body_color
+	player_icon.top_color = m.player.kite_top_color
+	rival_icon.body_color = m.rival.kite_body_color
+	rival_icon.top_color = m.rival.kite_top_color
+	hints.text = "%s: pull   ·   %s / %s: steer   ·   %s: reel in   ·   %s: helper   ·   %s: restart   ·   %s: pause" % [
 		_keys("pull", 1), _keys("steer_left", 1), _keys("steer_right", 1), _keys("reel", 1),
 		_keys("helper_launch", 1), _keys("restart", 1), _keys("menu", 1)]
 	if Game.autopilot:
-		hints.text = "Autopilot: the AI is flying your kite     " + hints.text
+		hints.text = "Autopilot: the AI is flying your kite   ·   " + hints.text
 	banner_box.modulate.a = 0.0
+	status_toast.modulate.a = 0.0
+	hint_toast.modulate.a = 0.0
+	# The match enters its first phase in its own _ready, before this HUD hooks on,
+	# so catch up on it here (LAUNCH banner and control hints).
+	if m.phase == Match.Phase.LAUNCH:
+		_on_phase_changed(m.phase)
 
 
 func _process(_delta: float) -> void:
@@ -78,11 +107,11 @@ func _process(_delta: float) -> void:
 	clock.text = "%d:%02d" % [int(t) / 60, int(t) % 60]
 	var warn := game.phase == Match.Phase.PLAYING and game.time_left <= clock_warning_seconds
 	clock.add_theme_color_override("font_color", player_color if warn else text_color)
-	player_score.text = "YOU  %d" % game.player_cuts
-	rival_score.text = "%d  RIVAL" % game.rival_cuts
+	player_score.text = str(game.player_cuts)
+	rival_score.text = str(game.rival_cuts)
 
 	# Your line. While reeling the bar shows reel speed against the nosedive speed.
-	line_label.text = "%d M" % roundi(p.line_length) if p.has_line() else "-"
+	line_label.text = "%d m" % roundi(p.line_length) if p.has_line() else "-"
 	if p.reel_speed > 0.0 and p.has_kite_in_air():
 		var crank := p.reel_speed + (p.line_settings.pull_speed if p.pull else 0.0)
 		var limit := p.launch_settings.nosedive_reel_speed
@@ -96,6 +125,10 @@ func _process(_delta: float) -> void:
 	health_bar.value = CutManager.line_health(p)
 	rival_bar.value = CutManager.line_health(game.rival)
 	rival_status.text = _rival_status()
+	var rival_hooked := game.cuts.is_engaged(game.rival) and game.phase == Match.Phase.PLAYING
+	rival_status.add_theme_color_override("font_color", accent_color if rival_hooked else text_color)
+	player_icon.modulate.a = 1.0 if p.has_kite_in_air() else grounded_icon_alpha
+	rival_icon.modulate.a = 1.0 if game.rival.has_kite_in_air() else grounded_icon_alpha
 
 	# Wind, relative to where the camera looks.
 	var w := Wind.current
@@ -109,7 +142,7 @@ func _process(_delta: float) -> void:
 			right.y = 0.0
 			wind_arrow.screen_direction = Vector2(dir.dot(right.normalized()), -dir.dot(fwd.normalized()))
 		var speed := w.sample(p.hand_position() + Vector3.UP * 20.0).length()
-		wind_label.text = "%d M/S" % roundi(speed)
+		wind_label.text = "%d m/s" % roundi(speed)
 
 	# Callout: crossed lines first, then flight warnings.
 	var engaged := game.cuts.is_engaged(p) and game.phase == Match.Phase.PLAYING
@@ -119,7 +152,7 @@ func _process(_delta: float) -> void:
 		crossed.text = "LINES CROSSED - PULL!" if engaged else warning
 		crossed.add_theme_color_override("font_color", accent_color if engaged else player_color.lightened(0.15))
 		crossed.modulate.a = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.012)
-	status.text = _status_text(p)
+	_set_status(_status_text(p))
 
 	# Countdown numbers.
 	if game.phase == Match.Phase.COUNTDOWN:
@@ -134,8 +167,10 @@ func _on_phase_changed(phase: Match.Phase) -> void:
 		Match.Phase.LAUNCH:
 			_show_banner("LAUNCH!", "Wind at your back: hold %s to lift the kite, release to let it go" % _keys("pull", 1),
 				accent_color, banner_seconds * 1.6)
+			_show_hints()
 		Match.Phase.PLAYING:
 			_show_banner("FIGHT!", "Cross their line, then pull to cut", accent_color, banner_seconds)
+			_show_hints()
 		Match.Phase.FINISHED:
 			var title := "DRAW"
 			var c := text_color
@@ -249,6 +284,32 @@ func _rival_status() -> String:
 		AIPilot.State.CLIMB:
 			return "Letting line out"
 	return "Watching"
+
+
+## Put a prompt in the toast: it fades in when there is something to say and out
+## when there isn't. Same text again changes nothing.
+func _set_status(text: String) -> void:
+	if text == _status_shown:
+		return
+	_status_shown = text
+	if text != "":
+		status.text = text  # keep the old words while fading out
+	if _status_tween:
+		_status_tween.kill()
+	_status_tween = create_tween()
+	_status_tween.tween_property(status_toast, "modulate:a", 1.0 if text != "" else 0.0, toast_fade_seconds)
+
+
+## Show the control hints for a while, then fade them (only when hints are on).
+func _show_hints() -> void:
+	if not Profile.show_hints:
+		return
+	if _hint_tween:
+		_hint_tween.kill()
+	_hint_tween = create_tween()
+	_hint_tween.tween_property(hint_toast, "modulate:a", 1.0, toast_fade_seconds)
+	_hint_tween.tween_interval(hint_seconds)
+	_hint_tween.tween_property(hint_toast, "modulate:a", 0.0, hint_fade_seconds)
 
 
 ## Show a big centred banner; `seconds` 0 keeps it up.
