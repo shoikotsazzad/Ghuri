@@ -7,6 +7,7 @@ extends Node3D
 @onready var camera: CameraRig = $CameraRig
 @onready var player: Flyer = $Player
 @onready var rival: Flyer = $Rival
+@onready var cuts: CutManager = $CutManager
 
 var location: Location
 
@@ -25,14 +26,27 @@ func _ready() -> void:
 	player.add_child(input)
 	player.kite_crashed.connect(_on_kite_crashed)
 	rival.kite_crashed.connect(_on_kite_crashed)
+	cuts.register(player)
+	cuts.register(rival)
+	cuts.line_cut.connect(_on_line_cut)
 	player.launch_kite()
 	rival.launch_kite()
 	camera.setup(player, rival)
+	if Game.flags.has("debug-cut"):
+		get_tree().create_timer(float(Game.flags["debug-cut"])).timeout.connect(
+			func() -> void: cuts.debug_cut(rival, player))
 
 
 func _on_kite_crashed(flyer: Flyer) -> void:
 	await get_tree().create_timer(1.5).timeout
 	flyer.launch_kite()
+
+
+func _on_line_cut(victim: Flyer, _attacker: Flyer, _point: Vector3) -> void:
+	camera.shake(camera.settings.cut_shake)
+	# Temporary until the match loop: relaunch the cut flyer after a moment.
+	await get_tree().create_timer(3.0).timeout
+	victim.launch_kite()
 
 
 func _unhandled_input(event: InputEvent) -> void:

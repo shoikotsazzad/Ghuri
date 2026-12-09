@@ -7,6 +7,8 @@ extends Node3D
 
 signal kite_launched(flyer: Flyer)
 signal kite_crashed(flyer: Flyer)
+## The line was cut. The kite drifts away.
+signal line_cut(flyer: Flyer)
 
 const KITE_SCENE := preload("res://src/kite/kite.tscn")
 
@@ -36,11 +38,19 @@ var line_length := 0.0
 var line_rate := 0.0
 ## Line tension at the kite, N.
 var tension := 0.0
-## When lines are hooked together, the line bends around this point.
+## While this line is hooked on another (set by CutManager), it bends around
+## the hook point: the kite is pulled toward it and the path runs through it.
 var hook_active := false
 var hook_point := Vector3.ZERO
 
 var _prev_path := 0.0
+## Extra path length through the hook when it formed (a bowed string already runs
+## a little longer than straight); only the bend added after that tightens the line.
+var _hook_base := 0.0
+var _was_hooked := false
+## Cut-away pieces still on screen: drifting kites with their strings, and the
+## loose end left in the hand. Each entry: {kite, line, time}.
+var _debris: Array[Dictionary] = []
 
 @onready var hand: Marker3D = $Hand
 
@@ -102,20 +112,57 @@ func remove_kite() -> void:
 	kite = null
 	line = null
 	tension = 0.0
+	line_rate = 0.0
 	hook_active = false
 
 
+## Cut the line at segment `seg`: the kite and the far piece of string drift
+## away, the near piece stays in the hand and falls. The flyer has no kite until
+## launch_kite() is called again.
+func cut_line(seg: int) -> void:
+	if not has_kite_in_air():
+		return
+	var piece := line.cut_at(seg)
+	piece.name = "CutPiece"
+	add_child(piece)
+	kite.release_tether()
+	_debris.append({"kite": kite, "line": piece, "time": 0.0})
+	_debris.append({"kite": null, "line": line, "time": 0.0})
+	kite = null
+	line = null
+	tension = 0.0
+	line_rate = 0.0
+	hook_active = false
+	line_cut.emit(self)
+
+
+## Remove all cut-away debris at once (used on restart).
+func clear_debris() -> void:
+	for d in _debris:
+		_free_debris(d)
+	_debris.clear()
+
+
 func _physics_process(delta: float) -> void:
+	_update_debris(delta)
 	if not has_kite_in_air():
 		tension = 0.0
 		line_rate = 0.0
 		return
 	var hand_pos := hand_position()
 	var kite_pos := kite.bridle_position()
-	var anchor := hook_point if hook_active else hand_pos
-	var path := hand_pos.distance_to(kite_pos)
+	# While hooked the line bends around the hook point: the kite is pulled toward
+	# it, and pressing the hook further in lengthens the path (tightens the line).
+	var straight := hand_pos.distance_to(kite_pos)
+	var path := straight
+	var pull_dir := (hand_pos - kite_pos).normalized()
 	if hook_active:
-		path = hand_pos.distance_to(hook_point) + hook_point.distance_to(kite_pos)
+		var extra := hand_pos.distance_to(hook_point) + hook_point.distance_to(kite_pos) - straight
+		if not _was_hooked:
+			_hook_base = extra
+		path += maxf(extra - _hook_base, 0.0)
+		pull_dir = (hook_point - kite_pos).normalized()
+	_was_hooked = hook_active
 	var path_rate := (path - _prev_path) / delta
 	_prev_path = path
 
@@ -144,7 +191,7 @@ func _physics_process(delta: float) -> void:
 	tension = t
 	line_rate = (line_length - previous_length) / delta
 
-	kite.set_tether((anchor - kite_pos).normalized(), tension, hand_pos)
+	kite.set_tether(pull_dir, tension, hand_pos)
 	kite.steer_input = clampf(steer, -1.0, 1.0) if controls_enabled else 0.0
 	kite.pulling = controls_enabled and pull
 
@@ -152,6 +199,34 @@ func _physics_process(delta: float) -> void:
 	line.start_anchor = hand_pos
 	line.end_anchor = kite_pos
 	line.simulate(delta)
+
+
+func _update_debris(delta: float) -> void:
+	var lifetime := kite_settings.free_lifetime
+	for i in range(_debris.size() - 1, -1, -1):
+		var d := _debris[i]
+		d["time"] = float(d["time"]) + delta
+		var piece: KiteLine = d["line"] if is_instance_valid(d["line"]) else null
+		var k: Kite = d["kite"] if is_instance_valid(d["kite"]) else null
+		# The hand piece fades in a few seconds; drifting kites stay longer.
+		var limit := lifetime if is_instance_valid(k) else minf(lifetime, 6.0)
+		if is_instance_valid(piece):
+			# Strings fade out over the last few seconds of their life.
+			piece.loose_time = maxf(float(d["time"]) - (limit - 6.0), 0.001)
+			if piece.pin_start:
+				piece.start_anchor = hand_position()
+			if piece.pin_end and is_instance_valid(k):
+				piece.end_anchor = k.bridle_position()
+			piece.simulate(delta)
+		if float(d["time"]) > limit:
+			_free_debris(d)
+			_debris.remove_at(i)
+
+
+func _free_debris(d: Dictionary) -> void:
+	for key in ["kite", "line"]:
+		if is_instance_valid(d[key]):
+			(d[key] as Node).queue_free()
 
 
 func _on_kite_crashed(k: Kite) -> void:

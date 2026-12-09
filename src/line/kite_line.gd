@@ -86,6 +86,8 @@ func simulate(dt: float) -> void:
 	var dt2 := dt * dt
 	for i in n + 1:
 		if (i == 0 and pin_start) or (i == n and pin_end):
+			# Pinned ends move with their anchor; remember where they were for velocity.
+			prev_points[i] = points[i]
 			continue
 		var p := points[i]
 		var step := (p - prev_points[i]) * damping
@@ -128,17 +130,29 @@ func point_velocity(i: int, dt: float) -> Vector3:
 	return (points[i] - prev_points[i]) / dt
 
 
-## Move the point at parameter t of segment `seg` by `delta`, spread over the two
-## segment ends (pinned ends do not move). Used to hook crossed lines together.
+## Push the point at parameter t of segment `seg` by `delta`, spread over the two
+## segment ends (pinned ends do not move). The contact is inelastic: velocity
+## heading back against the push is removed, other motion is kept. Used to keep
+## touching lines resting on each other.
 func nudge(seg: int, t: float, delta: Vector3) -> void:
 	var n := segment_count()
 	var wa := (1.0 - t) * (0.0 if (seg == 0 and pin_start) else 1.0)
 	var wb := t * (0.0 if (seg + 1 == n and pin_end) else 1.0)
 	var norm := wa * wa + wb * wb
-	if norm < 1e-6:
+	if norm < 1e-6 or delta.length_squared() < 1e-12:
 		return
-	points[seg] = points[seg] + delta * (wa / norm)
-	points[seg + 1] = points[seg + 1] + delta * (wb / norm)
+	var dir := delta.normalized()
+	_push(seg, delta * (wa / norm), dir)
+	_push(seg + 1, delta * (wb / norm), dir)
+
+
+func _push(i: int, move: Vector3, dir: Vector3) -> void:
+	if move.length_squared() < 1e-14:
+		return
+	var step := points[i] - prev_points[i]
+	step -= dir * minf(step.dot(dir), 0.0)
+	points[i] = points[i] + move
+	prev_points[i] = points[i] - step
 
 
 ## Split the string at segment `seg`. This node keeps the start side (its end

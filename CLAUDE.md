@@ -85,12 +85,19 @@ final art, music.
 - **Flyer** (`src/flyer/flyer.gd`): the reel. Holding pull reels in (up to a hand tension
   limit, past which the line slips). Releasing lets the kite draw line out at a rate that
   rises with tension.
-- **Cutting** (`src/combat/cut_manager.gd`): segment-vs-segment closest points, plus a
-  side-flip test so fast crossings can't tunnel. On contact the lines hook together. Each
-  line loses health from sliding speed x the other line's manja sharpness. A line moving
-  along its own length (being pulled or let out) spreads the wear and loses less. Pulling
-  while crossed is how you win the duel. When health reaches zero the line splits at the
-  contact and the kite drifts away.
+- **Cutting** (`src/combat/cut_manager.gd`): closest points between the two strings, plus a
+  side-flip test (with a direction-stable common normal) so fast crossings can't tunnel. On
+  contact the lines hook: they are held on their own sides, and both kites are pulled from the
+  hook point instead of the hand, so the hook holds. Pressing further in bends the line and
+  raises tension. A hook ends only when a line lifts back off to its own side, the hook slides
+  off a line's end, or the lines end up far apart. Each line loses health from sliding speed x
+  the other line's manja sharpness x its own tension. A line moving along its own length
+  (being pulled or let out) spreads the wear and loses less. Pulling while crossed is how you
+  win the duel. When health reaches zero the line splits at the contact and the kite drifts
+  away. `press_direction()`, `contact_fraction()` and `is_engaged()` tell the AI how to keep
+  pressing.
+- **Fights need long lines.** With 20 m lines and hands 10+ m apart, most of the other line is
+  outside your wind window. Let line out (release while the kite pulls) before attacking.
 - **AI** (`src/ai/ai_pilot.gd`): state machine (launch, hold, approach, engaged, evade,
   recover). It only sets `pull` and `steer` on its Flyer, the same inputs the player has.
 
@@ -112,8 +119,11 @@ final art, music.
 /Applications/Godot.app/Contents/MacOS/Godot --path .
 # Jump straight into a match: -- --location=rooftop|field  [--autopilot] (player flown by AI)
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=field
-# Headless tests (physics sims, faster than real time)
+# Dev: cut the rival's line after N seconds (to check cut effects)
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --debug-cut=4
+# Headless tests (physics sims, faster than real time): flight, line, cut
 tests/run_tests.sh
+tests/run_tests.sh cut     # one test; add -- --verbose or --seed=N by running the runner directly
 ```
 
 ## Code conventions

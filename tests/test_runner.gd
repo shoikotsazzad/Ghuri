@@ -10,6 +10,7 @@ const LINE_PLAYER := preload("res://tuning/line_player.tres")
 const LINE_RIVAL := preload("res://tuning/line_rival.tres")
 const WIND_FIELD := preload("res://tuning/wind_field.tres")
 const WIND_ROOFTOP := preload("res://tuning/wind_rooftop.tres")
+const CUT_SETTINGS := preload("res://tuning/cut.tres")
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -28,6 +29,8 @@ func _ready() -> void:
 			await test_dive_debug()
 		"line":
 			await test_line()
+		"cut":
+			await test_cut()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -299,3 +302,178 @@ func test_line() -> void:
 	_check(f.line.pin_start and not f.line.pin_end, "cut: hand side keeps the hand, end free")
 	_check(piece.pin_end and not piece.pin_start, "cut: kite side keeps the kite, start free")
 	_check(not f.line.is_fighting() and not piece.is_fighting(), "cut: neither piece can fight")
+
+
+func _new_cut_manager(a: Flyer, b: Flyer) -> CutManager:
+	var cm := CutManager.new()
+	cm.settings = CUT_SETTINGS
+	cm.effects_enabled = false
+	_world.add_child(cm)
+	cm.register(a)
+	cm.register(b)
+	return cm
+
+
+## Point at fraction `f` along a flyer's string.
+func _line_point(fl: Flyer, f: float) -> Vector3:
+	var pts := fl.line.points
+	return pts[clampi(int(round(f * (pts.size() - 1))), 0, pts.size() - 1)]
+
+
+## Lay a flyer's string out straight from `a` to `b` (no velocity).
+func _place_line(fl: Flyer, a: Vector3, b: Vector3) -> void:
+	var n := fl.line.segment_count()
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / n)
+		fl.line.points[i] = p
+		fl.line.prev_points[i] = p
+
+
+## One attack: B hunts A's line and pulls once crossed, A flies idle. Returns
+## {winner, victim, contact_time, time, kite} where kite is A's kite at the start.
+func _attack_round(a: Flyer, b: Flyer, cm: CutManager, seconds: float, verbose: bool) -> Dictionary:
+	a.launch_kite()
+	b.launch_kite()
+	a.pull = false
+	b.pull = false
+	await _run(5.0)
+	var res := {"victim": null, "attacker": null, "contact_time": -1.0, "time": seconds, "kite": a.kite}
+	var on_cut := func(victim: Flyer, attacker: Flyer, _p: Vector3) -> void:
+		res["victim"] = victim
+		res["attacker"] = attacker
+	cm.line_cut.connect(on_cut)
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	var t := 0.0
+	while t < seconds and res["victim"] == null:
+		if b.has_kite_in_air() and a.has_kite_in_air():
+			# B's string passes through the target when B's kite sits on the ray from
+			# B's hand through it. Fly there and past it, so B's string hooks over A's.
+			var target := _line_point(a, 0.7)
+			var on_ray := b.hand_position() + (target - b.hand_position()).normalized() * b.line_length
+			var sweep := on_ray - b.kite_position()
+			var beyond := on_ray + sweep.normalized() * 6.0
+			if cm.is_engaged(b):
+				if res["contact_time"] < 0.0:
+					res["contact_time"] = t
+				# Hooked: keep pressing into A's line and pull to saw.
+				var pang := _aim(b, cm.press_direction(b))
+				b.pull = true
+				if verbose:
+					var kv := b.kite.linear_velocity
+					print("    hooked fracA=%.2f fracB=%.2f press=(%5.2f %5.2f %5.2f) aim_err=%4.0f kite v=(%5.1f %5.1f %5.1f) v.press=%5.1f rateB=%5.1f TB=%4.1f" % [
+						cm.contact_fraction(a), cm.contact_fraction(b), cm.press_direction(b).x, cm.press_direction(b).y,
+						cm.press_direction(b).z, rad_to_deg(pang), kv.x, kv.y, kv.z, kv.dot(cm.press_direction(b)), b.line_rate, b.tension])
+			else:
+				var ang := _aim(b, beyond - b.kite_position())
+				b.pull = ang < deg_to_rad(30.0)
+		if verbose and int(t / dt) % 30 == 0 and b.has_kite_in_air():
+			var bk := b.kite_position() - a.hand_position()
+			var ak := a.kite_position() - a.hand_position()
+			print("    A kite (%5.1f %5.1f %6.1f)  B kite (%5.1f %5.1f %6.1f)  B line %.1f nose (%5.2f %5.2f %5.2f) steer %5.2f" % [
+				ak.x, ak.y, ak.z, bk.x, bk.y, bk.z, b.line_length,
+				b.kite.nose_direction().x, b.kite.nose_direction().y, b.kite.nose_direction().z, b.steer])
+		if verbose and int(t / dt) % 30 == 0:
+			print("  t=%4.1f contact=%s hpA=%.2f hpB=%.2f TA=%4.1f TB=%4.1f rateB=%5.1f slide=%5.1f gapB->A=%5.1f" % [
+				t, cm.contact_active, CutManager.line_health(a), CutManager.line_health(b), a.tension, b.tension,
+				b.line_rate, cm.contact_slide_speed, b.kite_position().distance_to(_line_point(a, 0.65))])
+		await get_tree().physics_frame
+		t += dt
+	res["time"] = t
+	cm.line_cut.disconnect(on_cut)
+	b.pull = false
+	b.steer = 0.0
+	return res
+
+
+func test_cut() -> void:
+	print("-- cut: B hunts A's line and pulls, A flies idle (field wind, 45 m lines, B upwind)")
+	await _new_world(WIND_FIELD)
+	# Fights happen on long lines, and here B stands upwind of A so all of A's line
+	# is inside B's wind window. (Attacking from the side is the AI test's job.)
+	var long_a := LINE_PLAYER.duplicate() as LineSettings
+	var long_b := LINE_RIVAL.duplicate() as LineSettings
+	long_a.start_length = 45.0
+	long_b.start_length = 45.0
+	var a := _new_flyer(Vector3.ZERO, long_a)
+	var b := _new_flyer(Vector3(6, 0, 12), long_b)
+	var cm := _new_cut_manager(a, b)
+	cm.log_events = Game.flags.has("verbose")
+	var res := await _attack_round(a, b, cm, 25.0, Game.flags.has("verbose"))
+	var cut_kite: Kite = res["kite"]
+	print("  first contact %.1f s, cut at %.1f s, victim=%s" % [res["contact_time"], res["time"],
+		(res["victim"] as Flyer).name if res["victim"] else "none"])
+	_check(res["contact_time"] >= 0.0, "cut: lines make contact (%.1f s)" % res["contact_time"])
+	_check(res["victim"] == a, "cut: the pulling attacker cuts the idle line")
+	_check(not a.has_kite_in_air() and a.line == null, "cut: victim has no kite on a line")
+
+	print("-- cut: the cut kite drifts away downwind")
+	var start := cut_kite.global_position if is_instance_valid(cut_kite) else Vector3.ZERO
+	await _run(5.0)
+	if is_instance_valid(cut_kite):
+		var moved := cut_kite.global_position - start
+		var down := Wind.current.mean_direction()
+		print("  in 5 s: downwind %.1f m, height %.1f -> %.1f m, free=%s" % [
+			moved.dot(down), start.y, cut_kite.global_position.y, cut_kite.is_free])
+		_check(cut_kite.is_free, "drift: kite is free of the line")
+		_check(moved.dot(down) > 8.0, "drift: kite drifts downwind (%.1f m)" % moved.dot(down))
+		_check(cut_kite.global_position.is_finite(), "drift: kite state stays finite")
+	else:
+		_fail("drift: cut kite still exists after 5 s")
+	_check(b.has_kite_in_air(), "cut: attacker keeps flying")
+
+	print("-- cut: attacker wins repeated rounds")
+	var wins := 0
+	var rounds := 3
+	for r in rounds:
+		var rr := await _attack_round(a, b, cm, 25.0, false)
+		var who := "none"
+		if rr["victim"] == a:
+			wins += 1
+			who = "A (idle) cut"
+		elif rr["victim"] == b:
+			who = "B (attacker) cut"
+		print("  round %d: contact %.1f s, ended %.1f s, %s" % [r + 1, rr["contact_time"], rr["time"], who])
+	_check(wins >= 2, "cut: pulling attacker wins most rounds (%d/%d)" % [wins, rounds])
+
+	print("-- cut: lines crossing fast between two frames still touch (no tunnelling)")
+	await _new_world(WIND_FIELD)
+	var p := _new_flyer(Vector3(0, 0, 40), LINE_PLAYER)
+	var q := _new_flyer(Vector3(40, 0, 0), LINE_RIVAL)
+	p.launch_kite()
+	q.launch_kite()
+	await get_tree().physics_frame
+	for fl in [p, q]:
+		(fl as Flyer).set_physics_process(false)
+		(fl as Flyer).kite.freeze = true
+	var cm2 := _new_cut_manager(p, q)
+	# P's string runs along X; Q's string along Z, 1 m above, then 1 m below one frame later.
+	_place_line(p, Vector3(-20, 20, 0), Vector3(20, 20, 0))
+	_place_line(q, Vector3(0, 21, 20), Vector3(0, 21, -20))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var touching_before := cm2.contact_active
+	_place_line(q, Vector3(0, 19, 20), Vector3(0, 19, -20))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var mid_q := _line_point(q, 0.5)
+	var mid_p := _line_point(p, 0.5)
+	print("  before: touching=%s  after crossing: touching=%s, Q at y=%.2f, P at y=%.2f" % [
+		touching_before, cm2.contact_active, mid_q.y, mid_p.y])
+	_check(not touching_before, "tunnel: lines 1 m apart are not touching")
+	_check(cm2.contact_active, "tunnel: a fast crossing is caught as contact")
+	_check(mid_q.y > mid_p.y, "tunnel: the lines are held on their original sides")
+
+	print("-- cut: pulling while crossed protects your line (synthetic, lines held still)")
+	p.line.health = 1.0
+	q.line.health = 1.0
+	p.tension = 10.0
+	q.tension = 10.0
+	p.line_rate = 0.0
+	q.line_rate = -5.0  # Q reels in
+	await _run(1.0)
+	var hp := CutManager.line_health(p)
+	var hq := CutManager.line_health(q)
+	print("  after 1 s: idle line health %.2f, pulling line health %.2f" % [hp, hq])
+	_check(cm2.contact_active, "rule: lines stay in contact")
+	_check(1.0 - hp > 3.0 * (1.0 - hq), "rule: the idle line wears much faster than the pulling line")
+
