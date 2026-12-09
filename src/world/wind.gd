@@ -37,6 +37,17 @@ func apply_settings(new_settings: WindSettings) -> void:
 
 func _physics_process(delta: float) -> void:
 	time += delta
+	_update_sway()
+
+
+## Tell the plant shaders (sway.gdshaderinc) where and how hard the wind blows.
+## Visual only: it doesn't affect any physics.
+func _update_sway() -> void:
+	var dir := direction()
+	var gust := gust_factor()
+	var strength := clampf(settings.base_speed * gust / settings.sway_full_speed, 0.0, 1.0)
+	RenderingServer.global_shader_parameter_set(&"wind_sway",
+		Vector4(dir.x, dir.z, strength, clampf(gust - 1.0, 0.0, 1.0)))
 
 
 ## Horizontal unit vector the wind blows toward right now (includes wander).

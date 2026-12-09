@@ -11,6 +11,8 @@ extends Node
 ##   --quit-at=SECONDS          quit after this many seconds (for captures and soak tests)
 ##   --helper-launch            start every kite with a helper holding it downwind
 ##   --match-seconds=N          dev: a shorter match clock (to watch the pack-up)
+##   --camera=px,py,pz,tx,ty,tz[,fov]  dev: fixed camera in the player's frame
+##                              (x right, y up, -z downwind), for close-up screenshots
 
 const TITLE_SCENE := "res://src/ui/title_screen.tscn"
 const MATCH_SCENE := "res://src/match/match.tscn"

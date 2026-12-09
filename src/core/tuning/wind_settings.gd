@@ -36,3 +36,7 @@ extends Resource
 @export_range(0.0, 5.0, 0.05) var vertical_turbulence := 0.4
 ## Random seed for this location's wind pattern.
 @export var noise_seed := 1
+
+@export_group("Visual")
+## Wind speed (m/s) at which trees, palms and grass sway at full strength.
+@export_range(1.0, 40.0, 0.5) var sway_full_speed := 12.0

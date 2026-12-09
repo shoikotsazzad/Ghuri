@@ -30,6 +30,9 @@ func shake(amount: float) -> void:
 func _process(delta: float) -> void:
 	if player == null or settings == null:
 		return
+	if Game.flags.has("camera"):
+		_fixed_camera()
+		return
 	var pos_t := 1.0 - exp(-settings.position_smoothing * delta)
 	var look_t := 1.0 - exp(-settings.look_smoothing * delta)
 	global_position = global_position.lerp(_desired_position(), pos_t)
@@ -95,3 +98,15 @@ func _desired_fov() -> float:
 		max_angle = maxf(max_angle, maxf(horiz, vert))
 	var wanted := rad_to_deg(max_angle * 2.0) * settings.fov_margin
 	return clampf(wanted, settings.min_fov, settings.max_fov)
+
+
+## Dev (--camera=px,py,pz,tx,ty,tz): a fixed camera for close-up screenshots,
+## placed and aimed in the player's frame (x right, y up, -z toward downwind).
+func _fixed_camera() -> void:
+	var v := String(Game.flags["camera"]).split_floats(",")
+	if v.size() < 6:
+		return
+	var frame := player.global_transform
+	global_position = frame * Vector3(v[0], v[1], v[2])
+	look_at(frame * Vector3(v[3], v[4], v[5]), Vector3.UP)
+	fov = v[6] if v.size() > 6 else 50.0
