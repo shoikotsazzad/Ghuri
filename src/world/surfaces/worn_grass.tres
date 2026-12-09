@@ -1,0 +1,24 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" uid="uid://dy0xgv0ifocq" path="res://src/world/surfaces/surface.gdshader" id="1"]
+[ext_resource type="Texture2D" uid="uid://bybxa8v1rdnxm" path="res://assets/textures/ground037_color.jpg" id="2"]
+[ext_resource type="Texture2D" uid="uid://bhpwov2mtam51" path="res://assets/textures/ground037_normal.jpg" id="3"]
+[ext_resource type="Texture2D" uid="uid://cbcbxcoa027bd" path="res://assets/textures/noise_rgb.png" id="4"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/albedo_texture = ExtResource("2")
+shader_parameter/normal_texture = ExtResource("3")
+shader_parameter/noise_texture = ExtResource("4")
+shader_parameter/texture_mean = Color(0.6090, 0.5880, 0.3670, 1)
+shader_parameter/tile_size = Vector2(3, 3)
+shader_parameter/hue_amount = 0.45
+shader_parameter/detail = 1.0
+shader_parameter/normal_strength = 0.7
+shader_parameter/roughness = 0.95
+shader_parameter/specular = 0.15
+shader_parameter/macro_metres = 30.0
+shader_parameter/macro_strength = 0.12
+shader_parameter/patch_color = Color(0.7882, 0.6824, 0.5412, 1)
+shader_parameter/patch_amount = 0.4
+shader_parameter/patch_metres = 9.0

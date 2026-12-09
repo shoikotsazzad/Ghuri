@@ -1,0 +1,25 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" uid="uid://dy0xgv0ifocq" path="res://src/world/surfaces/surface.gdshader" id="1"]
+[ext_resource type="Texture2D" uid="uid://bixgx0s060sv2" path="res://assets/textures/bricks105_color.jpg" id="2"]
+[ext_resource type="Texture2D" uid="uid://co63t4o8e8foh" path="res://assets/textures/bricks105_normal.jpg" id="3"]
+[ext_resource type="Texture2D" uid="uid://cbcbxcoa027bd" path="res://assets/textures/noise_rgb.png" id="4"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/albedo_texture = ExtResource("2")
+shader_parameter/normal_texture = ExtResource("3")
+shader_parameter/noise_texture = ExtResource("4")
+shader_parameter/texture_mean = Color(0.7270, 0.5830, 0.4230, 1)
+shader_parameter/tile_size = Vector2(1.5, 0.75)
+shader_parameter/hue_amount = 0.5
+shader_parameter/detail = 1.0
+shader_parameter/normal_strength = 0.9
+shader_parameter/roughness = 0.95
+shader_parameter/specular = 0.15
+shader_parameter/macro_metres = 10.0
+shader_parameter/macro_strength = 0.08
+shader_parameter/grime_height = 0.5
+shader_parameter/grime_strength = 0.3
+shader_parameter/streak_strength = 0.2
+shader_parameter/streak_length = 1.5

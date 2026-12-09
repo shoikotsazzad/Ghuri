@@ -21,6 +21,9 @@ uniform float ao_floor : hint_range(0.0, 1.0) = 0.38;
 uniform float translucency : hint_range(0.0, 1.0) = 0.3;
 // Colour saturation of the leaves (the art direction keeps everything but kites muted).
 uniform float saturation : hint_range(0.0, 2.0) = 0.8;
+// Keep the baked normal on back faces too (Godot flips it), for cards whose
+// normals point up, like grass tufts lit as part of the ground.
+uniform bool same_normal_both_sides = false;
 
 varying float v_ao;
 
@@ -32,6 +35,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (same_normal_both_sides && !FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
 	vec4 tex = texture(albedo_texture, UV);
 	vec3 col = tex.rgb * tint * tint_gain * mix(ao_floor, 1.0, v_ao);
 	ALBEDO = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, saturation);

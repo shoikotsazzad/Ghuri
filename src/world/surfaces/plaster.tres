@@ -1,0 +1,29 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" uid="uid://dy0xgv0ifocq" path="res://src/world/surfaces/surface.gdshader" id="1"]
+[ext_resource type="Texture2D" uid="uid://nrfoeyowohse" path="res://assets/textures/plaster007_color.jpg" id="2"]
+[ext_resource type="Texture2D" uid="uid://baomw64a8sgpk" path="res://assets/textures/plaster007_normal.jpg" id="3"]
+[ext_resource type="Texture2D" uid="uid://cbcbxcoa027bd" path="res://assets/textures/noise_rgb.png" id="4"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/albedo_texture = ExtResource("2")
+shader_parameter/normal_texture = ExtResource("3")
+shader_parameter/noise_texture = ExtResource("4")
+shader_parameter/texture_mean = Color(0.7500, 0.7460, 0.7180, 1)
+shader_parameter/tile_size = Vector2(2.5, 2.5)
+shader_parameter/hue_amount = 0.15
+shader_parameter/detail = 0.85
+shader_parameter/normal_strength = 0.7
+shader_parameter/roughness = 0.95
+shader_parameter/specular = 0.15
+shader_parameter/macro_metres = 16.0
+shader_parameter/macro_strength = 0.1
+shader_parameter/grime_height = 0.7
+shader_parameter/grime_strength = 0.35
+shader_parameter/streak_strength = 0.22
+shader_parameter/streak_length = 2.5
+shader_parameter/chip_color = Color(0.6510, 0.3569, 0.2431, 1)
+shader_parameter/chip_amount = 0.3
+shader_parameter/chip_width = 0.09
+shader_parameter/rotate_on_walls = true

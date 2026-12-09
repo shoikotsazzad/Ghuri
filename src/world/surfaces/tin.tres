@@ -1,0 +1,23 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" uid="uid://dy0xgv0ifocq" path="res://src/world/surfaces/surface.gdshader" id="1"]
+[ext_resource type="Texture2D" uid="uid://0uydxwntk18d" path="res://assets/textures/corrugatedsteel005_color.jpg" id="2"]
+[ext_resource type="Texture2D" uid="uid://dqly2jcaf0i2t" path="res://assets/textures/corrugatedsteel005_normal.jpg" id="3"]
+[ext_resource type="Texture2D" uid="uid://cbcbxcoa027bd" path="res://assets/textures/noise_rgb.png" id="4"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/albedo_texture = ExtResource("2")
+shader_parameter/normal_texture = ExtResource("3")
+shader_parameter/noise_texture = ExtResource("4")
+shader_parameter/texture_mean = Color(0.6030, 0.6090, 0.6200, 1)
+shader_parameter/tile_size = Vector2(2, 2)
+shader_parameter/hue_amount = 0.1
+shader_parameter/detail = 1.2
+shader_parameter/normal_strength = 0.9
+shader_parameter/roughness = 0.7
+shader_parameter/specular = 0.3
+shader_parameter/macro_metres = 6.0
+shader_parameter/macro_strength = 0.18
+shader_parameter/streak_strength = 0.25
+shader_parameter/streak_length = 1.2

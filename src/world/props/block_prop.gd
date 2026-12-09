@@ -1,11 +1,26 @@
 @tool
 class_name BlockProp
 extends StaticBody3D
-## Placeholder solid: a coloured primitive with a matching collision shape.
+## Solid prop: a coloured primitive with a matching collision shape.
 ## The origin is the bottom centre (spheres are centred), so props sit on the
 ## surface they are placed on. Generated children are internal, not saved.
+## A surface other than PLAIN lays a tiled photo texture over the colour
+## (src/world/surfaces/*.tres); the colour still sets the overall tone.
 
 enum Kind { BOX, CYLINDER, CONE, PRISM, SPHERE }
+enum Surface { PLAIN, DIRT, GRASS, WORN_GRASS, CONCRETE, TILES, PLASTER, BRICK, TIN, PADDY }
+
+const SURFACE_MATERIALS := {
+	Surface.DIRT: "res://src/world/surfaces/dirt.tres",
+	Surface.GRASS: "res://src/world/surfaces/grass.tres",
+	Surface.WORN_GRASS: "res://src/world/surfaces/worn_grass.tres",
+	Surface.CONCRETE: "res://src/world/surfaces/concrete.tres",
+	Surface.TILES: "res://src/world/surfaces/tiles.tres",
+	Surface.PLASTER: "res://src/world/surfaces/plaster.tres",
+	Surface.BRICK: "res://src/world/surfaces/brick.tres",
+	Surface.TIN: "res://src/world/surfaces/tin.tres",
+	Surface.PADDY: "res://src/world/surfaces/paddy.tres",
+}
 
 @export var kind: Kind = Kind.BOX:
 	set(value):
@@ -19,6 +34,11 @@ enum Kind { BOX, CYLINDER, CONE, PRISM, SPHERE }
 @export var color := Color(0.82, 0.78, 0.72):
 	set(value):
 		color = value
+		_rebuild()
+## Texture laid over the colour. PLAIN is flat colour.
+@export var surface: Surface = Surface.PLAIN:
+	set(value):
+		surface = value
 		_rebuild()
 @export var has_collision := true:
 	set(value):
@@ -44,6 +64,8 @@ enum Kind { BOX, CYLINDER, CONE, PRISM, SPHERE }
 const CONTACT_LIFT := 0.04
 
 static var _materials: Dictionary = {}
+static var _surface_materials: Dictionary = {}
+static var _unit_meshes: Dictionary = {}
 
 var _mesh_instance: MeshInstance3D
 var _collision: CollisionShape3D
@@ -65,6 +87,50 @@ static func material_for(c: Color) -> StandardMaterial3D:
 	return _materials[key]
 
 
+## Material for a textured surface in a palette colour: a copy of the surface's
+## shared material with its tint set, shared by every block of that colour.
+static func surface_material(s: Surface, c: Color) -> Material:
+	var key := "%d:%s" % [s, c.to_html(false)]
+	if not _surface_materials.has(key):
+		var base_key := str(s)
+		if not _surface_materials.has(base_key):
+			_surface_materials[base_key] = load(SURFACE_MATERIALS[s])
+		var m: ShaderMaterial = _surface_materials[base_key].duplicate()
+		m.set_shader_parameter("tint", Color(c.r, c.g, c.b))
+		_surface_materials[key] = m
+	return _surface_materials[key]
+
+
+## Unit-sized mesh for a kind, shared by every block (each is scaled to its size,
+## which also lets the surface shader read the block size from its transform).
+static func _unit_mesh(k: Kind) -> Mesh:
+	if not _unit_meshes.has(k):
+		var mesh: PrimitiveMesh
+		match k:
+			Kind.BOX:
+				mesh = BoxMesh.new()
+			Kind.CYLINDER, Kind.CONE:
+				var m := CylinderMesh.new()
+				m.bottom_radius = 0.5
+				m.top_radius = 0.0 if k == Kind.CONE else 0.5
+				m.height = 1.0
+				m.radial_segments = 12 if k == Kind.CONE else 16
+				mesh = m
+			Kind.PRISM:
+				var m := PrismMesh.new()
+				m.size = Vector3.ONE
+				mesh = m
+			Kind.SPHERE:
+				var m := SphereMesh.new()
+				m.radius = 0.5
+				m.height = 1.0
+				m.radial_segments = 16
+				m.rings = 8
+				mesh = m
+		_unit_meshes[k] = mesh
+	return _unit_meshes[k]
+
+
 func _rebuild() -> void:
 	if not is_inside_tree():
 		return
@@ -74,31 +140,19 @@ func _rebuild() -> void:
 		_collision = CollisionShape3D.new()
 		add_child(_collision, false, Node.INTERNAL_MODE_FRONT)
 	var offset := Vector3(0.0, size.y * 0.5, 0.0)
-	var mesh: PrimitiveMesh
+	var round_kind := kind == Kind.CYLINDER or kind == Kind.CONE or kind == Kind.SPHERE
 	var shape: Shape3D
 	match kind:
 		Kind.BOX:
-			var m := BoxMesh.new()
-			m.size = size
-			mesh = m
 			var s := BoxShape3D.new()
 			s.size = size
 			shape = s
 		Kind.CYLINDER, Kind.CONE:
-			var m := CylinderMesh.new()
-			m.bottom_radius = size.x * 0.5
-			m.top_radius = 0.0 if kind == Kind.CONE else size.x * 0.5
-			m.height = size.y
-			m.radial_segments = 12 if kind == Kind.CONE else 16
-			mesh = m
 			var s := CylinderShape3D.new()
 			s.radius = size.x * (0.3 if kind == Kind.CONE else 0.5)
 			s.height = size.y
 			shape = s
 		Kind.PRISM:
-			var m := PrismMesh.new()
-			m.size = size
-			mesh = m
 			var s := ConvexPolygonShape3D.new()
 			var hx := size.x * 0.5
 			var hy := size.y * 0.5
@@ -108,18 +162,14 @@ func _rebuild() -> void:
 				Vector3(-hx, -hy, hz), Vector3(hx, -hy, hz), Vector3(0, hy, hz)])
 			shape = s
 		Kind.SPHERE:
-			var m := SphereMesh.new()
-			m.radius = size.x * 0.5
-			m.height = size.y
-			m.radial_segments = 16
-			m.rings = 8
-			mesh = m
 			var s := SphereShape3D.new()
 			s.radius = minf(size.x, size.y) * 0.5
 			shape = s
 			offset = Vector3.ZERO
-	mesh.material = material_for(color)
-	_mesh_instance.mesh = mesh
+	_mesh_instance.mesh = _unit_mesh(kind)
+	_mesh_instance.scale = Vector3(size.x, size.y, size.x if round_kind else size.z)
+	_mesh_instance.material_override = (material_for(color) if surface == Surface.PLAIN
+		else surface_material(surface, color))
 	_mesh_instance.position = offset
 	_mesh_instance.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow
 		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
