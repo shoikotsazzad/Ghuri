@@ -32,12 +32,17 @@ and then softened slightly.
   sun gold and brick.
 
 **Kite colours are kept for kites only:**
-- Player: red `#D7263D` with yellow `#F6C431`.
+- Player: red `#D7263D` with yellow `#F6C431` (the starter kite, Classic Fighter).
 - Rival: violet `#6A3FA4` with pink `#E2508E`.
 
 Nothing else in the world is this saturated, so a kite always reads at a glance. Red against
 violet keeps the two kites easy to tell apart, and both show against blue sky and peach haze.
 Those two kite colours are also used for each side's score and health bar on the HUD.
+
+**Shop kites** (`tuning/kites.tres`) each have their own paper colours, also saturated and also
+for kites only. Two rules keep the sides readable whatever the player flies:
+- The player's line, score and health bar stay player red. Only the paper changes.
+- No player kite uses violet or pink as a main colour; those belong to the rival.
 
 ## Sky
 
@@ -121,28 +126,48 @@ Those two kite colours are also used for each side's score and health bar on the
 - **Colour rule:** clothes stay muted and earthy so the kites remain the most saturated things
   on screen. The rival's orange jersey and the gamcha's red are the brightest clothes allowed.
 
-## HUD style
+## Menus and HUD (Sprint 3B)
 
-The ornate gold and red frames in `UI and HUD` suit menus and event banners later. The
-in-match HUD stays light so it doesn't cover the sky.
+Menus and the HUD sit on top of the world as their own layer, so they get their own small
+palette: cool slate panels frame the warm late-afternoon scene, a warm orange-red accent echoes
+the sun and brick, and teal, which never appears in the world, marks the one thing to look at.
+The ornate gold and red frames in `UI and HUD` were mood only; the panels stay plain.
 
-- **Panels:**
-  - Rounded rectangles, corner radius 14 px (at 1080p), no hard border.
-  - Background dusk shadow `#3B3036` at 70% opacity.
-  - A thin 2 px sun gold accent line along the top edge.
-  - Padding 16 px left and right, 12 px top and bottom.
-- **Text:**
-  - Body text in Roboto, lime-wash `#F3ECDF` (slightly brighter for legibility).
-  - Timer, scores, numbers and banners in Bebas Neue.
-- **Shared style for wind, tension and timer:**
-  - Same panel, same sun gold accent.
-  - Bars are 10 px tall with fully rounded ends, on a lime-wash track at 15% opacity, and the
-    fill is sun gold.
-  - The wind indicator is a sun gold arrow inside a round dial.
-  - The timer turns player red in the last 10 seconds.
-- **Team colours:** the player's score and health bar use player red, the rival's use violet.
-- **Banners:**
-  - Large Bebas Neue in lime-wash with a soft dusk-shadow drop shadow.
-  - "CUT!" is sun gold when you cut, and the rival's violet when your kite is cut.
+**UI palette** (constants in `tools/ui/make_theme.gd`):
+
+| Colour | Hex | Used for |
+|---|---|---|
+| Accent | `#EF6A3A` (hover `#FF7F4F`, pressed `#C8512B`) | Primary buttons, panel borders, tension bar, stat bars, FIGHT!/CUT!/LAUNCH!, the crossed-lines callout |
+| Cream | `#F7ECD8` | All text (captions at 60–70%) |
+| Slate | `#1B2638` at 85% | Panels; cards `#26344B`, hover `#30425F`, insets `#111A28` |
+| Teal | `#36C2B0` (light `#5FD8C8`) | The one highlight: XP bar, selected card, toggles, toast borders, info icons, wind arrow |
+| Shadow | `#060A12` | Drop shadows and inner shadows |
+| Team | player `#D7263D`, rival `#9063CE` | Score chips and health bars (rival violet lifted to read on slate) |
+
+**Shapes:**
+- Panels: corner radius 14 px, a thin accent border, a soft inner shadow and a soft drop
+  shadow. Buttons: radius 10 px. The scoreboard is a full pill, and toasts use radius 20 px.
+- Bars are 10 px tall with fully rounded ends on a pale cream track.
+- Icons are Kenney Game Icons (CC0), white, tinted where needed.
+
+**Type:** Bebas Neue for titles, banners, the clock and scores. Roboto for everything else
+(Medium for small captions, Bold for HUD numbers).
+
+**HUD layout** (1600 x 900 base):
+- **Top centre:** the scoreboard pill: team chip, YOU, score, clock, score, RIVAL, team chip.
+  The clock turns player red in the last 10 seconds.
+- **Top left:** the wind card: a teal arrow in a round dial (relative to the camera), and m/s.
+- **Top right:** the rival card: a kite icon in the rival's colours, their line health and
+  what they're doing ("Coming for your line", accent when lines are crossed).
+- **Bottom left:** your line card: a kite icon in your kite's colours, line out, tension (or
+  reel speed while landing) and your line's health. A kite icon fades while that kite is down.
+- **Bottom centre:** the crossed-lines and warning callout, then a toast with the next step
+  (fades in and out), then the control hints toast (shown at the launch and at FIGHT, fades
+  after 7 s, off when hints are off in Settings).
+- **Banners:** large Bebas Neue in the middle with a soft dark halo. Accent for LAUNCH!, FIGHT!
+  and your cuts, the rival's violet when your kite is cut.
 - **Text tints:** on the dark panels, team text uses lightened tints of the kite colours so it
   stays legible: player `#E15C6D`, rival `#A283DB`.
+
+**Menu backdrop:** the main menu draws its own sunset in code (sky bands, sun, soft clouds,
+far kites, a hazy skyline with water tanks and a palm), with the chosen kite turning in front.
