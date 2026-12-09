@@ -2,7 +2,8 @@
 class_name Atmosphere
 extends Node3D
 ## Builds a location's look from a LookSettings resource:
-## - a gradient sky (gradient_sky.gdshader) with a few thin clouds;
+## - an HDRI photo sky (hdri_sky.gdshader) with drifting wisps, or without a photo
+##   a gradient sky (gradient_sky.gdshader) with a few thin clouds;
 ## - a warm sun and a cool fill light;
 ## - depth fog in the horizon colour;
 ## - tone mapping, a contrast/saturation grade and soft glow.
@@ -20,6 +21,7 @@ extends Node3D
 @export var wind_settings: WindSettings
 
 const SKY_SHADER := preload("res://src/world/gradient_sky.gdshader")
+const HDRI_SKY_SHADER := preload("res://src/world/hdri_sky.gdshader")
 const EDITOR_REFRESH := 0.5
 
 var environment: Environment
@@ -60,6 +62,8 @@ func _build() -> void:
 	var sky := Sky.new()
 	sky.sky_material = _sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	# The drifting clouds use TIME; update the (small) ambient cubemap over several frames.
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	environment.sky = sky
 	environment.background_mode = Environment.BG_SKY
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -133,6 +137,18 @@ func apply() -> void:
 
 func _apply_sky(s: LookSettings, down: Vector3) -> void:
 	var m := _sky_material
+	var shader := HDRI_SKY_SHADER if s.sky_panorama else SKY_SHADER
+	if m.shader != shader:
+		m.shader = shader
+	if s.sky_panorama:
+		m.set_shader_parameter("panorama", s.sky_panorama)
+		m.set_shader_parameter("panorama_sun_u", s.panorama_sun_u)
+		m.set_shader_parameter("panorama_energy", s.panorama_energy)
+		m.set_shader_parameter("panorama_clamp", s.panorama_clamp)
+		m.set_shader_parameter("palette_blend", s.palette_blend)
+		m.set_shader_parameter("horizon_haze", s.horizon_haze)
+		m.set_shader_parameter("horizon_haze_height", s.horizon_haze_height)
+		m.set_shader_parameter("cloud_speed", s.cloud_speed)
 	m.set_shader_parameter("zenith_color", s.zenith_color)
 	m.set_shader_parameter("horizon_color", s.horizon_color)
 	m.set_shader_parameter("sun_glow_color", s.sun_glow_color)

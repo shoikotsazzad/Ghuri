@@ -1,8 +1,26 @@
 class_name LookSettings
 extends Resource
-## How a location looks: gradient sky, sun and fill light, fog, colour grade and
-## fake contact shadows. Colours default to the palette in docs/art-direction.md.
-## The sun is placed relative to the wind, so it stays beside the player's view.
+## How a location looks: sky (an HDRI photo, or a gradient without one), sun and
+## fill light, fog, colour grade and fake contact shadows. Colours default to the
+## palette in docs/art-direction.md. The sun is placed relative to the wind, so it
+## stays beside the player's view.
+
+@export_group("Sky photo")
+## Sky-only panorama (equirectangular HDR, CC0 from Poly Haven). Empty = the
+## procedural gradient sky. The photo is rotated so its sun lines up with the sun light.
+@export var sky_panorama: Texture2D = preload("res://assets/sky/hilly_terrain_01_puresky_2k.hdr")
+## Horizontal position (0..1 across the image) of the sun in the panorama.
+@export_range(0.0, 1.0, 0.0001) var panorama_sun_u := 0.5999
+## Brightness of the photo.
+@export_range(0.0, 4.0, 0.01) var panorama_energy := 0.85
+## Brightest value kept from the photo; its sun is far brighter than anything else.
+@export_range(1.0, 50.0, 0.1) var panorama_clamp := 5.0
+## How far the photo is pulled toward the palette gradient, 0 = pure photo.
+@export_range(0.0, 1.0, 0.01) var palette_blend := 0.22
+## Warm haze laid over the bottom of the sky, 0..1.
+@export_range(0.0, 1.0, 0.01) var horizon_haze := 0.55
+## How high the horizon haze reaches (fraction of straight up).
+@export_range(0.0, 1.0, 0.01) var horizon_haze_height := 0.14
 
 @export_group("Sky")
 ## Colour at the top of the sky (palette: sky blue).
@@ -41,10 +59,12 @@ extends Resource
 @export_range(1.0, 8.0, 0.1) var cloud_stretch := 3.0
 ## Random seed for the cloud pattern.
 @export var cloud_seed := 3
+## How fast the wisps drift along the wind (sky photo only), pattern units per second.
+@export_range(0.0, 0.1, 0.0005) var cloud_speed := 0.004
 
 @export_group("Sun")
 ## Sun height above the horizon, degrees.
-@export_range(2.0, 89.0, 0.5) var sun_elevation_deg := 22.0
+@export_range(2.0, 89.0, 0.5) var sun_elevation_deg := 18.0
 ## Sun bearing from the downwind (camera) direction, degrees. Positive = to the left.
 ## 90 = straight to the left, 180 = behind the player.
 @export_range(-180.0, 180.0, 1.0) var sun_azimuth_deg := 112.0
