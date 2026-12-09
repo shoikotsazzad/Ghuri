@@ -33,3 +33,23 @@ extends Resource
 @export_range(0.0, 5.0, 0.01) var manja_sharpness := 1.0
 ## How much sawing this line survives. 1 = standard.
 @export_range(0.05, 10.0, 0.01) var line_strength := 1.0
+
+@export_group("String simulation")
+## Segments in the simulated string. More = smoother bends, slower.
+@export_range(4, 128, 1) var segments := 36
+## Gravity on the string as a fraction of world gravity (manja is light; this is mostly visual sag).
+@export_range(0.0, 2.0, 0.01) var string_gravity_scale := 0.25
+## How quickly the string is dragged along by the wind, 1/s.
+@export_range(0.0, 10.0, 0.05) var string_wind_coupling := 1.2
+## Velocity kept per step (1 = no damping).
+@export_range(0.5, 1.0, 0.001) var string_damping := 0.985
+## Constraint solver passes per physics step.
+@export_range(1, 60, 1) var constraint_iterations := 16
+## Extra string length used only for drawing, so a taut line still bows a little (fraction).
+@export_range(0.0, 0.1, 0.001) var visual_slack := 0.012
+
+@export_group("Look")
+## Drawn width of the string, m.
+@export_range(0.001, 0.2, 0.001) var visual_width := 0.02
+## Minimum drawn width in screen pixels, so far lines stay visible.
+@export_range(0.5, 6.0, 0.1) var min_pixel_width := 1.6

@@ -26,6 +26,8 @@ func _ready() -> void:
 			await test_flight()
 		"dive":
 			await test_dive_debug()
+		"line":
+			await test_line()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -228,3 +230,72 @@ func test_dive_debug() -> void:
 				rad_to_deg(k.angular_velocity.dot(k.face_direction()))])
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
+
+
+func _polyline_length(pts: PackedVector3Array) -> float:
+	var total := 0.0
+	for i in pts.size() - 1:
+		total += pts[i].distance_to(pts[i + 1])
+	return total
+
+
+## Largest distance of any string point from the straight hand-to-kite chord.
+func _max_sag(pts: PackedVector3Array) -> float:
+	var a := pts[0]
+	var b := pts[pts.size() - 1]
+	var worst := 0.0
+	for p in pts:
+		var closest := Geometry3D.get_closest_point_to_segment(p, a, b)
+		worst = maxf(worst, p.distance_to(closest))
+	return worst
+
+
+func test_line() -> void:
+	print("-- line: string follows the kite in steady flight (10 s)")
+	await _new_world(WIND_ROOFTOP)
+	var f := _new_flyer(Vector3(0, 12, 0), LINE_PLAYER)
+	f.launch_kite()
+	await _run(10.0)
+	var pts := f.line.points
+	var finite := true
+	var above := true
+	for p in pts:
+		finite = finite and p.is_finite()
+		above = above and p.y >= 0.0
+	print("  points=%d line=%.1f m polyline=%.1f m sag=%.2f m T=%.1f N" % [
+		pts.size(), f.line_length, _polyline_length(pts), _max_sag(pts), f.tension])
+	_check(pts.size() == LINE_PLAYER.segments + 1, "line: has segments + 1 points")
+	_check(finite and above, "line: all points finite and above ground")
+	_check(pts[0].distance_to(f.hand_position()) < 0.01, "line: start pinned to the hand")
+	_check(pts[pts.size() - 1].distance_to(f.kite.bridle_position()) < 0.3, "line: end follows the kite bridle")
+	var ratio := _polyline_length(pts) / f.line_length
+	_check(ratio > 0.97 and ratio < 1.06, "line: drawn length matches paid-out line (ratio %.3f)" % ratio)
+	_check(_max_sag(pts) > 0.05, "line: bows in the wind even when taut (%.2f m)" % _max_sag(pts))
+
+	print("-- line: slack line sags (kite pulled in, then released)")
+	await _run(0.8, func(_t: float) -> void: f.pull = true)
+	var slack_sag: Array[float] = [0.0]
+	await _run(1.5, func(_t: float) -> void:
+		f.pull = false
+		slack_sag[0] = maxf(slack_sag[0], _max_sag(f.line.points)))
+	print("  max sag after release: %.2f m (T now %.1f N)" % [slack_sag[0], f.tension])
+	_check(slack_sag[0] > 0.4, "line: visibly sags when slack (%.2f m)" % slack_sag[0])
+
+	print("-- line: cost of one string step")
+	var t0 := Time.get_ticks_usec()
+	for i in 600:
+		f.line.simulate(1.0 / 60.0)
+	var per_step := (Time.get_ticks_usec() - t0) / 600.0
+	print("  %.0f us per step (%d segments, %d iterations)" % [per_step, LINE_PLAYER.segments, LINE_PLAYER.constraint_iterations])
+	_check(per_step < 600.0, "line: one step costs under 0.6 ms (%.0f us)" % per_step)
+
+	print("-- line: cutting splits the string in two")
+	var n := f.line.segment_count()
+	var piece := f.line.cut_at(n / 2)
+	_world.add_child(piece)
+	print("  hand side %d points (end pinned=%s), kite side %d points (start pinned=%s)" % [
+		f.line.points.size(), f.line.pin_end, piece.points.size(), piece.pin_start])
+	_check(f.line.points.size() + piece.points.size() == n + 1, "cut: no points lost")
+	_check(f.line.pin_start and not f.line.pin_end, "cut: hand side keeps the hand, end free")
+	_check(piece.pin_end and not piece.pin_start, "cut: kite side keeps the kite, start free")
+	_check(not f.line.is_fighting() and not piece.is_fighting(), "cut: neither piece can fight")

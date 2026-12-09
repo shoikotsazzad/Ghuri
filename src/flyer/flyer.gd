@@ -28,6 +28,8 @@ var steer := 0.0
 var controls_enabled := true
 
 var kite: Kite
+## The string from the hand to the kite.
+var line: KiteLine
 ## Paid-out line, m.
 var line_length := 0.0
 ## Rate of change of paid-out line, m/s (negative while reeling in).
@@ -80,6 +82,10 @@ func launch_kite() -> void:
 	add_child(kite)
 	kite.global_transform = Transform3D(_kite_basis(-dir), pos)
 	kite.crashed.connect(_on_kite_crashed)
+	line = KiteLine.new()
+	line.name = "Line"
+	add_child(line)
+	line.setup(line_settings, line_color, hand_position(), kite.bridle_position(), line_length)
 	_prev_path = line_length
 	tension = 0.0
 	line_rate = 0.0
@@ -87,11 +93,14 @@ func launch_kite() -> void:
 	kite_launched.emit(self)
 
 
-## Remove the current kite (if any) without any effects.
+## Remove the current kite and line (if any) without any effects.
 func remove_kite() -> void:
 	if is_instance_valid(kite):
 		kite.queue_free()
+	if is_instance_valid(line):
+		line.queue_free()
 	kite = null
+	line = null
 	tension = 0.0
 	hook_active = false
 
@@ -138,6 +147,11 @@ func _physics_process(delta: float) -> void:
 	kite.set_tether((anchor - kite_pos).normalized(), tension, hand_pos)
 	kite.steer_input = clampf(steer, -1.0, 1.0) if controls_enabled else 0.0
 	kite.pulling = controls_enabled and pull
+
+	line.set_total_length(line_length)
+	line.start_anchor = hand_pos
+	line.end_anchor = kite_pos
+	line.simulate(delta)
 
 
 func _on_kite_crashed(k: Kite) -> void:
