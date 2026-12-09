@@ -20,7 +20,19 @@ func _ready() -> void:
 		wind.apply_settings(location.wind_settings)
 	player.global_transform = location.player_spot.global_transform
 	rival.global_transform = location.rival_spot.global_transform
+	var input := PlayerInput.new()
+	input.name = "PlayerInput"
+	player.add_child(input)
+	player.kite_crashed.connect(_on_kite_crashed)
+	rival.kite_crashed.connect(_on_kite_crashed)
+	player.launch_kite()
+	rival.launch_kite()
 	camera.setup(player, rival)
+
+
+func _on_kite_crashed(flyer: Flyer) -> void:
+	await get_tree().create_timer(1.5).timeout
+	flyer.launch_kite()
 
 
 func _unhandled_input(event: InputEvent) -> void:

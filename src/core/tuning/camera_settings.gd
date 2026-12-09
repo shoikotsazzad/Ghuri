@@ -18,7 +18,7 @@ extends Resource
 ## 0 = look at your own kite, 1 = look halfway to the rival kite.
 @export_range(0.0, 1.0, 0.01) var rival_bias := 0.45
 ## Where the view points between your hand (0) and the kites (1). Keeps you in frame.
-@export_range(0.0, 1.0, 0.01) var kite_weight := 0.72
+@export_range(0.0, 1.0, 0.01) var kite_weight := 0.62
 ## Where to look when no kite is up: distance downwind and height, m.
 @export var idle_look_offset := Vector2(35.0, 22.0)
 ## Vertical field of view limits, degrees.
