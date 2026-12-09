@@ -45,6 +45,8 @@ extends Resource
 @export_range(0.5, 1.0, 0.001) var string_damping := 0.985
 ## Constraint solver passes per physics step.
 @export_range(1, 60, 1) var constraint_iterations := 16
+## Around the flyer's feet the string rests on their floor (a roof) instead of falling through, m.
+@export_range(0.0, 20.0, 0.1) var standing_floor_radius := 2.5
 ## Extra string length used only for drawing, so a taut line still bows a little (fraction).
 @export_range(0.0, 0.1, 0.001) var visual_slack := 0.012
 

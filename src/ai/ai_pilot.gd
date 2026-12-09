@@ -1,11 +1,16 @@
 class_name AIPilot
 extends Node
-## Flies the parent Flyer like a player would: it only sets `pull` and `steer`.
+## Flies the parent Flyer like a player would: it only sets `pull`, `steer` and `reel`.
 ##
 ## The "hands" steer every frame toward the current aim; the "brain" re-decides
 ## (state, target, aim error) once per reaction time, from what it can see.
 ##
-## States: WAIT (no kite), CLIMB (gain height and line), HOLD (pause), APPROACH
+## Launching: picks a kite up and lets it go at chest height, taps pull to tug a
+## kite that lies far out (or reels it in when the line is too short), and taps
+## pull for a helper. While the young kite is low it lets line out, tugging when
+## it sinks.
+##
+## States: WAIT (no kite in the air), CLIMB (gain height and line), HOLD (pause), APPROACH
 ## (fly its kite across the other line so its own line hooks over), ENGAGED
 ## (press into the other line and pull to saw), RECOVER (kite too low: climb).
 
@@ -37,6 +42,9 @@ var _swing_down := true
 var _swing_side := 1.0
 ## Which way the current sweep crosses the other line (+1 / -1, 0 = not chosen).
 var _cross_sign := 0.0
+## Launch: a human pause before acting on a kite that has just come down.
+var _launch_wait := 0.0
+var _last_kite_state := -1
 
 
 func _ready() -> void:
@@ -51,12 +59,19 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	flyer.reel = false
+	if flyer.kite_state != _last_kite_state:
+		_last_kite_state = flyer.kite_state
+		_launch_wait = settings.reaction_time * _rng.randf_range(1.0, 2.0)
 	if not flyer.has_kite_in_air():
-		flyer.pull = false
 		flyer.steer = 0.0
 		_set_state(State.WAIT)
+		_launch(delta)
 		return
 	state_time += delta
+	if flyer.is_launching() and flyer.line_length < flyer.launch_settings.min_climb_line:
+		_young_kite()
+		return
 	_think_timer -= delta
 	if _think_timer <= 0.0:
 		_think_timer = settings.reaction_time * _rng.randf_range(0.7, 1.3)
@@ -64,6 +79,38 @@ func _physics_process(delta: float) -> void:
 	var err := _steer_toward(_aim_error * _aim)
 	# Pull to dash only when roughly pointed the right way (pressing always pulls).
 	flyer.pull = _wants_pull and (state == State.ENGAGED or err < deg_to_rad(settings.dash_aim_deg))
+
+
+## Get a kite off the ground (it is not flying yet).
+func _launch(delta: float) -> void:
+	_launch_wait -= delta
+	var ready := _launch_wait <= 0.0
+	match flyer.kite_state:
+		Flyer.KiteState.GROUNDED:
+			if not ready:
+				flyer.pull = false
+			elif flyer.kite_in_reach():
+				flyer.pull = true  # pick it up
+			elif flyer.line_length >= flyer.launch_settings.min_climb_line:
+				flyer.pull = not flyer.pull  # tap: stand it up and tug
+			else:
+				flyer.pull = false
+				flyer.reel = true  # too little line to tug it up: haul it in
+		Flyer.KiteState.HELD:
+			# Lift to chest height, then let go.
+			flyer.pull = flyer.lift_amount() < 1.0
+		Flyer.KiteState.HELPER:
+			flyer.pull = ready and flyer.helper_ready() and not flyer.pull
+		_:
+			flyer.pull = false
+
+
+## Just launched, on a short line: nose up and let line out (the normal climb
+## takes over once enough line is out).
+func _young_kite() -> void:
+	_set_state(State.CLIMB)
+	_steer_toward(Vector3.UP)
+	flyer.pull = false
 
 
 ## One decision: pick the state and where to aim, from the current picture.
@@ -136,9 +183,10 @@ func _hover() -> void:
 ## through the power zone (it pulls hard, line runs out), then let it rise again.
 func _let_out(height: float) -> void:
 	var line := flyer.line_length
-	if _swing_down and height < minf(settings.recover_exit + 2.0, line * 0.55):
+	var bottom := maxf(minf(settings.recover_exit + 2.0, line * 0.55), settings.swing_floor)
+	if _swing_down and height < bottom:
 		_swing_down = false
-	elif not _swing_down and height > minf(settings.recover_exit + 12.0, line * 0.8):
+	elif not _swing_down and height > maxf(minf(settings.recover_exit + 12.0, line * 0.8), bottom + 2.0):
 		_swing_down = true
 		_swing_side = -_swing_side
 	if _swing_down:

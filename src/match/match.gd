@@ -1,19 +1,24 @@
 class_name Match
 extends Node3D
 ## One kite fight. Loads the selected location, places both flyers, wires up
-## wind, cutting, the AI rival and the camera, and runs the match: countdown,
-## a timed fight (the clock keeps running through cuts and respawns), score,
-## and the result. The HUD only reads this; it never drives it.
+## wind, cutting, the AI rival and the camera, and runs the match:
+##   LAUNCH     kites start on the ground; both flyers launch (clock stopped, no cutting)
+##   COUNTDOWN  both kites are up; 3, 2, 1 (no cutting)
+##   PLAYING    a timed fight (the clock keeps running through cuts and respawns)
+##   FINISHED   the result; both flyers land their kites and pack up
+## The HUD only reads this; it never drives it.
 
 signal phase_changed(phase: Phase)
 ## A line was cut: `attacker` scores.
 signal scored(attacker: Flyer, victim: Flyer)
 ## A kite hit the ground or a roof (no score, just lost time).
 signal kite_crashed(flyer: Flyer)
-## A flyer got a new kite after a cut or a crash.
+## A flyer got a new kite (on the ground) after a cut or a crash.
 signal kite_relaunched(flyer: Flyer)
+## Both flyers have packed their kites away after the match.
+signal packed_up
 
-enum Phase { COUNTDOWN, PLAYING, FINISHED }
+enum Phase { LAUNCH, COUNTDOWN, PLAYING, FINISHED }
 enum Result { NONE, PLAYER_WIN, RIVAL_WIN, DRAW }
 
 const AI_RIVAL := preload("res://tuning/ai_rival.tres")
@@ -27,7 +32,7 @@ const AI_RIVAL := preload("res://tuning/ai_rival.tres")
 @onready var cuts: CutManager = $CutManager
 
 var location: Location
-var phase := Phase.COUNTDOWN
+var phase := Phase.LAUNCH
 ## Seconds spent in the current phase (game time).
 var phase_time := 0.0
 ## Match clock, s.
@@ -37,10 +42,15 @@ var rival_cuts := 0
 var result := Result.NONE
 ## Flyer -> game time at which it gets a new kite (while waiting for one).
 var respawn_at: Dictionary = {}
+## True once both flyers have packed up after the match.
+var all_packed := false
 var _clock := 0.0
 
 
 func _ready() -> void:
+	if Game.flags.has("match-seconds"):  # dev: a shorter match (to watch the pack-up)
+		settings = settings.duplicate()
+		settings.duration = float(Game.flags["match-seconds"])
 	var scene := load(Game.location_scene_path()) as PackedScene
 	location = scene.instantiate() as Location
 	add_child(location)
@@ -49,6 +59,16 @@ func _ready() -> void:
 		wind.apply_settings(location.wind_settings)
 	player.global_transform = location.player_spot.global_transform
 	rival.global_transform = location.rival_spot.global_transform
+	for f: Flyer in [player, rival]:
+		f.face_downwind()
+		# A nosedive crash last match leaves the kite handling worse this match.
+		f.handling = 1.0 - Game.take_penalty(f.name)
+		if Game.flags.has("helper-launch"):
+			f.use_helper = true
+		f.nosedive_crashed.connect(_on_nosedive_crashed)
+		f.kite_packed.connect(_on_kite_packed)
+	player.keep_helper_clear_of(rival.global_position)
+	rival.keep_helper_clear_of(player.global_position)
 	if Game.autopilot:
 		_add_ai(player, rival)  # --autopilot: the AI flies the player's kite too
 	else:
@@ -62,10 +82,10 @@ func _ready() -> void:
 	cuts.register(rival)
 	cuts.line_cut.connect(_on_line_cut)
 	time_left = settings.duration
-	player.launch_kite()
-	rival.launch_kite()
+	player.ground_kite()
+	rival.ground_kite()
 	camera.setup(player, rival)
-	_set_phase(Phase.COUNTDOWN)
+	_set_phase(Phase.LAUNCH)
 	if Game.flags.has("debug-cut"):
 		get_tree().create_timer(float(Game.flags["debug-cut"])).timeout.connect(
 			func() -> void: cuts.debug_cut(rival, player))
@@ -85,6 +105,11 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	phase_time += delta
 	match phase:
+		Phase.LAUNCH:
+			var up := func(f: Flyer) -> bool:
+				return f.is_kite_up(settings.launch_ready_line, settings.launch_ready_height)
+			if (up.call(player) and up.call(rival)) or phase_time >= settings.launch_time_limit:
+				_set_phase(Phase.COUNTDOWN)
 		Phase.COUNTDOWN:
 			if phase_time >= settings.countdown:
 				_set_phase(Phase.PLAYING)
@@ -107,10 +132,9 @@ func respawn_in(flyer: Flyer) -> float:
 func _set_phase(p: Phase) -> void:
 	phase = p
 	phase_time = 0.0
-	var live := p == Phase.PLAYING
-	player.controls_enabled = live
-	rival.controls_enabled = live
-	cuts.enabled = live
+	player.controls_enabled = p != Phase.FINISHED
+	rival.controls_enabled = p != Phase.FINISHED
+	cuts.enabled = p == Phase.PLAYING
 	phase_changed.emit(p)
 
 
@@ -131,15 +155,29 @@ func _on_line_cut(victim: Flyer, attacker: Flyer, _point: Vector3) -> void:
 
 func _on_kite_crashed(flyer: Flyer) -> void:
 	kite_crashed.emit(flyer)
+	if flyer == player:
+		camera.shake(camera.settings.crash_shake)
 	if phase != Phase.FINISHED and not respawn_at.has(flyer):
 		respawn_at[flyer] = _clock + settings.crash_respawn_delay
 
 
+## Reeled in too fast and crashed: this flyer handles worse next match.
+func _on_nosedive_crashed(flyer: Flyer) -> void:
+	Game.add_penalty(flyer.name, flyer.launch_settings.nosedive_handling_penalty)
+
+
+func _on_kite_packed(_flyer: Flyer) -> void:
+	if not all_packed and player.kite_state == Flyer.KiteState.PACKED and rival.kite_state == Flyer.KiteState.PACKED:
+		all_packed = true
+		packed_up.emit()
+
+
+## A new kite on the ground at the flyer's feet: they launch it again.
 func _relaunch(flyer: Flyer) -> void:
-	flyer.launch_kite()
+	flyer.ground_kite()
 	if settings.renew_line_on_respawn:
 		var other := rival if flyer == player else player
-		if other.has_kite_in_air():
+		if other.has_line():
 			other.line.health = 1.0
 	kite_relaunched.emit(flyer)
 
@@ -153,6 +191,8 @@ func _finish() -> void:
 		result = Result.DRAW
 	respawn_at.clear()
 	_set_phase(Phase.FINISHED)
+	player.start_pack_up()
+	rival.start_pack_up()
 
 
 func _unhandled_input(event: InputEvent) -> void:

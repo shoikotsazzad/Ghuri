@@ -22,6 +22,10 @@ height = 0.18
 [sub_resource type="StandardMaterial3D" id="spool_mat"]
 albedo_color = Color(0.85, 0.2, 0.35, 1)
 
+[sub_resource type="CapsuleMesh" id="helper_body_mesh"]
+radius = 0.22
+height = 1.38
+
 [node name="Flyer" type="Node3D"]
 script = ExtResource("1_script")
 
@@ -48,3 +52,23 @@ script = ExtResource("2_contact")
 size = Vector2(0.5, 0.5)
 circle = true
 spread = 0.55
+
+[node name="Helper" type="Node3D" parent="."]
+top_level = true
+visible = false
+
+[node name="Body" type="MeshInstance3D" parent="Helper"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0)
+mesh = SubResource("helper_body_mesh")
+
+[node name="Head" type="MeshInstance3D" parent="Helper"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.52, 0)
+mesh = SubResource("head_mesh")
+surface_material_override/0 = SubResource("skin")
+
+[node name="FootShadow" type="MeshInstance3D" parent="Helper"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+script = ExtResource("2_contact")
+size = Vector2(0.45, 0.45)
+circle = true
+spread = 0.5

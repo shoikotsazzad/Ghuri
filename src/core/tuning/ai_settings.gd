@@ -45,3 +45,6 @@ extends Resource
 ## Climbing rhythm: pull this long in every climb period, s.
 @export_range(0.0, 5.0, 0.05) var climb_pull_time := 0.5
 @export_range(0.2, 10.0, 0.05) var climb_period := 1.6
+## Lowest the kite swings down (above the hand) while letting line out, m. Keeps a
+## young kite on a short line clear of the ground.
+@export_range(0.0, 40.0, 0.5) var swing_floor := 9.0

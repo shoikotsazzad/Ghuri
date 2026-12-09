@@ -36,6 +36,10 @@ func _ready() -> void:
 			await test_ai()
 		"match":
 			await test_match()
+		"launch":
+			await test_launch()
+		"launch_trace":
+			await test_launch_trace()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -598,6 +602,8 @@ func test_match() -> void:
 			await get_tree().physics_frame
 		Game.selected_location = id
 		Game.autopilot = true
+		if id == "field":
+			Game.add_penalty("Player", 0.15)  # as if the player nosedived last match
 		var m := scene.instantiate() as Match
 		add_child(m)
 		var cuts_seen: Array[int] = [0, 0]  # player, rival (arrays: lambdas capture by value)
@@ -605,16 +611,33 @@ func test_match() -> void:
 		m.scored.connect(func(att: Flyer, _v: Flyer) -> void:
 			cuts_seen[0 if att == m.player else 1] += 1)
 		m.kite_crashed.connect(func(_f: Flyer) -> void: crashes[0] += 1)
+		var launches: Array[int] = [0]
+		for fl: Flyer in [m.player, m.rival]:
+			fl.kite_launched.connect(func(_f: Flyer) -> void: launches[0] += 1)
 		await get_tree().physics_frame
-		var locked := not m.player.controls_enabled and not m.rival.controls_enabled and not m.cuts.enabled
-		_check(m.phase == Match.Phase.COUNTDOWN and locked, "match (%s): countdown locks controls and cutting" % id)
+		var grounded := (m.player.kite_state == Flyer.KiteState.GROUNDED or m.player.kite_state == Flyer.KiteState.HELD) \
+			and m.rival.kite_state != Flyer.KiteState.FLYING
+		_check(m.phase == Match.Phase.LAUNCH and grounded and not m.cuts.enabled and m.player.controls_enabled,
+			"match (%s): starts in the launch phase, kites on the ground, no cutting" % id)
+		if id == "field":
+			_check(is_equal_approx(m.player.handling, 0.85) and Game.take_penalty("Player") == 0.0,
+				"match (%s): last match's nosedive penalty applies once (handling %.2f)" % [id, m.player.handling])
 		var dt := 1.0 / Engine.physics_ticks_per_second
 		var t := 0.0
 		var finite := true
 		var playing_seen := false
-		while m.phase != Match.Phase.FINISHED and t < m.settings.duration + m.settings.countdown + 10.0:
+		var launch_end := -1.0
+		var clock_in_launch := m.time_left
+		var both_up := false
+		var limit := m.settings.duration + m.settings.countdown + m.settings.launch_time_limit + 10.0
+		while m.phase != Match.Phase.FINISHED and t < limit:
 			await get_tree().physics_frame
 			t += dt
+			if m.phase == Match.Phase.LAUNCH:
+				clock_in_launch = m.time_left
+			elif launch_end < 0.0:
+				launch_end = t
+				both_up = m.player.has_kite_in_air() and m.rival.has_kite_in_air()
 			playing_seen = playing_seen or m.phase == Match.Phase.PLAYING
 			if int(t / dt) % 600 == 0:
 				print("  t=%5.1f clock=%5.1f score %d-%d phase=%s" % [t, m.time_left, m.player_cuts, m.rival_cuts,
@@ -626,6 +649,10 @@ func test_match() -> void:
 		var result_name: String = Match.Result.keys()[m.result]
 		print("  finished at t=%.1f s: %d-%d %s (crashes %d)" % [t, m.player_cuts, m.rival_cuts, result_name, crashes[0]])
 		var by_score := m.settings.cuts_to_win > 0 and maxi(m.player_cuts, m.rival_cuts) >= m.settings.cuts_to_win
+		print("  launch phase took %.1f s (both up: %s), %d launches in the match" % [launch_end, both_up, launches[0]])
+		_check(both_up and launch_end < m.settings.launch_time_limit,
+			"match (%s): both kites launch from the ground (%.1f s)" % [id, launch_end])
+		_check(is_equal_approx(clock_in_launch, m.settings.duration), "match (%s): the clock waits for the launch" % id)
 		_check(playing_seen, "match (%s): the fight starts after the countdown" % id)
 		_check(m.phase == Match.Phase.FINISHED, "match (%s): the match finishes" % id)
 		_check(by_score or m.time_left <= 0.0, "match (%s): it ends on time or on %d cuts" % [id, m.settings.cuts_to_win])
@@ -639,8 +666,343 @@ func test_match() -> void:
 		_check(m.player_cuts + m.rival_cuts >= 1, "match (%s): at least one cut happens" % id)
 		_check(finite, "match (%s): kite states stay finite" % id)
 		_check(not m.player.controls_enabled and not m.cuts.enabled, "match (%s): controls lock at the end" % id)
+		# After the result: both kites land and the lines wind onto the spools.
+		# The reel takes over pack_up_delay after the result. A kite already
+		# crashing at the whistle (diving low) may still hit the ground in that
+		# coasting window: that crash is the match's, not the pack-up's.
+		var coast := m.player.launch_settings.pack_up_delay
+		var crashes_at_end := crashes[0]
+		var pack_t := 0.0
+		while not m.all_packed and pack_t < 120.0:
+			await get_tree().physics_frame
+			pack_t += dt
+			if pack_t <= coast:
+				if crashes[0] > crashes_at_end:
+					print("  (a kite already diving at the whistle crashed %.2f s after it: not counted)" % pack_t)
+				crashes_at_end = crashes[0]
+			if int(pack_t / dt) % 300 == 0:
+				var parts: Array[String] = []
+				for fl: Flyer in [m.player, m.rival]:
+					var rel := fl.kite_position() - fl.hand_position()
+					parts.append("%s %s line=%.1f rel=(%.1f %.1f %.1f) T=%.1f" % [fl.name, Flyer.KiteState.keys()[fl.kite_state],
+						fl.line_length, rel.x, rel.y, rel.z, fl.tension])
+				print("  pack t=%4.1f  %s" % [pack_t, "   ".join(parts)])
+		print("  packed up %.1f s after the result (player %s, rival %s)" % [pack_t,
+			Flyer.KiteState.keys()[m.player.kite_state], Flyer.KiteState.keys()[m.rival.kite_state]])
+		_check(m.all_packed, "match (%s): both kites land and pack away after the match (%.0f s)" % [id, pack_t])
+		_check(crashes[0] == crashes_at_end, "match (%s): no crash while packing up (after the reel starts)" % id)
 		m.queue_free()
 		Engine.time_scale = 1.0
 		await get_tree().physics_frame
 	Game.autopilot = false
 
+
+# ---------------------------------------------------------------- launch and landing
+
+const LAUNCH := preload("res://tuning/launch.tres")
+const STATE_NAMES := ["NONE", "GROUNDED", "HELD", "HELPER", "FLYING", "PACKED"]
+
+## Per-run watch: biggest frame-to-frame kite move, lowest/highest height, events.
+var _watch := {}
+
+
+func _new_launch_flyer(pos: Vector3) -> Flyer:
+	var f := _new_flyer(pos, LINE_PLAYER)
+	f.launch_settings = LAUNCH
+	f.kite_settings = KITE_SETTINGS.duplicate()
+	f.kite_landed.connect(func(_f: Flyer) -> void: _watch["landed"] = int(_watch.get("landed", 0)) + 1)
+	f.nosedive_started.connect(func(_f: Flyer) -> void: _watch["nosedive"] = true)
+	f.nosedive_crashed.connect(func(_f: Flyer) -> void: _watch["nosedive_crash"] = true)
+	f.kite_packed.connect(func(_f: Flyer) -> void: _watch["packed"] = true)
+	return f
+
+
+func _reset_watch() -> void:
+	_watch = {"jump": 0.0, "max_h": -1e9, "prev": null, "warnings": {}, "states": [], "finite": true}
+	_crashes = 0
+
+
+## Track the kite each frame: jumps, height, warnings, state changes.
+func _observe(f: Flyer) -> void:
+	var st: String = STATE_NAMES[f.kite_state]
+	var states: Array = _watch["states"]
+	if states.is_empty() or states[-1] != st:
+		states.append(st)
+	if f.has_kite():
+		var p := f.kite.global_position
+		if not p.is_finite():
+			_watch["finite"] = false
+		if _watch["prev"] != null:
+			_watch["jump"] = maxf(float(_watch["jump"]), p.distance_to(_watch["prev"]))
+		_watch["prev"] = p
+		_watch["max_h"] = maxf(float(_watch["max_h"]), p.y - f.hand_position().y)
+	else:
+		_watch["prev"] = null
+	if f.warning != Flyer.Warning.NONE:
+		(_watch["warnings"] as Dictionary)[Flyer.Warning.keys()[f.warning]] = true
+
+
+func _launch_line(label: String, f: Flyer) -> String:
+	var h := f.kite_position().y - f.hand_position().y
+	var v := f.kite.linear_velocity.length() if f.has_kite() else 0.0
+	return "  %s state=%s h=%5.1f line=%5.1f T=%5.1f v=%4.1f lift=%.2f warn=%s" % [
+		label, STATE_NAMES[f.kite_state], h, f.line_length, f.tension, v,
+		f.kite.lift_scale if f.has_kite() else 0.0, Flyer.Warning.keys()[f.warning]]
+
+
+func _height(f: Flyer) -> float:
+	return f.kite_position().y - f.hand_position().y
+
+
+func test_launch() -> void:
+	var verbose := Game.flags.has("verbose")
+	var max_jump := KITE_SETTINGS.max_speed / Engine.physics_ticks_per_second * 1.1
+	await _new_world(WIND_FIELD)
+
+	# --- Hand launch in a normal field wind: lift, release, let line out.
+	print("-- launch: hand launch (hold pull to lift, release, let line out)")
+	_reset_watch()
+	var f := _new_launch_flyer(Vector3.ZERO)
+	f.ground_kite()
+	var start_pos := f.kite.global_position
+	await _run(0.5, func(_t: float) -> void: _observe(f))
+	_check(f.kite_state == Flyer.KiteState.GROUNDED and f.kite.global_position.distance_to(start_pos) < 0.01,
+		"hand: the kite starts still on the ground")
+	await _run(1.0, func(_t: float) -> void:
+		f.pull = true
+		_observe(f))
+	_check(f.kite_state == Flyer.KiteState.HELD and absf(f.kite.global_position.y - LAUNCH.chest_height) < 0.15,
+		"hand: holding pull lifts the kite to chest height (%.2f m)" % f.kite.global_position.y)
+	var clock := [0.0]
+	var low_line_h := [0.0]
+	for i in 10:
+		await _run(2.0, func(_t: float) -> void:
+			clock[0] += 1.0 / 60.0
+			_player_climb(f, clock[0])
+			if f.has_kite_in_air() and f.line_length < LAUNCH.min_climb_line - LAUNCH.climb_line_band:
+				low_line_h[0] = maxf(low_line_h[0], _height(f))
+			_observe(f))
+		if verbose:
+			print(_launch_line("t=%2ds" % ((i + 1) * 2), f))
+	print(_launch_line("after 20 s", f) + " highest on a short line %.1f m" % low_line_h[0])
+	_check(low_line_h[0] < 3.0, "hand: on a short line the kite stays low (max %.1f m above the hand)" % low_line_h[0])
+	_check(f.has_kite_in_air() and _height(f) > 8.0, "hand: with enough line out it climbs away (h=%.1f m)" % _height(f))
+	_check(f.line_length > LAUNCH.min_climb_line + 2.0, "hand: line runs out as it climbs (%.1f m)" % f.line_length)
+	_check(_crashes == 0 and not _watch.has("landed"), "hand: no crash, no fall back (crashes=%d)" % _crashes)
+	_check(float(_watch["jump"]) < max_jump and _watch["finite"],
+		"hand: no jumps (largest step %.2f m/frame)" % float(_watch["jump"]))
+	f.queue_free()
+
+	# --- Too little wind: the kite can't climb and falls back to the ground.
+	print("-- launch: weak wind (1.8 m/s)")
+	var weak := WIND_FIELD.duplicate() as WindSettings
+	weak.base_speed = 1.8
+	weak.gust_strength = 0.0
+	await _new_world(weak)
+	_reset_watch()
+	f = _new_launch_flyer(Vector3.ZERO)
+	f.ground_kite()
+	await _run(1.0, func(_t: float) -> void:
+		f.pull = true
+		_observe(f))
+	await _run(10.0, func(_t: float) -> void:
+		f.pull = false
+		_observe(f))
+	print(_launch_line("after 10 s", f) + " max_h=%.1f states=%s warnings=%s" % [
+		float(_watch["max_h"]), _watch["states"], (_watch["warnings"] as Dictionary).keys()])
+	_check(float(_watch["max_h"]) < 2.0, "weak: the kite never climbs (max %.1f m above the hand)" % float(_watch["max_h"]))
+	_check(f.kite_state == Flyer.KiteState.GROUNDED and _crashes == 0, "weak: it settles back on the ground, no crash")
+	f.queue_free()
+
+	# --- Helper launch: the helper walks out, a tug lifts it.
+	print("-- launch: helper launch (walk out, tug)")
+	await _new_world(WIND_FIELD)
+	_reset_watch()
+	f = _new_launch_flyer(Vector3.ZERO)
+	f.use_helper = true
+	f.ground_kite()
+	var waited := 0.0
+	while not f.helper_ready() and waited < 15.0:
+		await _run(0.25, func(_t: float) -> void: _observe(f))
+		waited += 0.25
+	var out := Flyer._flat_distance(f.kite_position(), f.global_position)
+	_check(f.helper_ready() and absf(out - LAUNCH.helper_distance) < 1.0,
+		"helper: walks the kite out to %.1f m (%.1f m, %.1f s)" % [LAUNCH.helper_distance, out, waited])
+	await _run(0.1, func(_t: float) -> void:
+		f.pull = true
+		_observe(f))
+	await _run(12.0, func(t: float) -> void:
+		f.pull = t < 1.5
+		if f.has_kite_in_air():
+			_aim(f, Vector3.UP)
+		_observe(f))
+	print(_launch_line("after 12 s", f))
+	_check(f.has_kite_in_air() and _height(f) > 8.0, "helper: the tug lifts it and it climbs (h=%.1f m)" % _height(f))
+	_check(_crashes == 0 and float(_watch["jump"]) < max_jump,
+		"helper: no crash, no jumps (largest step %.2f m/frame)" % float(_watch["jump"]))
+	f.queue_free()
+
+	# --- Letting out line with no tension: the kite drops.
+	print("-- launch: let out slack line")
+	_reset_watch()
+	f = _new_launch_flyer(Vector3.ZERO)
+	f.launch_kite()
+	await _run(6.0, func(_t: float) -> void:
+		_aim(f, Vector3.UP)
+		_observe(f))
+	var h0 := _height(f)
+	f.line_length += 12.0
+	var min_lift := [1.0]
+	await _run(3.0, func(_t: float) -> void:
+		_aim(f, Vector3.UP)
+		min_lift[0] = minf(min_lift[0], f.kite.lift_scale)
+		_observe(f))
+	print(_launch_line("after 3 s slack", f) + " h0=%.1f" % h0)
+	_check(min_lift[0] < 0.5, "slack: lift fades below the tension threshold (%.2f)" % min_lift[0])
+	_check(_height(f) < h0 - 2.0, "slack: the kite drops (%.1f -> %.1f m)" % [h0, _height(f)])
+	f.queue_free()
+
+	# --- Bridle height: low sinks, high dives and spins.
+	print("-- launch: bridle height")
+	var bridle := {}
+	for b: float in [0.5, 0.2, 0.85]:
+		_reset_watch()
+		f = _new_launch_flyer(Vector3.ZERO)
+		f.kite_settings.bridle_height = b
+		f.launch_kite()
+		var spin := [0.0]
+		var elev := [0.0]
+		await _run(15.0, func(t: float) -> void:
+			if f.has_kite_in_air():
+				spin[0] += absf(f.kite.angular_velocity.dot(f.kite.face_direction())) / 900.0
+				if t > 5.0:
+					elev[0] += _elevation_deg(f) / 600.0
+			_observe(f))
+		bridle[b] = {"spin": spin[0], "elev": elev[0], "warn": (_watch["warnings"] as Dictionary).keys(),
+			"crashes": _crashes, "landed": _watch.has("landed")}
+		print("  bridle %.2f: mean elevation %.1f deg, mean roll rate %.2f rad/s, warnings %s, crashes %d, landed %s" % [
+			b, elev[0], spin[0], bridle[b]["warn"], _crashes, bridle[b]["landed"]])
+		f.queue_free()
+	_check(float(bridle[0.2]["elev"]) < float(bridle[0.5]["elev"]) - 8.0 or bridle[0.2]["landed"],
+		"bridle: a low bridle flies lower or sinks to the ground")
+	_check((bridle[0.2]["warn"] as Array).has("SINKING"), "bridle: the HUD warns the low-bridle kite is sinking")
+	_check(float(bridle[0.85]["spin"]) > float(bridle[0.5]["spin"]) * 1.5,
+		"bridle: a high bridle spins more (%.2f vs %.2f rad/s)" % [float(bridle[0.85]["spin"]), float(bridle[0.5]["spin"])])
+	_check((bridle[0.85]["warn"] as Array).has("DIVING") or int(bridle[0.85]["crashes"]) > 0,
+		"bridle: a high bridle dives (warning or crash)")
+
+	# --- Gentle landing: hold reel, keep the nose up.
+	print("-- launch: gentle landing (hold reel)")
+	_reset_watch()
+	f = _new_launch_flyer(Vector3.ZERO)
+	f.launch_kite()
+	await _run(5.0, func(_t: float) -> void:
+		_aim(f, Vector3.UP)
+		_observe(f))
+	var max_t := [0.0]
+	waited = 0.0
+	while f.kite_state == Flyer.KiteState.FLYING and waited < 40.0:
+		await _run(1.0, func(_t: float) -> void:
+			f.reel = true
+			if f.has_kite_in_air():
+				_aim(f, Vector3.UP)
+				max_t[0] = maxf(max_t[0], f.tension)
+			_observe(f))
+		waited += 1.0
+		if verbose:
+			print(_launch_line("t=%2ds" % int(waited), f))
+	print(_launch_line("down after %.0f s" % waited, f) + " max tension %.1f N" % max_t[0])
+	_check(f.kite_state == Flyer.KiteState.GROUNDED or f.kite_state == Flyer.KiteState.HELD,
+		"land: reeling brings the kite down (%s after %.0f s)" % [STATE_NAMES[f.kite_state], waited])
+	_check(_crashes == 0 and not _watch.has("nosedive"), "land: no crash, no nosedive")
+	_check(max_t[0] <= LAUNCH.reel_max_tension + 0.01, "land: the line stays light (max %.1f N)" % max_t[0])
+	await _run(15.0, func(_t: float) -> void:
+		f.reel = true
+		_observe(f))
+	_check(f.kite_state == Flyer.KiteState.HELD or f.kite_in_reach(),
+		"land: the kite ends up at the flyer (%s, %.1f m)" % [STATE_NAMES[f.kite_state],
+			Flyer._flat_distance(f.kite_position(), f.global_position)])
+	_check(float(_watch["jump"]) < max_jump and _watch["finite"],
+		"land: no jumps (largest step %.2f m/frame)" % float(_watch["jump"]))
+	f.queue_free()
+
+	# --- Reeling too fast: nosedive, visible crash.
+	print("-- launch: crank too fast (reel + pull)")
+	_reset_watch()
+	f = _new_launch_flyer(Vector3.ZERO)
+	f.launch_kite()
+	await _run(5.0, func(_t: float) -> void:
+		_aim(f, Vector3.UP)
+		_observe(f))
+	var dive_at := [-1.0]
+	waited = 0.0
+	while _crashes == 0 and waited < 20.0:
+		await _run(0.5, func(t: float) -> void:
+			f.reel = true
+			f.pull = true
+			if _watch.has("nosedive") and dive_at[0] < 0.0:
+				dive_at[0] = waited + t
+			_observe(f))
+		waited += 0.5
+	f.reel = false
+	f.pull = false
+	print(_launch_line("after %.1f s" % waited, f) + " nosedive at %.2f s" % dive_at[0])
+	_check(_watch.has("nosedive") and dive_at[0] < 1.0, "nosedive: cranking too fast tips the kite over (%.2f s)" % dive_at[0])
+	_check(_crashes == 1 and _watch.has("nosedive_crash"), "nosedive: it crashes, reported as a nosedive crash")
+	_check(f.get_children().any(func(c: Node) -> bool: return c is DustPuff), "nosedive: the crash throws up dust")
+	f.queue_free()
+
+	# --- Pack-up after the match: lands and winds onto the spool by itself.
+	print("-- launch: pack up")
+	_reset_watch()
+	f = _new_launch_flyer(Vector3.ZERO)
+	f.launch_kite()
+	await _run(5.0, func(_t: float) -> void:
+		_aim(f, Vector3.UP)
+		_observe(f))
+	f.start_pack_up()
+	f.controls_enabled = false
+	waited = 0.0
+	while f.kite_state != Flyer.KiteState.PACKED and waited < 60.0:
+		await _run(1.0, func(_t: float) -> void: _observe(f))
+		waited += 1.0
+	print("  packed after %.0f s, states %s" % [waited, _watch["states"]])
+	_check(f.kite_state == Flyer.KiteState.PACKED and f.kite == null and f.line == null,
+		"pack: the kite lands and the line winds onto the spool (%.0f s)" % waited)
+	_check(_crashes == 0 and float(_watch["jump"]) < max_jump,
+		"pack: no crash, no jumps (largest step %.2f m/frame)" % float(_watch["jump"]))
+	f.queue_free()
+
+
+## Tuning aid: print a hand launch (or --helper) every 0.1 s.
+func test_launch_trace() -> void:
+	await _new_world(WIND_ROOFTOP if Game.flags.has("rooftop") else WIND_FIELD)
+	_reset_watch()
+	var f := _new_launch_flyer(Vector3(0, 0, 0))
+	f.ground_kite()
+	await _run(1.0, func(_t: float) -> void: f.pull = true)
+	var steps := int(float(Game.flags.get("seconds", "6")) * 10.0)
+	var clock := [0.0]
+	for i in steps:
+		await _run(0.1, func(dt: float) -> void:
+			clock[0] += 1.0 / 60.0
+			_player_climb(f, clock[0])
+			_observe(f))
+		var k := f.kite
+		var rel := f.kite_position() - f.hand_position()
+		print("  t=%.1f %s rel=(%5.1f %5.1f %5.1f) line=%5.2f T=%5.2f v=(%5.1f %5.1f %5.1f) lift=%.2f ctrl=%.2f aoa=%5.1f nose=(%5.2f %5.2f %5.2f)" % [
+			(i + 1) * 0.1, STATE_NAMES[f.kite_state], rel.x, rel.y, rel.z, f.line_length, f.tension,
+			k.linear_velocity.x, k.linear_velocity.y, k.linear_velocity.z, k.lift_scale, k.bridle_control,
+			rad_to_deg(k.angle_of_attack), k.nose_direction().x, k.nose_direction().y, k.nose_direction().z])
+
+
+## What a player does after letting the kite go: nose up, let line out, and once
+## enough is out, climb with short pulls until it is well up.
+func _player_climb(f: Flyer, t: float) -> void:
+	f.pull = false
+	if not f.has_kite_in_air():
+		return
+	_aim(f, Vector3.UP)
+	# Pull in the power zone (low in the window), release higher up so line runs out.
+	if f.line_length >= f.launch_settings.min_climb_line and _elevation_deg(f) < 50.0:
+		f.pull = fmod(t, 1.0) < 0.4

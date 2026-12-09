@@ -32,5 +32,7 @@ extends Resource
 @export_group("Shake")
 ## Shake strength when a line is cut, m.
 @export_range(0.0, 2.0, 0.01) var cut_shake := 0.18
+## Camera shake when your kite crashes.
+@export_range(0.0, 2.0, 0.01) var crash_shake := 0.12
 ## How quickly shake fades, 1/s.
 @export_range(0.1, 20.0, 0.1) var shake_decay := 3.5

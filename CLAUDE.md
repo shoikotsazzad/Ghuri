@@ -39,11 +39,12 @@ src/
   core/                Game autoload (scene flow, command-line flags), sfx helper
   core/tuning/         Resource classes behind tuning/*.tres
   world/               Wind field, location base script, Atmosphere (sky, lights, fog, grade),
-                       placeholder prop builders and fake contact shadows
+                       placeholder prop builders, fake contact shadows, crash dust
   world/locations/     rooftop_town.tscn, field_village.tscn
   kite/                Kite rigid body (aerodynamics, bridle) and its procedural mesh
   line/                KiteLine: Verlet chain string, rendering, cutting
-  flyer/               Flyer: person + spool + kite + line; player input
+  flyer/               Flyer: person + spool + kite + line + helper; launch, landing,
+                       pack-up; player input
   ai/                  AIPilot: drives a Flyer's pull/steer like a player would
   combat/              CutManager: line contact, hooking, sawing damage, cuts, sparks
   match/               Match scene: timer, score, respawns, camera rig
@@ -121,12 +122,43 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   fly toward its nose. When the line goes slack the bridle loses control: the kite
   weathervanes, spins and drifts. That's the fighter-kite steering loop: slack to turn,
   pull to dash. A/D add direct steering. Cut kites have no tether and drift downwind.
+- **Bridle height** (`bridle_height` in `tuning/kite.tres`, 0.5 = neutral): a low bridle
+  loses lift and trim, so the kite sinks. A high bridle adds trim and spin and weakens
+  self-righting, so it dives and spins. The HUD warns "SINKING" or "DIVING".
 - **Line** (`src/line/kite_line.gd`): Verlet particle chain pinned to the hand and the kite
   bridle, with gravity and wind drag on every particle. It's for rendering and contact only.
   Tension is computed by the Flyer from path length vs. paid-out length (spring-damper).
 - **Flyer** (`src/flyer/flyer.gd`): the reel. Holding pull reels in (up to a hand tension
   limit, past which the line slips). Releasing lets the kite draw line out at a rate that
   rises with tension.
+- **Launch, landing and pack-up** (Flyer, tuning in `tuning/launch.tres`, `LaunchSettings`):
+  - The kite has states: NONE, GROUNDED, HELD, HELPER, FLYING, PACKED. It is kinematic
+    (frozen) in every state but FLYING. Poses blend smoothly, and on release the kite
+    keeps its hand speed (capped), so it never jumps.
+  - **Hand launch:** the kite lies at the flyer's feet, downwind. Hold pull to lift it to
+    chest height; release to let the wind fill it.
+  - **Climb gate:** lift is scaled down until the wind passes `min_launch_wind` and the line
+    passes `min_climb_line`. A young kite gets extra trim to hover low while line pays out.
+    Past that, fighter kites climb by pulling in the power zone.
+  - **Slack drop:** letting line out with tension under `drop_tension_threshold` for
+    `drop_delay` makes the kite drop.
+  - **Helper launch** (`helper_launch`, toggle with H): a helper walks the kite out
+    `helper_distance` downwind (stopping at a roof edge or wall) and holds it up. A tap of
+    pull tugs it into the air (`tug_strength`). Afterwards the helper walks back and stands
+    `helper_stand_distance` beside the flyer, on the side away from the other flyer.
+    On the rooftop the roof edge limits the walk to about 2 m.
+  - **Landing:** hold reel to wind in with the bridle eased. The kite glides to the top of
+    the window (`landing_elevation_deg`) and comes down to the hand. It lands on a soft floor
+    touch, or is caught near the hand. A grounded kite is hauled in along the floor.
+  - **Nosedive:** cranking faster than `nosedive_reel_speed` (reel and pull together) for
+    `nosedive_time` sends the kite nose-first into the ground: dust, a thud, a camera shake,
+    and `nosedive_handling_penalty` off steering and reel speed next match (`Game.add_penalty`).
+  - **Pack-up:** after the result the controls lock and the kite steers nose-up. After
+    `pack_up_delay` the line winds in by itself (`auto_reel_speed`) until the kite lands,
+    then it is hauled in and stowed. While packing, a kite resting slowly against anything
+    counts as landed. Long lines take a while (rooftop up to about 30 s).
+  - The kite reports touches (`touched`). A floor touch above `crash_speed`, or any touch
+    while nosediving, is a crash.
 - **Cutting** (`src/combat/cut_manager.gd`): closest points between the two strings, plus a
   side-flip test (with a direction-stable common normal) so fast crossings can't tunnel. On
   contact the lines hook: they are held on their own sides, and both kites are pulled from the
@@ -151,19 +183,29 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   - APPROACH: sweep the kite across the other line, back and forth, so its own line hooks over.
   - ENGAGED: press into the other line and pull. When losing badly, let line out instead (dheel).
   - RECOVER: the kite is too low, so climb. Danger and safe heights scale with line length.
+  - Launching uses the same inputs: lift and release, tap to tug from the helper, let a young
+    kite take line, and only swing through the power zone above `swing_floor`.
 - **Match** (`src/match/match.gd`, rules in `tuning/match.tres`):
-  - It runs in three phases: COUNTDOWN (kites up, controls and cutting locked), PLAYING and
-    FINISHED.
+  - It runs in four phases:
+    - LAUNCH: kites start on the ground. Controls on, cutting off, clock stopped. It ends when
+      both kites are up (`launch_ready_line`, `launch_ready_height`) or after `launch_time_limit`.
+    - COUNTDOWN: controls on, cutting off.
+    - PLAYING.
+    - FINISHED: controls locked; both flyers pack up, then `packed_up` is emitted.
   - The 2-minute clock keeps running through cuts and respawns. A cut scores for the attacker,
     and the victim gets a new kite after `respawn_delay`. Crashes don't score, only lose time.
   - First to `cuts_to_win` (3) wins straight away. Otherwise the most cuts at time-up wins, and
     equal is a draw.
-  - By default a new kite also renews the survivor's worn line, so every duel starts even.
+  - A new kite is put on the ground and relaunched (`ground_kite()`). By default it also renews
+    the survivor's worn line, so every duel starts even.
   - It emits `phase_changed`, `scored`, `kite_crashed` and `kite_relaunched`.
 - **HUD** (`src/ui/hud.tscn`):
   - It shows the clock, score, line out, tension, both line healths, wind (arrow relative to
     the camera), and banners for countdown, FIGHT, CUT, CRASHED and the result.
-  - "LINES CROSSED - PULL!" shows while you're hooked.
+  - "LINES CROSSED - PULL!" shows while you're hooked. The same callout warns "SINKING",
+    "DIVING", "WIND TOO WEAK" (launching) and "REELING TOO FAST!". While reeling, the tension
+    bar shows reel speed against the nosedive limit.
+  - The status line gives launch, landing and pack-up prompts.
   - Control hints are read from the Input Map.
   - It finds its parent Match itself and only reads it.
   - **Style** (`src/ui/theme.tres`, per `docs/art-direction.md`):
@@ -182,7 +224,9 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 | Action | Default |
 |---|---|
 | `pull` | Space, left mouse, gamepad A / right trigger |
-| `steer_left` / `steer_right` | A / D, arrow keys, left stick |
+| `steer_left` / `steer_right` | A / D, left and right arrows, left stick |
+| `reel` (wind in to land; with pull = too fast) | S, down arrow, gamepad left trigger |
+| `helper_launch` (toggle helper) | H, gamepad Y |
 | `restart` | R |
 | `menu` | Esc |
 
@@ -197,7 +241,9 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=field
 # Dev: cut the rival's line after N seconds (to check cut effects)
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --debug-cut=4
-# Headless tests (physics sims, faster than real time): flight, line, cut, ai, match
+# Helper launches for both flyers, and a short match (seconds) to reach the pack-up quickly
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --helper-launch --match-seconds=20
+# Headless tests (physics sims, faster than real time): flight, line, cut, ai, launch, match
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test
 # One test with options (--verbose, --seed=N, --ai-debug):

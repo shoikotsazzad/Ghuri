@@ -17,6 +17,10 @@ func _initialize() -> void:
 		_key(KEY_D), _key(KEY_RIGHT),
 		_joy_axis(JOY_AXIS_LEFT_X, 1.0), _joy_button(JOY_BUTTON_DPAD_RIGHT),
 	])
+	_set_action("reel", [
+		_key(KEY_S), _key(KEY_DOWN), _joy_axis(JOY_AXIS_TRIGGER_LEFT, 1.0),
+	])
+	_set_action("helper_launch", [_key(KEY_H), _joy_button(JOY_BUTTON_Y)])
 	_set_action("restart", [_key(KEY_R), _joy_button(JOY_BUTTON_BACK)])
 	_set_action("menu", [_key(KEY_ESCAPE), _joy_button(JOY_BUTTON_START)])
 	var err := ProjectSettings.save()

@@ -9,6 +9,8 @@ extends Node
 ##   --screenshot=4,10,25       save viewport screenshots at these times (seconds since start)
 ##   --screenshot-dir=PATH      folder for screenshots (default user://screenshots)
 ##   --quit-at=SECONDS          quit after this many seconds (for captures and soak tests)
+##   --helper-launch            start every kite with a helper holding it downwind
+##   --match-seconds=N          dev: a shorter match clock (to watch the pack-up)
 
 const TITLE_SCENE := "res://src/ui/title_screen.tscn"
 const MATCH_SCENE := "res://src/match/match.tscn"
@@ -20,6 +22,8 @@ const LOCATIONS := {
 var selected_location := "rooftop"
 var autopilot := false
 var flags: Dictionary = {}
+## Handling lost in the next match after a nosedive crash, by flyer node name (fraction).
+var _penalties: Dictionary = {}
 
 var _clock := 0.0
 var _screenshot_times: Array[float] = []
@@ -30,6 +34,18 @@ var _quit_at := -1.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_parse_args()
+
+
+## A nosedive crash: this flyer handles worse next match (the bigger penalty wins).
+func add_penalty(who: String, amount: float) -> void:
+	_penalties[who] = maxf(float(_penalties.get(who, 0.0)), amount)
+
+
+## The penalty this flyer carries into the match starting now (cleared once taken).
+func take_penalty(who: String) -> float:
+	var p := float(_penalties.get(who, 0.0))
+	_penalties.erase(who)
+	return p
 
 
 func _exit_tree() -> void:

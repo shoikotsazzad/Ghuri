@@ -4,8 +4,14 @@ extends Resource
 
 ## Match length, s.
 @export_range(10.0, 900.0, 1.0) var duration := 120.0
-## Countdown before the fight starts (kites already flying, controls locked), s.
+## Countdown before the fight starts, once both kites are up (cutting locked), s.
 @export_range(0.0, 10.0, 0.1) var countdown := 3.0
+## A kite counts as "up" for the launch phase with this much line out, m.
+@export_range(0.0, 100.0, 0.5) var launch_ready_line := 20.0
+## ... and flying at least this high above the hand, m.
+@export_range(0.0, 50.0, 0.5) var launch_ready_height := 6.0
+## The launch phase (clock stopped) ends after this long even if a kite isn't up, s.
+@export_range(5.0, 300.0, 1.0) var launch_time_limit := 45.0
 ## Delay before a cut flyer gets a new kite, s.
 @export_range(0.0, 15.0, 0.1) var respawn_delay := 3.0
 ## Delay before a crashed kite is relaunched, s.

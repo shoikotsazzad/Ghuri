@@ -65,7 +65,7 @@ func _desired_look_target() -> Vector3:
 ## Point between the kites the camera cares about (own kite, leaning to the rival's).
 func _kite_focus() -> Vector3:
 	var base := _idle_target()
-	if player.has_kite_in_air():
+	if player.has_kite():
 		base = player.kite_position()
 	if rival and rival.has_kite_in_air():
 		return base.lerp(rival.kite_position(), settings.rival_bias * 0.5)
@@ -78,9 +78,10 @@ func _idle_target() -> Vector3:
 
 func _desired_fov() -> float:
 	var points: Array[Vector3] = [player.hand_position(), _kite_focus()]
-	for f: Flyer in [player, rival]:
-		if f and f.has_kite_in_air():
-			points.append(f.kite_position())
+	if player.has_kite():
+		points.append(player.kite_position())
+	if rival and rival.has_kite_in_air():
+		points.append(rival.kite_position())
 	var aspect := maxf(get_viewport().get_visible_rect().size.aspect(), 1.0)
 	var max_angle := 0.0
 	for p in points:

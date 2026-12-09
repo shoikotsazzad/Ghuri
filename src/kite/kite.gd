@@ -8,6 +8,9 @@ extends RigidBody3D
 ## Local axes: +Y = nose, +Z = front face (toward the flyer), +X = right wing.
 
 signal crashed(kite: Kite)
+## The kite touched something after flying free of it. `speed` is how fast it was
+## going just before, `normal` the contact normal.
+signal touched(kite: Kite, speed: float, normal: Vector3)
 
 const KiteMesh := preload("res://src/kite/kite_mesh.gd")
 
@@ -33,6 +36,25 @@ var tension := 0.0
 var hand_position := Vector3.ZERO
 ## True once the line is cut: no tether, the kite drifts away.
 var is_free := false
+## Lift multiplier from the flyer: launch limits, a slack line, landing. 1 = full lift.
+var lift_scale := 1.0
+## Bridle trim added by the flyer, degrees (negative takes trim away): a young kite is
+## held low so it rises into the wind; a landing kite is eased down its glide path.
+var trim_boost_deg := 0.0
+## Reeled in too fast: the nose swings to the ground and the kite dives under full control.
+var nosedive := false
+## Steering-rate multiplier (a damaged kite turns slower). 1 = normal.
+var handling := 1.0
+## 0..1, the drawn size: 0 = near_visual_scale (on the ground, in the hands), 1 = flight size.
+var visual_boost := 0.0
+## True while the kite lies on the ground or is held up: it is moved, not simulated.
+var held := false
+## Drawn-size multiplier while the kite is packed away (1 = normal, 0 = gone).
+var pack_shrink := 1.0
+## Normal of the most floor-like contact this step (zero when touching nothing).
+var contact_normal := Vector3.ZERO
+## Seconds the kite has been resting on something floor-like (fades when it lifts off).
+var floor_contact_time := 0.0
 
 ## Read-only telemetry for the HUD, AI and tests.
 var apparent_wind := Vector3.ZERO
@@ -43,6 +65,8 @@ var free_time := 0.0
 
 var _pull_blend := 0.0
 var _contact_time := 0.0
+var _touching := false
+var _prev_speed := 0.0
 var _crash_reported := false
 var _spin_sign := 1.0
 var _spin_timer := 0.0
@@ -84,14 +108,14 @@ func _process(_delta: float) -> void:
 ## Draw the kite bigger than its physical size so it reads at a distance (physics unchanged).
 func _update_visual_scale() -> void:
 	var visual := $Visual as Node3D
-	var s := settings.visual_scale
+	var s := lerpf(settings.near_visual_scale, settings.visual_scale, smoothstep(0.0, 1.0, visual_boost))
 	var cam := get_viewport().get_camera_3d()
 	if cam and settings.min_screen_height > 0.0:
 		var dist := cam.global_position.distance_to(global_position)
 		var view_height := 2.0 * dist * tan(deg_to_rad(cam.fov) * 0.5)
 		s = maxf(s, settings.min_screen_height * view_height / settings.height)
-	s = minf(s, settings.max_visual_scale)
-	visual.scale = Vector3.ONE * s
+	s = minf(s, settings.max_visual_scale) * pack_shrink
+	visual.scale = Vector3.ONE * maxf(s, 0.001)
 
 
 ## Called by the flyer each physics frame: direction toward the line (unit), tension (N)
@@ -100,6 +124,36 @@ func set_tether(direction: Vector3, line_tension: float, hand: Vector3) -> void:
 	tether_dir = direction
 	tension = line_tension
 	hand_position = hand
+
+
+## Hold the kite (on the ground or up in someone's hands): it stops simulating and
+## is placed with move_to(). Letting go hands it `velocity` so it doesn't jump.
+func set_held(on: bool, velocity := Vector3.ZERO) -> void:
+	if on == held:
+		return
+	held = on
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze = on
+	_contact_time = 0.0
+	floor_contact_time = 0.0
+	_touching = false
+	_crash_reported = false
+	if not on:
+		linear_velocity = velocity
+		angular_velocity = Vector3.ZERO
+		_prev_speed = velocity.length()
+
+
+## Place a held kite.
+func move_to(xform: Transform3D) -> void:
+	global_transform = xform
+
+
+## Crash now (a nosedive or a hard hit), instead of waiting for crash_contact_seconds.
+func report_crash() -> void:
+	if not _crash_reported and not is_free:
+		_crash_reported = true
+		crashed.emit.call_deferred(self)
 
 
 ## The line was cut. The kite is on its own from now on.
@@ -111,9 +165,17 @@ func release_tether() -> void:
 	_spin_sign = 1.0 if _rng.randf() < 0.5 else -1.0
 
 
-## Where the line attaches: the bridle knot, slightly in front of the sail.
+## Where the line attaches: the bridle knot, slightly in front of the sail. It
+## slides along the spine with bridle_height.
 func bridle_position() -> Vector3:
-	return global_transform * Vector3(0.0, -settings.height * 0.06, 0.12)
+	var along := -0.06 + (settings.bridle_height - 0.5) * 0.3
+	return global_transform * Vector3(0.0, settings.height * along, 0.12)
+
+
+## How far the bridle is set below and above balanced, past the tolerance (each >= 0).
+func bridle_offsets() -> Vector2:
+	var b := settings.bridle_height - 0.5
+	return Vector2(maxf(-b - settings.bridle_tolerance, 0.0), maxf(b - settings.bridle_tolerance, 0.0))
 
 
 func nose_direction() -> Vector3:
@@ -125,7 +187,10 @@ func face_direction() -> Vector3:
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	if held:
+		return
 	var dt := state.step
+	var bridle := bridle_offsets()  # x = below balanced, y = above
 	var b := state.transform.basis.orthonormalized()
 	var nose := b.y
 	var face := b.z
@@ -146,7 +211,10 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var cd := settings.parasitic_drag
 		if speed > settings.overspeed_start:
 			cd += settings.overspeed_drag * (speed - settings.overspeed_start) / settings.overspeed_start
-		force = -face * (q * cn) + air_dir * (q * cd)
+		# A low bridle holds the sail flat to the wind: less lift. The flyer's
+		# lift_scale covers launch limits, a slack line and landing.
+		var lift := lift_scale * maxf(1.0 - bridle.x * settings.low_bridle_lift_loss, 0.05)
+		force = -face * (q * cn * lift) + air_dir * (q * cd)
 	aero_force = force
 	var has_line := not is_free and tether_dir != Vector3.ZERO
 	var downwind := Wind.current.mean_direction() if Wind.current else Vector3.FORWARD
@@ -168,13 +236,17 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	# Tension sets how stiffly it holds: a slack kite wobbles, spins and turns easily.
 	# A cut kite has no bridle and weathervanes into the airflow, tumbling.
 	bridle_control = smoothstep(0.0, settings.bridle_full_tension, tension) if has_line else 0.0
+	if nosedive and has_line:
+		bridle_control = 1.0
 	var face_target := -air_dir if speed > 0.5 else face
 	if has_line:
 		var nose_perp := nose - tether_dir * nose.dot(tether_dir)
 		if nose_perp.length_squared() < 1e-4:
 			nose_perp = Vector3.UP - tether_dir * tether_dir.y
 		nose_perp = nose_perp.normalized()
-		var trim := deg_to_rad(settings.trim_angle_deg)
+		var trim_deg := (settings.trim_angle_deg - bridle.x * settings.low_bridle_trim_loss_deg
+			+ bridle.y * settings.high_bridle_trim_gain_deg + trim_boost_deg)
+		var trim := deg_to_rad(clampf(trim_deg, 0.0, 80.0))
 		face_target = (tether_dir * cos(trim) - nose_perp * sin(trim)).normalized()
 	var freq := lerpf(settings.free_align_frequency, settings.align_frequency, bridle_control)
 	var axis := face.cross(face_target)
@@ -195,10 +267,20 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	else:
 		var slack := 1.0 - bridle_control
 		_pull_blend = move_toward(_pull_blend, 1.0 if pulling else 0.0, dt / settings.steer_blend_time)
-		var steer_rate := deg_to_rad(lerpf(settings.steer_rate_slack_deg, settings.steer_rate_taut_deg, _pull_blend))
+		var steer_rate := deg_to_rad(lerpf(settings.steer_rate_slack_deg, settings.steer_rate_taut_deg, _pull_blend)) * handling
+		# A high bridle makes a slack kite spin and stops it righting itself.
+		var spin := settings.idle_spin_deg * (1.0 + bridle.y * settings.high_bridle_spin_gain)
+		var self_right := settings.self_right * maxf(1.0 - bridle.y * settings.high_bridle_self_right_loss, 0.0)
 		# Positive roll is counter-clockwise seen from the flyer, so steering right is negative.
-		roll_target = -steer_input * steer_rate + _spin_sign * deg_to_rad(settings.idle_spin_deg) * slack
-		if settings.self_right > 0.0 and has_line:
+		roll_target = -steer_input * steer_rate + _spin_sign * deg_to_rad(spin) * slack
+		if nosedive and has_line:
+			# Nose to the ground, fast.
+			var down := Vector3.DOWN - face * face.dot(Vector3.DOWN)
+			roll_target = 0.0
+			if down.length_squared() > 1e-4:
+				var to_down := nose.signed_angle_to(down.normalized(), face)
+				roll_target = clampf(to_down * 4.0, -1.0, 1.0) * deg_to_rad(settings.nosedive_turn_deg)
+		elif self_right > 0.0 and has_line:
 			# The nose drifts toward the home spot: high in the window, straight downwind.
 			var dist := state.transform.origin.distance_to(hand_position)
 			var elev := deg_to_rad(settings.home_elevation_deg)
@@ -206,7 +288,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			var want := home - state.transform.origin
 			want -= face * want.dot(face)
 			if want.length_squared() > 1e-4:
-				roll_target += nose.signed_angle_to(want.normalized(), face) * settings.self_right
+				roll_target += nose.signed_angle_to(want.normalized(), face) * self_right
 		_spin_timer -= dt
 		if _spin_timer <= 0.0:
 			_spin_timer = settings.spin_flip_interval * _rng.randf_range(0.5, 1.5)
@@ -217,8 +299,23 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if state.linear_velocity.length() > settings.max_speed:
 		state.linear_velocity = state.linear_velocity.limit_length(settings.max_speed)
 
-	# --- Crash detection: stuck against the world for too long ---
-	if state.get_contact_count() > 0:
+	# --- Touchdown and crash detection ---
+	var contacts := state.get_contact_count()
+	contact_normal = Vector3.ZERO
+	for i in contacts:
+		var n := state.get_contact_local_normal(i)
+		if absf(n.y) > absf(contact_normal.y) or contact_normal == Vector3.ZERO:
+			contact_normal = n
+	if contacts > 0 and not _touching and not is_free:
+		touched.emit.call_deferred(self, _prev_speed, contact_normal)
+	_touching = contacts > 0
+	_prev_speed = state.linear_velocity.length()
+	if contacts > 0 and absf(contact_normal.y) > 0.6:
+		floor_contact_time += dt
+	else:
+		floor_contact_time = maxf(floor_contact_time - dt, 0.0)
+	# Stuck against the world for too long.
+	if contacts > 0:
 		_contact_time += dt
 	else:
 		_contact_time = maxf(_contact_time - dt * 2.0, 0.0)

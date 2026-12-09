@@ -24,6 +24,10 @@ var end_anchor := Vector3.ZERO
 var health := 1.0
 ## Seconds since this piece was cut loose (loose pieces fade out).
 var loose_time := 0.0
+## Near the flyer the string rests on the floor they stand on (a roof), not the ground.
+var floor_center := Vector3.ZERO
+## Horizontal radius around floor_center where that floor applies, m. 0 = off.
+var floor_radius := 0.0
 
 var _mesh := ImmediateMesh.new()
 var _mesh_instance := MeshInstance3D.new()
@@ -118,10 +122,14 @@ func simulate(dt: float) -> void:
 		points[0] = start_anchor
 	if pin_end:
 		points[n] = end_anchor
+	var r2 := floor_radius * floor_radius
 	for i in n + 1:
 		var q := points[i]
-		if q.y < 0.03:
-			q.y = 0.03
+		var lowest := 0.03
+		if r2 > 0.0 and Vector2(q.x - floor_center.x, q.z - floor_center.z).length_squared() < r2:
+			lowest = maxf(lowest, floor_center.y + 0.03)
+		if q.y < lowest:
+			q.y = lowest
 			points[i] = q
 
 

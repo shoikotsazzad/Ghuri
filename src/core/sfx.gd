@@ -52,6 +52,25 @@ static func snap() -> AudioStreamWAV:
 	return _cache["snap"]
 
 
+## Dull thud of a kite slamming into the ground.
+static func thud() -> AudioStreamWAV:
+	if not _cache.has("thud"):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 9
+		var n := int(RATE * 0.45)
+		var samples := PackedFloat32Array()
+		samples.resize(n)
+		var low := 0.0
+		for i in n:
+			var t := float(i) / RATE
+			low += (rng.randf_range(-1.0, 1.0) - low) * 0.08
+			var body := sin(TAU * (70.0 - 30.0 * t) * t) * exp(-t * 9.0)
+			var rustle := low * 3.0 * exp(-t * 7.0)
+			samples[i] = clampf(body * 0.8 + rustle * 0.5, -1.0, 1.0)
+		_cache["thud"] = _to_wav(samples, false)
+	return _cache["thud"]
+
+
 static func _to_wav(samples: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
 	var data := PackedByteArray()
 	data.resize(samples.size() * 2)

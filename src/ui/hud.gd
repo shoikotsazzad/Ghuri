@@ -1,8 +1,9 @@
 class_name Hud
 extends CanvasLayer
-## Match HUD: clock, score, your line (length, tension, health), the rival's
-## line health, wind, and banners for the countdown, cuts and the result.
-## It only reads the match; it never drives gameplay.
+## Match HUD: clock, score, your line (length, tension or reel speed, health),
+## the rival's line health, wind, banners for the launch, countdown, cuts and the
+## result, step-by-step launch and landing prompts, and flight warnings
+## (sinking, diving, reeling too fast). It only reads the match; it never drives gameplay.
 
 ## How long a banner stays up, s (game time).
 @export var banner_seconds := 1.8
@@ -21,6 +22,7 @@ var game: Match
 
 var _banner_tween: Tween
 var _last_count := -1
+var _nosedived := false
 
 @onready var clock: Label = %Clock
 @onready var player_score: Label = %PlayerScore
@@ -30,6 +32,7 @@ var _last_count := -1
 @onready var banner_box: Control = %BannerBox
 @onready var line_label: Label = %LineLength
 @onready var tension_bar: ProgressBar = %TensionBar
+@onready var tension_title: Label = %TensionTitle
 @onready var health_bar: ProgressBar = %HealthBar
 @onready var rival_bar: ProgressBar = %RivalHealthBar
 @onready var rival_status: Label = %RivalStatus
@@ -53,10 +56,13 @@ func setup(m: Match) -> void:
 	m.phase_changed.connect(_on_phase_changed)
 	m.scored.connect(_on_scored)
 	m.kite_crashed.connect(_on_kite_crashed)
+	m.packed_up.connect(_on_packed_up)
+	m.player.nosedive_started.connect(_on_nosedive)
 	player_score.add_theme_color_override("font_color", player_color)
 	rival_score.add_theme_color_override("font_color", rival_color)
-	hints.text = "%s: pull     %s / %s: steer     %s: restart     %s: menu" % [
-		_keys("pull"), _keys("steer_left", 1), _keys("steer_right", 1), _keys("restart", 1), _keys("menu", 1)]
+	hints.text = "%s: pull     %s / %s: steer     %s: reel in     %s: helper     %s: restart     %s: menu" % [
+		_keys("pull", 1), _keys("steer_left", 1), _keys("steer_right", 1), _keys("reel", 1),
+		_keys("helper_launch", 1), _keys("restart", 1), _keys("menu", 1)]
 	if Game.autopilot:
 		hints.text = "Autopilot: the AI is flying your kite     " + hints.text
 	banner_box.modulate.a = 0.0
@@ -74,13 +80,18 @@ func _process(_delta: float) -> void:
 	player_score.text = "YOU  %d" % game.player_cuts
 	rival_score.text = "%d  RIVAL" % game.rival_cuts
 
-	# Your line.
-	if p.has_kite_in_air():
-		line_label.text = "%d M" % roundi(p.line_length)
-		tension_bar.value = p.tension / p.line_settings.hand_max_tension
+	# Your line. While reeling the bar shows reel speed against the nosedive speed.
+	line_label.text = "%d M" % roundi(p.line_length) if p.has_line() else "-"
+	if p.reel_speed > 0.0 and p.has_kite_in_air():
+		var crank := p.reel_speed + (p.line_settings.pull_speed if p.pull else 0.0)
+		var limit := p.launch_settings.nosedive_reel_speed
+		tension_title.text = "REEL  %.1f M/S" % crank
+		tension_bar.value = crank / limit
+		tension_bar.modulate = player_color.lightened(0.2) if crank > limit * p.launch_settings.reel_warn_fraction else Color.WHITE
 	else:
-		line_label.text = "-"
-		tension_bar.value = 0.0
+		tension_title.text = "TENSION"
+		tension_bar.value = p.tension / p.line_settings.hand_max_tension if p.has_kite_in_air() else 0.0
+		tension_bar.modulate = Color.WHITE
 	health_bar.value = CutManager.line_health(p)
 	rival_bar.value = CutManager.line_health(game.rival)
 	rival_status.text = _rival_status()
@@ -99,24 +110,29 @@ func _process(_delta: float) -> void:
 		var speed := w.sample(p.hand_position() + Vector3.UP * 20.0).length()
 		wind_label.text = "%d M/S" % roundi(speed)
 
-	# Crossed lines, respawn wait.
+	# Callout: crossed lines first, then flight warnings.
 	var engaged := game.cuts.is_engaged(p) and game.phase == Match.Phase.PLAYING
-	crossed.visible = engaged
-	if engaged:
+	var warning := _warning_text(p)
+	crossed.visible = engaged or warning != ""
+	if crossed.visible:
+		crossed.text = "LINES CROSSED - PULL!" if engaged else warning
+		crossed.add_theme_color_override("font_color", accent_color if engaged else player_color.lightened(0.15))
 		crossed.modulate.a = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.012)
-	var wait := game.respawn_in(p)
-	status.text = "New kite in %d..." % ceili(wait) if wait > 0.0 else ""
+	status.text = _status_text(p)
 
 	# Countdown numbers.
 	if game.phase == Match.Phase.COUNTDOWN:
 		var n := ceili(game.settings.countdown - game.phase_time)
 		if n != _last_count and n > 0:
 			_last_count = n
-			_show_banner(str(n), "Get ready", text_color, 0.85)
+			_show_banner(str(n), "Kites up - get ready", text_color, 0.85)
 
 
 func _on_phase_changed(phase: Match.Phase) -> void:
 	match phase:
+		Match.Phase.LAUNCH:
+			_show_banner("LAUNCH!", "Wind at your back: hold %s to lift the kite, release to let it go" % _keys("pull", 1),
+				accent_color, banner_seconds * 1.6)
 		Match.Phase.PLAYING:
 			_show_banner("FIGHT!", "Cross their line, then pull to cut", accent_color, banner_seconds)
 		Match.Phase.FINISHED:
@@ -141,18 +157,91 @@ func _on_scored(attacker: Flyer, _victim: Flyer) -> void:
 
 
 func _on_kite_crashed(flyer: Flyer) -> void:
-	if flyer == game.player and game.phase == Match.Phase.PLAYING:
-		_show_banner("CRASHED", "Your kite hit the ground", text_color, banner_seconds * 0.7)
+	if flyer != game.player or game.phase == Match.Phase.FINISHED:
+		return
+	var sub := "Your kite hit the ground"
+	if _nosedived:
+		sub = "Reeled in too fast: the kite nosedived (handling -%d%% next match)" % roundi(
+			flyer.launch_settings.nosedive_handling_penalty * 100.0)
+	_nosedived = false
+	_show_banner("CRASHED", sub, text_color, banner_seconds * 1.2)
+
+
+func _on_nosedive(_flyer: Flyer) -> void:
+	_nosedived = true
+
+
+func _on_packed_up() -> void:
+	if game.phase == Match.Phase.FINISHED:
+		sub_banner.text = "%d - %d     Kites packed away. Press %s to play again, %s for the menu" % [
+			game.player_cuts, game.rival_cuts, _keys("restart", 1), _keys("menu", 1)]
+
+
+## Short warning when the kite is in trouble (empty when it isn't).
+func _warning_text(p: Flyer) -> String:
+	match p.warning:
+		Flyer.Warning.REEL_TOO_FAST:
+			return "REELING TOO FAST!"
+		Flyer.Warning.DIVING:
+			return "DIVING - RELEASE TO TURN UP"
+		Flyer.Warning.SINKING:
+			return "SINKING - PULL TO CLIMB"
+		Flyer.Warning.WEAK_WIND:
+			return "WIND TOO WEAK" if p.is_launching() else ""
+	return ""
+
+
+## What to do next: launch and landing steps, respawn wait, pack-up.
+func _status_text(p: Flyer) -> String:
+	var pull := _keys("pull", 1)
+	var reel := _keys("reel", 1)
+	var helper := _keys("helper_launch", 1)
+	if p.packing:
+		match p.kite_state:
+			Flyer.KiteState.PACKED, Flyer.KiteState.NONE:
+				return "Kite packed away"
+			Flyer.KiteState.FLYING:
+				return "Landing your kite..."
+		return "Winding the line onto the spool..."
+	var wait := game.respawn_in(p)
+	if wait > 0.0:
+		return "New kite in %d..." % ceili(wait)
+	var penalty := ""
+	if p.handling < 0.999 and game.phase == Match.Phase.LAUNCH:
+		penalty = "   (bent spar from your nosedive: handling -%d%% this match)" % roundi((1.0 - p.handling) * 100.0)
+	match p.kite_state:
+		Flyer.KiteState.GROUNDED:
+			if p.kite_in_reach():
+				return "Hold %s to lift your kite, or %s for a helper launch" % [pull, helper] + penalty
+			return "Tap %s to tug it up, or hold %s to reel it in" % [pull, reel]
+		Flyer.KiteState.HELD:
+			return "Release %s to let the wind take it" % pull if p.lift_amount() > 0.0 else ""
+		Flyer.KiteState.HELPER:
+			if p.helper_ready():
+				return "Tap %s to tug the line - your helper lets go" % pull
+			return "Your helper is taking the kite out..."
+		Flyer.KiteState.FLYING:
+			if p.is_launching():
+				if p.line_length < p.launch_settings.min_climb_line:
+					return "Letting line out..."
+				return "Enough line out: pull to climb, release to let more out"
+			if p.reel_speed > 0.0:
+				return "Reeling in to land - keep the nose up"
+	return ""
 
 
 func _rival_status() -> String:
 	if game.phase == Match.Phase.FINISHED:
-		return "Match over"
+		return "Packed up" if game.rival.kite_state == Flyer.KiteState.PACKED else "Packing up"
 	if game.phase == Match.Phase.COUNTDOWN:
 		return "Getting ready"
 	if not game.rival.has_kite_in_air():
 		var wait := game.respawn_in(game.rival)
-		return "New kite in %d..." % ceili(wait) if wait > 0.0 else "No kite"
+		if wait > 0.0:
+			return "New kite in %d..." % ceili(wait)
+		return "Launching" if game.rival.has_kite() else "No kite"
+	if game.rival.is_launching() or game.phase == Match.Phase.LAUNCH:
+		return "Launching"
 	var ai := game.rival.get_node_or_null("AIPilot") as AIPilot
 	if ai == null:
 		return ""

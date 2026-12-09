@@ -115,7 +115,7 @@ func is_engaged(flyer: Flyer) -> bool:
 
 ## Remaining health (0..1) of a flyer's fighting line, or 0 when it has none.
 static func line_health(flyer: Flyer) -> float:
-	return flyer.line.health if flyer.has_kite_in_air() and is_instance_valid(flyer.line) else 0.0
+	return flyer.line.health if flyer.has_line() else 0.0
 
 
 func _physics_process(delta: float) -> void:
