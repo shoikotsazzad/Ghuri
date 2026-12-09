@@ -3,19 +3,39 @@ class_name CharacterModel
 extends Node3D
 ## A rigged character (assets/characters/*.gltf) drawn with light toon shading
 ## and a soft dark outline. It only reads game state and never drives it:
-##   FLYER      a child of a Flyer: holds the line in the right hand (IK onto the
-##              Flyer's Hand marker, where the line is attached), the spool in the
-##              left; lifts and launches the kite, pulls, cheers or sulks.
+##   FLYER      a child of a Flyer. The left fist holds the spool (latai) the whole
+##              match; the right fist pinches the line just above it, so the string
+##              runs from the spool, through the right hand, up to the kite. The right
+##              hand also lifts the kite for a hand launch. Cheers and sulks.
 ##   HELPER     a child of a Flyer's Helper: walks, carries and holds up the kite.
 ##   SPECTATOR  anywhere under a Match: idles, cheers the player's cuts.
+## Hands: ArmIK (grip mode) closes each fist on its object, HandPose curls the fingers.
+## Everything here is drawing only: the line's physics stay pinned to the Flyer's Hand.
 
 enum Role { FLYER, HELPER, SPECTATOR }
 
 const TOON_SHADER := preload("res://src/characters/toon.gdshader")
 const OUTLINE_SHADER := preload("res://src/characters/outline.gdshader")
 const LOOPING := ["idle", "walk", "run", "pull", "hold_line", "hold_kite", "hold_high", "cheer", "sad"]
-## Kite grip points in the kite mesh's own units (x across, y up the spine).
+const RIGHT := 0
+const LEFT := 1
+## Where things pass through each closed fist, in the hand bone's axes (Y along the
+## hand, Z toward the thumb, the palm on -X for the right hand and +X for the left).
+## Geometry of the hands built by tools/blender/make_characters.py.
+const LINE_HOLE := Vector3(-0.018, 0.066, 0.0)
+const SPOOL_HOLE := Vector3(0.024, 0.068, 0.0)
+const FIST_HOLE_LEFT := Vector3(0.018, 0.066, 0.0)
+## Half the width of the fist along the line: where the string goes in and comes out.
+const FIST_HALF_WIDTH := 0.03
+## From the hole through the fist to the back of the fingers: how far off a kite's
+## sail the fist holds the spine, so it doesn't poke through the paper.
+const FIST_GRIP_DEPTH := 0.035
+## Kite grip points in the kite mesh's own units (x across, y up the spine): the
+## helper's two hands, and the flyer's right hand on the spine.
 const KITE_GRIPS := [Vector3(0.17, -0.12, 0.0), Vector3(-0.17, -0.12, 0.0)]
+const SPINE_GRIP := Vector3(0.0, -0.22, 0.0)
+## The elbows bend toward these points (character frame: x right, y up, -z forward).
+const POLES := [Vector3(0.45, 0.75, 0.35), Vector3(-0.42, 0.7, 0.3)]
 
 ## The character model (a glTF scene with a Skeleton3D and an AnimationPlayer).
 @export var model: PackedScene:
@@ -28,9 +48,11 @@ const KITE_GRIPS := [Vector3(0.17, -0.12, 0.0), Vector3(-0.17, -0.12, 0.0)]
 @export var outline_color := Color("3b3036")
 ## Outline width up close, m (it grows a little with distance).
 @export_range(0.0, 0.05, 0.0005) var outline_width := 0.006
-## Colour of the spool and of the thread from the spool to the line hand.
+## Outline width on the hands, as a share of outline_width (fingers are thin).
+@export_range(0.1, 1.0, 0.05) var hand_outline_scale := 0.45
+## Wood of the spool, and the red knobs at the ends of its handle.
 @export var spool_color := Color("8a5a3c")
-@export var thread_color := Color("efe6d6")
+@export var spool_tip_color := Color("b8322c")
 
 @export_group("Motion")
 ## Speed the walk animation is made for, m/s (the walk plays faster or slower to match).
@@ -44,6 +66,29 @@ const KITE_GRIPS := [Vector3(0.17, -0.12, 0.0), Vector3(-0.17, -0.12, 0.0)]
 ## How quickly the hands move onto (or off) the line and the kite, per second.
 @export_range(0.5, 20.0, 0.1) var hand_blend_rate := 6.0
 
+@export_group("Hands")
+## Where the left fist holds the spool's handle (character frame: x right, y up,
+## -z forward), m. The drum sits to its right, in front of the belly.
+@export var spool_grip := Vector3(-0.085, 1.02, -0.33)
+## Which way the spool's handle runs from the left fist to the drum (character frame).
+@export var spool_axle := Vector3(0.95, 0.0, 0.3)
+## Where the right fist pinches the line, just above the spool (character frame), m.
+@export var line_pinch := Vector3(0.17, 1.17, -0.37)
+## The right fist's move while pulling: up and back (character frame), m.
+@export var pull_offset := Vector3(0.03, 0.05, 0.09)
+## The right fist's move while reeling in: down toward the spool (character frame), m.
+@export var reel_offset := Vector3(-0.03, -0.035, 0.03)
+## The right fist's flick up and forward as the kite leaves the hand at a launch, m.
+@export var launch_flick := Vector3(0.0, 0.16, -0.1)
+## How much the left fingers ease off the spool while line runs out (0 tight, 1 open).
+@export_range(0.0, 1.0, 0.01) var let_out_looseness := 0.35
+## Line running out faster than this counts as letting out, m/s.
+@export_range(0.0, 5.0, 0.05) var let_out_rate := 0.3
+## How quickly the fists follow those moves, per second.
+@export_range(0.5, 30.0, 0.5) var hand_follow_rate := 8.0
+## How far the flyer steps toward a kite held up for a hand launch, m (arms are short).
+@export_range(0.0, 0.6, 0.01) var held_step := 0.22
+
 static var _toon_cache: Dictionary = {}
 
 var _model: Node3D
@@ -52,10 +97,11 @@ var _anim: AnimationPlayer
 var _ik: Array[ArmIK] = []
 var _targets: Array[Marker3D] = []
 var _poles: Array[Marker3D] = []
-var _aims: Array[Marker3D] = []
-var _spool: Node3D
-var _spool_drum: Node3D
-var _thread: MeshInstance3D
+var _pose: HandPose
+var _hand_bones := PackedInt32Array([-1, -1])
+var _chest := -1
+var _weights := [0.0, 0.0]
+var _spool: Latai
 var _flyer: Flyer
 var _match: Match
 var _current := ""
@@ -65,13 +111,18 @@ var _last_state := -1
 var _launch_time := 0.0
 var _last_pos := Vector3.ZERO
 var _speed := 0.0
-var _spin := 0.0
+var _rest_position := Vector3.ZERO
+var _step := 0.0
+## The right fist: on the line (0) or on the kite (1).
+var _on_kite := 0.0
+var _offset := Vector3.ZERO
 
 
 func _ready() -> void:
 	_rebuild()
 	if Engine.is_editor_hint():
 		return
+	_rest_position = position
 	match role:
 		Role.FLYER:
 			_flyer = get_parent() as Flyer
@@ -86,7 +137,13 @@ func _ready() -> void:
 	if role == Role.FLYER and _flyer:
 		# The Flyer readies after its children: hide its plain spool once it has.
 		_flyer.ready.connect(func() -> void: _flyer.spool.visible = false, CONNECT_ONE_SHOT)
-		_build_spool()
+		_spool = Latai.new()
+		_spool.wood_color = spool_color
+		_spool.tip_color = spool_tip_color
+		_spool.outline_color = outline_color
+		_spool.thread_color = _flyer.line_color
+		_spool.top_level = true
+		add_child(_spool, false, Node.INTERNAL_MODE_FRONT)
 	_last_pos = global_position
 
 
@@ -113,7 +170,7 @@ func _rebuild() -> void:
 	_ik.clear()
 	_targets.clear()
 	_poles.clear()
-	_aims.clear()
+	_pose = null
 	_current = ""
 	if model == null:
 		return
@@ -128,27 +185,34 @@ func _rebuild() -> void:
 			if _anim.has_animation(anim_name):
 				_anim.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
 		play("idle")
-	if _skeleton:
-		for side in ["R", "L"]:
-			var target := Marker3D.new()
-			var pole := Marker3D.new()
-			var aim := Marker3D.new()
-			for m in [target, pole, aim]:
-				m.top_level = true
-				add_child(m, false, Node.INTERNAL_MODE_FRONT)
-			var ik := ArmIK.new()
-			ik.root_bone = "upper_arm_" + side
-			ik.middle_bone = "forearm_" + side
-			ik.end_bone = "hand_" + side
-			ik.target = target
-			ik.pole = pole
-			ik.aim = aim
-			ik.influence = 0.0
-			_skeleton.add_child(ik)  # a normal child: the skeleton only runs those as modifiers
-			_ik.append(ik)
-			_targets.append(target)
-			_poles.append(pole)
-			_aims.append(aim)
+	if _skeleton == null:
+		return
+	_hand_bones = PackedInt32Array([_skeleton.find_bone("hand_R"), _skeleton.find_bone("hand_L")])
+	_chest = _skeleton.find_bone("chest")
+	for side in ["R", "L"]:
+		var target := Marker3D.new()
+		var pole := Marker3D.new()
+		for m in [target, pole]:
+			m.top_level = true
+			add_child(m, false, Node.INTERNAL_MODE_FRONT)
+		var ik := ArmIK.new()
+		ik.root_bone = "upper_arm_" + side
+		ik.middle_bone = "forearm_" + side
+		ik.end_bone = "hand_" + side
+		ik.target = target
+		ik.pole = pole
+		ik.use_grip = true
+		ik.grip_hole = LINE_HOLE if side == "R" else FIST_HOLE_LEFT
+		ik.influence = 0.0
+		_skeleton.add_child(ik)  # a normal child: the skeleton only runs those as modifiers
+		_ik.append(ik)
+		_targets.append(target)
+		_poles.append(pole)
+	# Fingers after the arms (they only turn the finger bones, so the order is free).
+	_pose = HandPose.new()
+	_skeleton.add_child(_pose)
+	if not Engine.is_editor_hint():
+		_skeleton.skeleton_updated.connect(_on_skeleton_updated)
 
 
 func _apply_toon(mi: MeshInstance3D) -> void:
@@ -157,7 +221,10 @@ func _apply_toon(mi: MeshInstance3D) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for i in mi.mesh.get_surface_count():
 		var src := mi.mesh.surface_get_material(i)
-		var key := "%s|%s|%.4f" % [src.get_instance_id() if src else 0, outline_color.to_html(), outline_width]
+		var width := outline_width
+		if src and src.resource_name.ends_with("_hand"):
+			width *= hand_outline_scale
+		var key := "%s|%s|%.4f" % [src.get_instance_id() if src else 0, outline_color.to_html(), width]
 		if not _toon_cache.has(key):
 			var toon := ShaderMaterial.new()
 			toon.shader = TOON_SHADER
@@ -170,7 +237,8 @@ func _apply_toon(mi: MeshInstance3D) -> void:
 			var outline := ShaderMaterial.new()
 			outline.shader = OUTLINE_SHADER
 			outline.set_shader_parameter("outline_color", outline_color)
-			outline.set_shader_parameter("width", outline_width)
+			outline.set_shader_parameter("width", width)
+			outline.set_shader_parameter("width_per_metre", 0.0005 * width / 0.006)
 			toon.next_pass = outline
 			_toon_cache[key] = toon
 		mi.set_surface_override_material(i, _toon_cache[key])
@@ -186,61 +254,153 @@ func _process(delta: float) -> void:
 	flat.y = 0.0
 	_speed = lerpf(_speed, flat.length() / maxf(delta, 1e-4), minf(delta * 10.0, 1.0))
 	_last_pos = global_position
-	var hands := [0.0, 0.0]
+	_weights = [0.0, 0.0]
 	match role:
 		Role.FLYER:
-			hands = _flyer_step(delta)
+			_flyer_step(delta)
 		Role.HELPER:
-			hands = _helper_step()
+			_helper_step()
 		Role.SPECTATOR:
 			_spectator_step()
 	for i in _ik.size():
-		_ik[i].influence = move_toward(_ik[i].influence, hands[i], delta * hand_blend_rate)
-		var side := 1.0 if i == 0 else -1.0
-		_poles[i].global_position = global_transform * Vector3(0.3 * side, 0.7, 0.6)
-		# By default the fists point forward and a little up from the wrist targets.
-		if i != 0 or role != Role.FLYER:
-			_aims[i].global_position = _targets[i].global_position + global_basis * Vector3(0, 0.3, -1.0)
+		_ik[i].influence = move_toward(_ik[i].influence, _weights[i], delta * hand_blend_rate)
+		_poles[i].global_position = global_transform * (POLES[i] as Vector3)
 
 
-## Returns the IK weights for the right and left hand.
-func _flyer_step(delta: float) -> Array:
+func _flyer_step(delta: float) -> void:
 	var f := _flyer
 	if f == null:
-		return [0.0, 0.0]
+		return
 	var state := f.kite_state
 	if _last_state == Flyer.KiteState.HELD and state == Flyer.KiteState.FLYING:
 		_launch_time = 0.7
 	_last_state = state
 	_launch_time = maxf(_launch_time - delta, 0.0)
-	var hands := [0.0, 0.0]
-	var line_hand := _wrist_target_for(f.hand.global_position, "upper_arm_R")
-	match state:
-		Flyer.KiteState.FLYING, Flyer.KiteState.GROUNDED, Flyer.KiteState.HELPER:
-			play("pull" if (f.pull or f.reel) and state == Flyer.KiteState.FLYING else "hold_line")
-			_targets[0].global_position = line_hand
-			# The fist points along the line, toward the kite.
-			var to_kite := (f.kite_position() - f.hand.global_position).normalized()
-			_aims[0].global_position = f.hand.global_position + (to_kite + global_basis * Vector3(0, 0, -0.6)).normalized()
-			hands = [1.0, 0.0]
-		Flyer.KiteState.HELD:
-			play("hold_kite")
-			var reach := smoothstep(0.15, 0.9, f.lift_amount())
-			if _set_kite_targets(f.kite):
-				hands = [reach, reach]
-		_:
-			play(_rest_animation())
+	var lines := f.hand_lines()
+	var flying := state == Flyer.KiteState.FLYING
+	var held := state == Flyer.KiteState.HELD and is_instance_valid(f.kite)
+	var busy := held or not lines.is_empty()
+	# Animation of the body; the arms follow it only while the hands are free.
 	if _launch_time > 0.0:
 		play("launch")
-		hands = [0.0, 0.0]
-	_update_spool(delta, state)
-	return hands
+	elif held:
+		play("hold_kite")
+	elif busy and state != Flyer.KiteState.NONE:
+		play("pull" if (f.pull or f.reel) and flying else "hold_line")
+	else:
+		play(_rest_animation())
+	# Step in toward a kite held up for a hand launch (the arms can't reach it otherwise).
+	var reach := smoothstep(0.15, 0.9, f.lift_amount()) if held else 0.0
+	_step = move_toward(_step, held_step * reach, delta * 0.8)
+	position = _rest_position + Vector3(0.0, 0.0, -_step)
+	_on_kite = reach
+	# Small moves of the right fist that follow the action (drawing only).
+	var want := Vector3.ZERO
+	if flying and f.controls_enabled or flying and f.packing:
+		if f.reel:
+			want += reel_offset
+		elif f.pull:
+			want += pull_offset
+	if _launch_time > 0.0:
+		want += launch_flick * sin(PI * (1.0 - _launch_time / 0.7))
+	_offset = _offset.lerp(want, 1.0 - exp(-hand_follow_rate * delta))
+	var letting_out := flying and not f.pull and not f.reel and f.line_rate > let_out_rate
+	_pose.looseness[LEFT] = let_out_looseness if letting_out else 0.0
+	if _spool:
+		if _spool.thread_color != f.line_color:
+			_spool.thread_color = f.line_color
+		_spool.pay_out(f.line_rate * delta)
+		_spool.set_line_out(f.line_length)
+	if not busy:
+		# Hands free (between kites, after the match): the spool rides in the left fist.
+		_set_shapes(HandPose.Shape.FIST if _current == "cheer" else HandPose.Shape.RELAXED, HandPose.Shape.GRIP)
+		return
+	_weights = [1.0, 1.0]
+	var body := _body_shift()
+	# Left fist round the spool's handle, the handle running exactly along the axle.
+	_ik[LEFT].grip_hole = SPOOL_HOLE
+	_ik[LEFT].grip_twist = 1.0
+	_ik[LEFT].grip_axis = (_skeleton.global_basis * spool_axle).normalized()
+	_targets[LEFT].global_position = _skeleton.global_transform * (spool_grip + body)
+	# Right fist on the line just above the spool, or on the kite's spine.
+	var pinch := _skeleton.global_transform * (line_pinch + body + _offset)
+	var line_axis := _line_axis(pinch, lines)
+	var target := pinch
+	var axis := line_axis
+	if _on_kite > 0.0:
+		var spine := _spine_grip(f.kite)
+		target = pinch.lerp(spine.origin, _on_kite)
+		axis = line_axis.slerp(spine.basis.y, _on_kite) if line_axis.dot(spine.basis.y) > -0.99 else spine.basis.y
+	_targets[RIGHT].global_position = target
+	_ik[RIGHT].grip_hole = LINE_HOLE
+	_ik[RIGHT].grip_axis = axis
+	_ik[RIGHT].grip_twist = _on_kite
+	_set_shapes(HandPose.Shape.HOLD if _on_kite > 0.5 else HandPose.Shape.PINCH, HandPose.Shape.GRIP)
 
 
-func _helper_step() -> Array:
+## How far the chest has moved from its rest pose in the current animation (skeleton
+## space), so the hands stay with the body as it leans.
+func _body_shift() -> Vector3:
+	if _chest < 0:
+		return Vector3.ZERO
+	return _skeleton.get_bone_global_pose(_chest).origin - _skeleton.get_bone_global_rest(_chest).origin
+
+
+## The way the line runs through the right fist: up from the spool and out toward
+## the kite, a little toward the sky so the thumb stays on top.
+func _line_axis(pinch: Vector3, lines: Array[KiteLine]) -> Vector3:
+	var d_in := (pinch - _spool.drum_center()).normalized() if _spool else Vector3.UP
+	var d_out := Vector3.ZERO
+	if not lines.is_empty() and lines[0].points.size() > 1:
+		var pts := lines[0].points
+		var far := pts[pts.size() - 1]
+		for i in range(1, pts.size()):
+			if pts[i].distance_to(pts[0]) > 0.6:
+				far = pts[i]
+				break
+		d_out = (far - pinch).normalized()
+	var axis := d_in + d_out + Vector3.UP * 0.3
+	return axis.normalized() if axis.length_squared() > 1e-4 else Vector3.UP
+
+
+## Where the right fist holds a kite up: on its spine below the middle, on the flyer's
+## side of the sail, the spine running through the fist (basis.y = up the spine).
+func _spine_grip(kite: Kite) -> Transform3D:
+	var visual := kite.get_node_or_null("Visual") as Node3D
+	var xf := visual.global_transform if visual else kite.global_transform
+	var size := Vector3(kite.settings.width, kite.settings.height, 1.0)
+	var basis := xf.basis.orthonormalized()
+	var point := xf * (SPINE_GRIP * size)
+	var toward_me := basis.z if basis.z.dot(global_position - point) > 0.0 else -basis.z
+	return Transform3D(basis, point + toward_me * FIST_GRIP_DEPTH)
+
+
+## After the IK: the spool goes into the left fist as it ended up, and each string in
+## the hand is drawn from the spool, in through the right fist and out toward the kite.
+func _on_skeleton_updated() -> void:
+	if role != Role.FLYER or _flyer == null or _spool == null or _hand_bones[LEFT] < 0:
+		return
+	var sk_xf := _skeleton.global_transform
+	var left := sk_xf * _skeleton.get_bone_global_pose(_hand_bones[LEFT])
+	var in_hand := Transform3D(Basis(Vector3(0, 0, 1), Vector3(0, 1, 0), Vector3(-1, 0, 0)), SPOOL_HOLE)
+	_spool.global_transform = Transform3D(left.basis.orthonormalized(), left.origin) * in_hand
+	var right := sk_xf * _skeleton.get_bone_global_pose(_hand_bones[RIGHT])
+	right.basis = right.basis.orthonormalized()
+	var in_fist := right * (LINE_HOLE - Vector3(0, 0, FIST_HALF_WIDTH))
+	var out_fist := right * (LINE_HOLE + Vector3(0, 0, FIST_HALF_WIDTH))
+	var pinching := _ik[RIGHT].influence > 0.5 and _on_kite < 0.5
+	for line in _flyer.hand_lines():
+		if pinching:
+			line.lead_points = PackedVector3Array([_spool.thread_exit(in_fist), in_fist, out_fist])
+		elif line.points.size() > 1:
+			line.lead_points = PackedVector3Array([_spool.thread_exit(line.points[line.points.size() - 1])])
+		line.refresh()
+
+
+func _helper_step() -> void:
 	var f := _flyer
 	if f == null or not f.helper.visible:
-		return [0.0, 0.0]
+		return
 	var carrying := (f.kite_state == Flyer.KiteState.HELPER and is_instance_valid(f.kite)
 		and f.kite.global_position.distance_to(global_position + Vector3.UP * 1.5) < 1.2)
 	if _speed > run_threshold:
@@ -249,13 +409,23 @@ func _helper_step() -> Array:
 		play("walk", clampf(_speed / walk_speed, 0.5, 1.8))
 	else:
 		play("hold_high" if carrying else "idle")
-	if carrying and _set_kite_targets(f.kite):
-		return [1.0, 1.0]
-	return [0.0, 0.0]
+	var holding := carrying and _set_kite_targets(f.kite)
+	var shape := HandPose.Shape.HOLD if holding else HandPose.Shape.RELAXED
+	_set_shapes(shape, shape)
+	if holding:
+		_weights = [1.0, 1.0]
 
 
 func _spectator_step() -> void:
 	play(_rest_animation())
+	var shape := HandPose.Shape.FIST if _current == "cheer" else HandPose.Shape.RELAXED
+	_set_shapes(shape, shape)
+
+
+func _set_shapes(right: HandPose.Shape, left: HandPose.Shape) -> void:
+	if _pose:
+		_pose.shapes[RIGHT] = right
+		_pose.shapes[LEFT] = left
 
 
 ## Idle, or a cheer or sulk after a cut or at the end of the match.
@@ -286,97 +456,19 @@ func _on_scored(attacker: Flyer, victim: Flyer) -> void:
 		_mood_time = reaction_time
 
 
-## Hand targets on the kite's spar. False when there is no kite to hold.
+## The helper's fists on the kite's frame, thumbs up the kite. False when there is no kite.
 func _set_kite_targets(kite: Kite) -> bool:
 	if not is_instance_valid(kite):
 		return false
 	var visual := kite.get_node_or_null("Visual") as Node3D
 	var xf := visual.global_transform if visual else kite.global_transform
 	var size := Vector3(kite.settings.width, kite.settings.height, 1.0)
-	_targets[0].global_position = xf * (KITE_GRIPS[0] * size)
-	_targets[1].global_position = xf * (KITE_GRIPS[1] * size)
+	var up := xf.basis.y.normalized()
+	for i in 2:
+		_targets[i].global_position = xf * ((KITE_GRIPS[i] as Vector3) * size)
+		_ik[i].grip_axis = up
+		_ik[i].grip_twist = 0.5
 	return true
-
-
-## The wrist goes a hand's width short of the point, so the fist closes on it.
-func _wrist_target_for(point: Vector3, shoulder_bone: String) -> Vector3:
-	var b := _skeleton.find_bone(shoulder_bone)
-	if b < 0:
-		return point
-	var shoulder := _skeleton.global_transform * _skeleton.get_bone_global_pose(b).origin
-	return point - (point - shoulder).normalized() * 0.06
-
-
-func _build_spool() -> void:
-	_spool = Node3D.new()
-	_spool.top_level = true
-	add_child(_spool, false, Node.INTERNAL_MODE_FRONT)
-	_spool_drum = Node3D.new()
-	_spool.add_child(_spool_drum)
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = spool_color
-	wood.roughness = 0.8
-	var string_mat := StandardMaterial3D.new()
-	string_mat.albedo_color = thread_color
-	var parts := [
-		[0.045, 0.1, string_mat, 0.0],  # thread wound on the drum
-		[0.062, 0.012, wood, 0.055],  # end discs
-		[0.062, 0.012, wood, -0.055],
-		[0.011, 0.26, wood, 0.0],  # handle through the middle
-	]
-	for p in parts:
-		var mi := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = p[0]
-		cyl.bottom_radius = p[0]
-		cyl.height = p[1]
-		cyl.radial_segments = 12
-		cyl.rings = 1
-		cyl.material = p[2]
-		mi.mesh = cyl
-		mi.position = Vector3(0, p[3], 0)
-		_spool_drum.add_child(mi)
-	_thread = MeshInstance3D.new()
-	var line := CylinderMesh.new()
-	line.top_radius = 0.0018
-	line.bottom_radius = 0.0018
-	line.height = 1.0
-	line.radial_segments = 4
-	line.rings = 1
-	var tm := StandardMaterial3D.new()
-	tm.albedo_color = thread_color
-	tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	line.material = tm
-	_thread.mesh = line
-	_thread.top_level = true
-	_thread.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_thread, false, Node.INTERNAL_MODE_FRONT)
-
-
-## The spool sits in the left fist, its axle across the body, and turns with the line.
-func _update_spool(delta: float, state: int) -> void:
-	if _spool == null:
-		return
-	var w := _skeleton.find_bone("hand_L")
-	var tip := _skeleton.find_bone("forearm_L")
-	if w < 0 or tip < 0:
-		return
-	var hand := _skeleton.global_transform * _skeleton.get_bone_global_pose(w)
-	var palm := hand.origin + (hand.origin - _skeleton.global_transform * _skeleton.get_bone_global_pose(tip).origin).normalized() * 0.05
-	var across := global_basis.x
-	_spool.global_transform = Transform3D(Basis(Vector3.UP, across, Vector3.UP.cross(across)), palm)
-	_spin += _flyer.line_rate * delta / 0.045
-	_spool_drum.rotation = Vector3(0, _spin, 0)
-	var has_line := _flyer.has_kite() and state != Flyer.KiteState.HELD
-	_thread.visible = has_line
-	if has_line:
-		var a := palm
-		var b := _flyer.hand.global_position
-		var d := b - a
-		if d.length() > 0.01:
-			var y := d.normalized()
-			var x := y.cross(Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).normalized()
-			_thread.global_transform = Transform3D(Basis(x, y * d.length(), x.cross(y)), a + d * 0.5)
 
 
 static func _find(n: Node, type_name: String) -> Node:

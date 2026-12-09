@@ -80,6 +80,8 @@ func _ready() -> void:
 		var input := PlayerInput.new()
 		input.name = "PlayerInput"
 		player.add_child(input)
+	if Game.flags.has("dev-input"):
+		player.add_child(DevInput.new())  # dev: hold actions at set times (screenshots)
 	_add_ai(rival, player)
 	player.kite_crashed.connect(_on_kite_crashed)
 	rival.kite_crashed.connect(_on_kite_crashed)

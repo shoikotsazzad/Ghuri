@@ -50,12 +50,13 @@ src/
                        shadows, crash dust
   world/surfaces/      Triplanar surface shader and its materials (dirt, grass, plaster...)
   world/locations/     rooftop_town.tscn, field_village.tscn
-  characters/          CharacterModel (toon people, animation, arm IK), toon/outline shaders
+  characters/          CharacterModel (toon people, animation, arm IK, finger poses),
+                       toon/outline shaders
   kite/                Kite rigid body (aerodynamics, bridle) and its procedural mesh;
                        KiteType and KiteCatalog (the kites in the shop)
   line/                KiteLine: Verlet chain string, rendering, cutting
   flyer/               Flyer: person + spool + kite + line + helper; launch, landing,
-                       pack-up; player input
+                       pack-up; player input; the latai (spool) the person holds
   ai/                  AIPilot: drives a Flyer's pull/steer like a player would
   combat/              CutManager: line contact, hooking, sawing damage, cuts, sparks
   match/               Match scene: timer, score, respawns, camera rig
@@ -167,11 +168,27 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   - HELPER, under `Flyer/Helper`: walks or runs, then holds the kite up with both hands.
   - SPECTATOR: the neighbour uncle on the player's roof. He cheers or sulks at cuts and at
     the result.
-- **It only reads state.** Two-bone IK (`arm_ik.gd`, a SkeletonModifier3D) puts the right
-  wrist on the Flyer's `Hand` marker, where the line is pinned, and turns the fist along the
-  line. The left hand holds a spool (latai) built in code, with a thread to the line hand.
-  The Flyer's own spool mesh is hidden. The model stands 0.13 m behind the Flyer's origin, so
-  the line arm reaches forward instead of folding up to the face.
+- **It only reads state.** Everything below is drawing only: the line's physics stay pinned
+  to the Flyer's `Hand` marker. The model stands on the Flyer's origin, with its foot shadow
+  as a child.
+  - **Spool** (`src/flyer/latai.gd`, built in code): a 22 cm drum between eight-sided discs
+    16 cm across, on a handle with red knobs, wound with thread in the line colour. The left
+    fist holds its handle the whole match. The drum turns with the line, the wound thread
+    thins as line goes out, and the thread slides along the drum as it winds. The Flyer's
+    own spool mesh is hidden.
+  - **Grips:** two-bone IK (`arm_ik.gd`, a SkeletonModifier3D) in grip mode puts the hole
+    through each closed fist on its object and turns the hand to suit. The left fist goes on
+    the spool's handle (`spool_grip`, `spool_axle`), the right fist on the line just above the
+    spool (`line_pinch`). `hand_pose.gd` curls the fingers (relaxed, grip, pinch, fist,
+    hold). Hand outlines are thinner (`hand_outline_scale`).
+  - **The string** is drawn from the spool, in through the right fist and out between thumb
+    and finger (`KiteLine.lead_points`, set after the IK each frame). It then bends over to
+    the simulated string within `lead_blend_distance`, and it is thread-thin near the hands
+    (`hand_visual_width`, in `tuning/line_*.tres`).
+  - **Moves:** pulling moves the right fist up and back (`pull_offset`), reeling moves it
+    down toward the spool (`reel_offset`), and a launch flicks it up. Letting line out eases
+    the left fingers (`let_out_looseness`). For a hand launch the right fist takes the kite's
+    spine and the flyer steps toward it (`held_step`), because the arms are short.
 - **Models:**
   - `tools/blender/make_characters.py` builds, rigs, animates and exports all four (main boy,
     helper boy, rival kid, uncle) in Blender 5.
@@ -346,6 +363,9 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 # Dev screenshots: --screenshot=t1,t2 (seconds) --screenshot-dir=DIR --quit-at=T, and a fixed
 # camera in the player's frame: --camera=px,py,pz,tx,ty,tz[,fov] (x right, y up, -z downwind)
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=field --autopilot --camera=1.5,1.45,-2.3,0,1.0,0,42 --screenshot=14 --screenshot-dir=/tmp/shots --quit-at=14.5
+# Dev: hold actions at set match seconds (pull, reel, steer_left/right; idle lets go of all),
+# for pose screenshots
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=field --autopilot --dev-input=idle@15-16.4,pull@18-21 --camera=0.5,1.5,-1.0,0.04,1.12,-0.3,38 --screenshot=15.4,19.2 --screenshot-dir=/tmp/shots --quit-at=20
 # Main menu with a panel open (start|profile|settings) and a pretend XP total (never saved)
 /Applications/Godot.app/Contents/MacOS/Godot --path . -- --menu-panel=profile --dev-xp=1200
 # A match with a given shop kite (id from tuning/kites.tres), the pause menu opened after N s,

@@ -178,6 +178,19 @@ func has_line() -> bool:
 	return is_instance_valid(line) and line.is_fighting() and has_kite()
 
 
+## Strings whose near end is in the hand: the flying line and, after a cut, the
+## loose end that falls from the hand. (Read by the CharacterModel for drawing.)
+func hand_lines() -> Array[KiteLine]:
+	var out: Array[KiteLine] = []
+	if is_instance_valid(line) and line.pin_start:
+		out.append(line)
+	for d in _debris:
+		var piece: KiteLine = d["line"] if is_instance_valid(d["line"]) else null
+		if piece and piece.pin_start:
+			out.append(piece)
+	return out
+
+
 func kite_position() -> Vector3:
 	return kite.global_position if is_instance_valid(kite) else hand_position()
 

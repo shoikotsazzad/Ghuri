@@ -55,3 +55,12 @@ extends Resource
 @export_range(0.001, 0.2, 0.001) var visual_width := 0.012
 ## Minimum drawn width in screen pixels, so far lines stay visible.
 @export_range(0.5, 6.0, 0.1) var min_pixel_width := 1.8
+## Drawn width where the string leaves the hand and the spool, m, so it reads as
+## thread in the fingers. It widens to visual_width along the first metres (drawing only).
+@export_range(0.0005, 0.05, 0.0005) var hand_visual_width := 0.004
+## Over how much string from the hand it widens to visual_width, m.
+@export_range(0.0, 10.0, 0.1) var hand_width_distance := 3.0
+## The drawn string starts at the spool and runs through the fist, a little away from
+## the point the simulated string is pinned to. Over this much string it bends across
+## to meet the simulated one, m (drawing only).
+@export_range(0.0, 10.0, 0.1) var lead_blend_distance := 1.5

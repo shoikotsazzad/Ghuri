@@ -134,7 +134,7 @@ def joints(spec):
         neck=0.043 * s * (1 + (g - 1) * 0.8), hip=0.076 * s * g, thigh=0.07 * s * g,
         knee=0.046 * s * g, calf=0.05 * s * g, ankle=0.032 * s, toe=(0.035 * s, 0.019 * s), heel=0.032 * s,
         shoulder=0.047 * s * g, upper_arm=0.041 * s * g, elbow=0.034 * s * g, forearm=0.035 * s * g,
-        wrist=0.026 * s * g, hand=(0.035 * s, 0.015 * s), finger=(0.026 * s, 0.013 * s),
+        wrist=0.026 * s * g, hand_scale=s * (1.12 if ad else 1.0),
         head=(0.081 * s if not ad else 0.085 * s, 0.094 * s if not ad else 0.1 * s, head_r * 1.05),
     )
     return J, G
@@ -169,11 +169,12 @@ def build_body(J, G):
         add(S("elbow"), J[S("elbow")], G["elbow"])
         add(S("forearm"), J[S("elbow")].lerp(J[S("wrist")], 0.45), G["forearm"])
         add(S("wrist"), J[S("wrist")], G["wrist"])
-        add(S("hand"), J[S("wrist")].lerp(J[S("hand")], 0.55), G["hand"])
-        add(S("finger"), J[S("hand")], G["finger"])
+        # The arm ends in a short stub just past the wrist; the hand (palm and fingers)
+        # is a separate mesh that covers it (build_hand).
+        stub = J[S("wrist")] + (J[S("hand")] - J[S("wrist")]).normalized() * 0.012 * G["hand_scale"]
+        add(S("hand"), stub, G["wrist"] * 0.6)
         for a, b in [("upper_chest", S("shoulder")), (S("shoulder"), S("upper_arm")), (S("upper_arm"), S("elbow")),
-                     (S("elbow"), S("forearm")), (S("forearm"), S("wrist")), (S("wrist"), S("hand")),
-                     (S("hand"), S("finger"))]:
+                     (S("elbow"), S("forearm")), (S("forearm"), S("wrist")), (S("wrist"), S("hand"))]:
             link(a, b)
         add(S("hip"), J[S("hip")], G["hip"])
         add(S("thigh"), J[S("hip")].lerp(J[S("knee")], 0.45), G["thigh"])
@@ -468,6 +469,258 @@ def build_glasses(J, G, spec):
     return parts
 
 
+# --- Hands -----------------------------------------------------------------------
+#
+# Each hand is a palm and five separate fingers, every finger a smooth tapered tube
+# with a rounded tip, bent at its joints by three bones (thumb_01..03, index_01..03,
+# middle_, ring_, pinky_; suffix _R/_L). Bone roll: local Z points to the side the
+# finger curls toward, so a positive turn about local X curls it in (Godot poses
+# the fingers that way). The rest pose is a relaxed, slightly curled hand.
+
+FINGERS = ("thumb", "index", "middle", "ring", "pinky")
+FINGER_PREFIXES = tuple(f + "_0" for f in FINGERS)
+# Right hand, in metres for a 1.5 m kid (scaled by G["hand_scale"]). Per finger:
+# knuckle offset toward the thumb side, knuckle distance from the wrist, arch toward
+# the palm, splay toward the thumb (deg), radius, and the three segment lengths.
+FINGER_SPEC = {
+    "index": (0.0205, 0.072, 0.0015, 5.0, 0.0084, (0.026, 0.017, 0.015)),
+    "middle": (0.0068, 0.075, 0.0, 1.0, 0.0087, (0.028, 0.019, 0.016)),
+    "ring": (-0.0072, 0.072, 0.001, -3.0, 0.0082, (0.026, 0.018, 0.015)),
+    "pinky": (-0.0205, 0.066, 0.003, -8.0, 0.0071, (0.021, 0.013, 0.013)),
+}
+# Thumb joints (base CMC, MCP, IP, tip) as (along, toward the thumb side, toward the
+# palm): it runs along the index side of the palm and rests against the index finger.
+THUMB_POINTS = [(0.012, 0.017, 0.006), (0.036, 0.029, 0.013), (0.056, 0.032, 0.017), (0.072, 0.030, 0.019)]
+THUMB_RADIUS = 0.0099
+REST_CURL = {"thumb": (0.0, 8.0, 8.0), "index": (8.0, 12.0, 6.0), "middle": (10.0, 14.0, 7.0),
+             "ring": (12.0, 16.0, 8.0), "pinky": (14.0, 18.0, 9.0)}
+# Palm stations: fraction of the length, half-width, half-thickness.
+PALM_LENGTH = 0.075
+PALM_RINGS = [(-0.16, 0.0245, 0.022), (0.05, 0.0255, 0.019), (0.3, 0.0275, 0.0148), (0.62, 0.029, 0.0128),
+              (0.9, 0.0288, 0.0118), (1.0, 0.0272, 0.011), (1.07, 0.0235, 0.0094), (1.11, 0.017, 0.0068)]
+
+
+def rotated(v, axis, deg):
+    return Quaternion(axis.normalized(), math.radians(deg)) @ v
+
+
+def hand_axes(J, sd):
+    """Rest-pose axes of a hand: along (wrist to fingertips), thumb side, palm normal."""
+    along = (J["hand_" + sd] - J["wrist_" + sd]).normalized()
+    thumb = Vector((0, 1, 0))
+    thumb = (thumb - along * thumb.dot(along)).normalized()
+    c = along.cross(thumb)
+    return along, thumb, (-c if sd == "R" else c)
+
+
+def mirror_x(v):
+    return Vector((-v.x, v.y, v.z))
+
+
+def finger_layout(J, G):
+    """Right and left finger chains: {(finger, side): (points[4], radius, curl_side)}.
+    points = base joint (knuckle or thumb CMC), two middle joints, fingertip."""
+    hs = G["hand_scale"]
+    w = J["wrist_R"]
+    along, thumb, palm = hand_axes(J, "R")
+    out = {}
+    for f, (across, knuckle, arch, splay, r, lens) in FINGER_SPEC.items():
+        d = rotated(along, palm, -splay)  # a turn about the palm normal: + moves toward the little finger
+        axis = d.cross(palm).normalized()
+        pts = [w + along * knuckle * hs + thumb * across * hs + palm * arch * hs]
+        cur = d
+        for k in range(3):
+            cur = rotated(cur, axis, REST_CURL[f][k])
+            pts.append(pts[-1] + cur * lens[k] * hs)
+        out[(f, "R")] = (pts, r * hs, palm)
+    pts = [w + (along * a + thumb * c + palm * b) * hs for a, c, b in THUMB_POINTS]
+    # The thumb curls toward the middle of the palm (across it, and palm-ward).
+    out[("thumb", "R")] = (pts, THUMB_RADIUS * hs, (-thumb * 0.75 + palm * 0.66).normalized())
+    for (f, _sd), (pts, r, side) in list(out.items()):
+        out[(f, "L")] = ([mirror_x(p) for p in pts], r, mirror_x(side))
+    return out
+
+
+def finger_bones(layout):
+    """(name, head, tail, parent, roll_z) for every finger bone."""
+    bones = []
+    for (f, sd), (pts, _r, side) in layout.items():
+        for k in range(3):
+            seg = (pts[k + 1] - pts[k]).normalized()
+            z = (side - seg * side.dot(seg)).normalized()
+            parent = "hand_" + sd if k == 0 else "%s_0%d_%s" % (f, k, sd)
+            bones.append(("%s_0%d_%s" % (f, k + 1, sd), pts[k], pts[k + 1], parent, z))
+    return bones
+
+
+def _sweep(bm, path, radius_at, side_ref, segs, weights_at, verts_out):
+    """Tube through `path` (list of (point, arc length)), rings slightly flattened
+    toward `side_ref`, closed at the start, with a rounded cap at the end.
+    weights_at(arc) -> {bone: weight}. Appends (BMVert, weights) to verts_out.
+    Returns (faces, probe): probe = (a side face, the centre of its ring)."""
+    faces = []
+    rings = []
+    n = len(path)
+    for i, (p, a) in enumerate(path):
+        t = (path[min(i + 1, n - 1)][0] - path[max(i - 1, 0)][0]).normalized()
+        v = (side_ref - t * side_ref.dot(t)).normalized()
+        u = t.cross(v)
+        r = radius_at(a)
+        ring = []
+        for k in range(segs):
+            ang = k / segs * math.tau
+            q = p + u * math.cos(ang) * r * 1.05 + v * (math.sin(ang) * r * 0.93 + r * 0.03)
+            bv = bm.verts.new(q)
+            verts_out.append((bv, weights_at(a)))
+            ring.append(bv)
+        rings.append((ring, p, t, u, v, r, a))
+    probe = None
+    for k in range(len(rings) - 1):
+        ra, rb = rings[k][0], rings[k + 1][0]
+        for i in range(segs):
+            j = (i + 1) % segs
+            faces.append(bm.faces.new((ra[i], ra[j], rb[j], rb[i])))
+            if probe is None and k == len(rings) // 2:
+                probe = (faces[-1], rings[k][1])
+    # Start: a flat fan (it sits inside the palm).
+    ring0, p0, t0, *_rest, a0 = rings[0]
+    c0 = bm.verts.new(p0 - t0 * radius_at(a0) * 0.3)
+    verts_out.append((c0, weights_at(a0)))
+    for i in range(segs):
+        faces.append(bm.faces.new((ring0[(i + 1) % segs], ring0[i], c0)))
+    # End: a rounded tip.
+    last, p1, t1, u1, v1, r1, a1 = rings[-1]
+    prev = last
+    steps = 3
+    for s_i in range(1, steps + 1):
+        phi = s_i / (steps + 0.6) * math.pi * 0.5
+        ring = []
+        for k in range(segs):
+            ang = k / segs * math.tau
+            q = (p1 + t1 * math.sin(phi) * r1 * 0.95 + u1 * math.cos(ang) * r1 * 1.05 * math.cos(phi)
+                 + v1 * (math.sin(ang) * r1 * 0.93 + r1 * 0.03) * math.cos(phi))
+            bv = bm.verts.new(q)
+            verts_out.append((bv, weights_at(a1)))
+            ring.append(bv)
+        for i in range(segs):
+            j = (i + 1) % segs
+            faces.append(bm.faces.new((prev[i], prev[j], ring[j], ring[i])))
+        prev = ring
+    tip = bm.verts.new(p1 + t1 * r1 * 0.95)
+    verts_out.append((tip, weights_at(a1)))
+    for i in range(segs):
+        faces.append(bm.faces.new((prev[i], prev[(i + 1) % segs], tip)))
+    return faces, probe
+
+
+def _chain_weights(bones, bounds, blend):
+    """Weights along a finger: bones[k] owns the arc between bounds[k-1] and bounds[k],
+    blended linearly over +-blend around each boundary."""
+    def at(a):
+        for k, b in enumerate(bounds):
+            if a < b - blend:
+                return {bones[k]: 1.0}
+            if a <= b + blend:
+                w = (a - (b - blend)) / (2.0 * blend)
+                return {bones[k]: 1.0 - w, bones[k + 1]: w}
+        return {bones[-1]: 1.0}
+    return at
+
+
+def build_hand(J, G, layout, sd):
+    """Palm and five fingers for one side, weighted to hand_<sd> and its finger bones."""
+    hs = G["hand_scale"]
+    bm = bmesh.new()
+    verts = []
+    parts = []  # (faces, probe face, probe centre): each part is oriented on its own
+    w = J["wrist_" + sd]
+    along, across, palm = hand_axes(J, sd)
+    # Palm: rounded slab rings from the wrist to the knuckles.
+    segs = 12
+    rings = []
+    palm_faces = []
+    for frac, hw, ht in PALM_RINGS:
+        c = w + along * frac * PALM_LENGTH * hs
+        ring = []
+        for k in range(segs):
+            ang = k / segs * math.tau
+            cs, sn = math.cos(ang), math.sin(ang)
+            # Superellipse: flat back and palm, round sides.
+            ex = 2.0 / 2.4
+            x = math.copysign(abs(cs) ** ex, cs) * hw * hs
+            y = math.copysign(abs(sn) ** ex, sn) * ht * hs
+            bv = bm.verts.new(c + across * x + palm * y)
+            verts.append((bv, {"hand_" + sd: 1.0}))
+            ring.append(bv)
+        rings.append((ring, c))
+    for k in range(len(rings) - 1):
+        ra, rb = rings[k][0], rings[k + 1][0]
+        for i in range(segs):
+            j = (i + 1) % segs
+            palm_faces.append(bm.faces.new((ra[i], ra[j], rb[j], rb[i])))
+    palm_probe = (palm_faces[len(palm_faces) // 2], rings[len(rings) // 2][1])
+    for idx, sign in ((0, -1.0), (len(rings) - 1, 1.0)):
+        ring, c = rings[idx]
+        cv = bm.verts.new(c + along * sign * 0.004 * hs)
+        verts.append((cv, {"hand_" + sd: 1.0}))
+        for i in range(segs):
+            j = (i + 1) % segs
+            palm_faces.append(bm.faces.new((ring[i], ring[j], cv) if sign > 0 else (ring[j], ring[i], cv)))
+    parts.append((palm_faces, palm_probe))
+    # Fingers.
+    for f in FINGERS:
+        pts, r, side = layout[(f, sd)]
+        base_ext = (0.012 if f != "thumb" else 0.006) * hs
+        start = pts[0] - (pts[1] - pts[0]).normalized() * base_ext
+        poly = [start] + pts
+        arcs = [0.0]
+        for k in range(1, len(poly)):
+            arcs.append(arcs[-1] + (poly[k] - poly[k - 1]).length)
+        step = 0.005 * hs
+        path = []
+        a = 0.0
+        while a < arcs[-1] - 1e-6:
+            k = max(i for i in range(len(arcs) - 1) if arcs[i] <= a)
+            t = (a - arcs[k]) / max(arcs[k + 1] - arcs[k], 1e-9)
+            path.append((poly[k].lerp(poly[k + 1], t), a))
+            a += step
+        path.append((poly[-1], arcs[-1]))
+        total = arcs[-1]
+        knuckles = arcs[1:4]
+
+        def radius_at(arc, r=r, total=total, knuckles=knuckles, f=f):
+            taper = 1.0 - 0.17 * smoothstep(knuckles[0], total, arc)
+            bump = sum(0.04 * max(0.0, 1.0 - abs(arc - kk) / (0.006 * hs)) for kk in knuckles[1:])
+            if f == "thumb":  # the fleshy pad at the thumb's base joins it to the palm
+                base = 1.0 + 0.55 * (1.0 - smoothstep(knuckles[0], knuckles[1], arc))
+            else:
+                base = 1.0 + 0.04 * (1.0 - smoothstep(0.0, knuckles[0] + 0.006 * hs, arc))
+            return r * taper * (1.0 + bump) * base
+
+        names = ["hand_" + sd] + ["%s_0%d_%s" % (f, k, sd) for k in (1, 2, 3)]
+        parts.append(_sweep(bm, path, radius_at, side, 8, _chain_weights(names, knuckles, 0.005 * hs), verts))
+    # Normals out, part by part.
+    bm.normal_update()
+    for faces, (face, centre) in parts:
+        if face.normal.dot(face.calc_center_median() - centre) < 0.0:
+            bmesh.ops.reverse_faces(bm, faces=faces)
+    bm.normal_update()
+    bm.verts.index_update()
+    weights = {bv.index: ws for bv, ws in verts}
+    obj = bm_to_object("hand_" + sd, bm)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    groups = {}
+    for i, ws in weights.items():
+        for bone, wt in ws.items():
+            if wt <= 0.0:
+                continue
+            g = groups.get(bone) or obj.vertex_groups.new(name=bone)
+            groups[bone] = g
+            g.add([i], wt, "REPLACE")
+    return obj
+
+
 # --- Rig -----------------------------------------------------------------------
 
 BONES = [
@@ -488,7 +741,8 @@ for _sd in ("R", "L"):
     ]
 
 
-def build_armature(name, J):
+def build_armature(name, J, fingers=()):
+    """The body bones from BONES, then the finger bones: (name, head, tail, parent, roll_z)."""
     arm_data = bpy.data.armatures.new(name + "_rig")
     arm = new_object(name, arm_data)
     bpy.context.view_layer.objects.active = arm
@@ -502,6 +756,13 @@ def build_armature(name, J):
             eb.use_connect = False
         # Roll so that local X points to the character's right where possible.
         eb.align_roll(Vector((0, 1, 0)) if abs((eb.tail - eb.head).normalized().y) < 0.9 else Vector((0, 0, 1)))
+    for bname, head, tail, parent, roll_z in fingers:
+        eb = arm_data.edit_bones.new(bname)
+        eb.head = head
+        eb.tail = tail
+        eb.parent = arm_data.edit_bones[parent]
+        eb.use_connect = False
+        eb.align_roll(roll_z)  # local Z = the side the finger curls toward
     bpy.ops.object.mode_set(mode="OBJECT")
     return arm
 
@@ -726,6 +987,7 @@ def build_character(name, spec):
     sock_m = material(name + "_sock", (0.92, 0.91, 0.88))
 
     body = build_body(J, G)
+    layout = finger_layout(J, G)
     slots, frames = classify_body(body, J, spec)
     mats = {"skin": skin_m, "top": top_m, "sleeve": sleeve_m, "bottom": bottom_m, "sock": sock_m}
     order = ["skin", "top", "sleeve", "bottom", "sock"]
@@ -885,11 +1147,21 @@ def build_character(name, spec):
             set_material(o, gm)
             rigid_weights(o, "head")
             parts.append(o)
+    # Hands: same skin colour, their own material (Godot gives them a finer outline).
+    hand_m = material(name + "_hand", spec["skin"])
+    for sd in ("R", "L"):
+        o = build_hand(J, G, layout, sd)
+        set_material(o, hand_m)
+        parts.append(o)
 
     # Join everything into the body (one skinned mesh, one surface per material).
+    # Plain-colour parts get one UV for every corner: a new layer's default (each face
+    # its own square) would split every vertex in the export and triple the hands.
     for o in parts:
         if not o.data.uv_layers:
-            o.data.uv_layers.new(name="UVMap")
+            uv = o.data.uv_layers.new(name="UVMap")
+            for loop_uv in uv.data:
+                loop_uv.uv = (0.5, 0.5)
     bpy.ops.object.select_all(action="DESELECT")
     for o in parts:
         o.select_set(True)
@@ -898,7 +1170,7 @@ def build_character(name, spec):
     bpy.ops.object.join()
     body.name = name + "_mesh"
 
-    arm = build_armature(name, J)
+    arm = build_armature(name, J, finger_bones(layout))
     body.parent = arm
     mod = body.modifiers.new("Armature", "ARMATURE")
     mod.object = arm
@@ -935,6 +1207,8 @@ def pose_quat(axes, rots):
 
 def key_pose(arm, axes, pose, frame, last):
     for b in arm.pose.bones:
+        if b.name.startswith(FINGER_PREFIXES):
+            continue  # fingers are posed in Godot (HandPose), never keyed
         rots = pose.get(b.name, [])
         world = pose_quat(axes[b.name], rots)
         rest = axes[b.name]["rest"]
@@ -1119,6 +1393,43 @@ def preview(name, arm, body, out_dir):
             cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
             scene.render.filepath = os.path.join(out_dir, "%s_%s_%s.png" % (name, label, view))
             bpy.ops.render.render(write_still=True)
+    preview_hands(name, arm, cam, out_dir)
+
+
+# Test curls for the hand preview (degrees about each finger bone's local X).
+TEST_GRIP = {"thumb": (18.0, 22.0, 18.0), "index": (55.0, 62.0, 30.0), "middle": (58.0, 66.0, 32.0),
+             "ring": (60.0, 68.0, 34.0), "pinky": (62.0, 70.0, 36.0)}
+
+
+def preview_hands(name, arm, cam, out_dir):
+    """Close-ups of the right hand in the rest pose, relaxed and with a test grip
+    (checks that a positive turn about local X curls a finger in)."""
+    scene = bpy.context.scene
+    arm.animation_data.action = None
+    for b in arm.pose.bones:
+        b.rotation_mode = "QUATERNION"
+        b.rotation_quaternion = Quaternion()
+    scene.frame_set(0)
+    hand = arm.matrix_world @ arm.pose.bones["hand_R"].head
+    tip = arm.matrix_world @ arm.pose.bones["middle_03_R"].tail
+    ctr = hand.lerp(tip, 0.5)
+    cam.data.lens = 85
+    for label, curls in (("relaxed", None), ("grip", TEST_GRIP)):
+        for b in arm.pose.bones:
+            if b.name.startswith(FINGER_PREFIXES) and b.name.endswith("_R"):
+                f, k = b.name.split("_")[0], int(b.name.split("_")[1]) - 1
+                ang = curls[f][k] if curls else 0.0
+                b.rotation_quaternion = Quaternion(Vector((1, 0, 0)), math.radians(ang))
+        bpy.context.view_layer.update()
+        for view, off in (("palm", Vector((-0.22, 0.12, -0.28))), ("back", Vector((0.25, 0.1, 0.22))),
+                          ("side", Vector((0.05, 0.42, 0.0)))):
+            cam.location = ctr + off
+            d = ctr - cam.location
+            cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+            scene.render.filepath = os.path.join(out_dir, "%s_hand_%s_%s.png" % (name, label, view))
+            bpy.ops.render.render(write_still=True)
+    for b in arm.pose.bones:
+        b.rotation_quaternion = Quaternion()
 
 
 def main():

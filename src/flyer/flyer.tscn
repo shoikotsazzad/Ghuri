@@ -18,9 +18,15 @@ albedo_color = Color(0.85, 0.2, 0.35, 1)
 script = ExtResource("1_script")
 
 [node name="Character" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.13)
 script = ExtResource("3_character")
 model = ExtResource("4_main_boy")
+
+[node name="FootShadow" type="MeshInstance3D" parent="Character"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+script = ExtResource("2_contact")
+size = Vector2(0.5, 0.5)
+circle = true
+spread = 0.55
 
 [node name="Hand" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 1.3, -0.38)
@@ -29,13 +35,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 1.3, -0.38)
 transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, -0.05, -0.12, 0.05)
 mesh = SubResource("spool_mesh")
 surface_material_override/0 = SubResource("spool_mat")
-
-[node name="FootShadow" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
-script = ExtResource("2_contact")
-size = Vector2(0.5, 0.5)
-circle = true
-spread = 0.55
 
 [node name="Helper" type="Node3D" parent="."]
 top_level = true

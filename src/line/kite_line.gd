@@ -28,6 +28,12 @@ var loose_time := 0.0
 var floor_center := Vector3.ZERO
 ## Horizontal radius around floor_center where that floor applies, m. 0 = off.
 var floor_radius := 0.0
+## Drawing only: points (world space) the string is drawn through in place of the
+## pinned hand end: from the spool, into the fist and out between thumb and finger.
+## The drawn string then starts at the last one and bends over to the simulated string
+## (LineSettings.lead_blend_distance). Set every frame by the flyer's CharacterModel;
+## empty = start at the pinned end. Simulation and line contact never see these.
+var lead_points := PackedVector3Array()
 
 var _mesh := ImmediateMesh.new()
 var _mesh_instance := MeshInstance3D.new()
@@ -187,6 +193,14 @@ func cut_at(seg: int) -> KiteLine:
 
 
 func _process(_delta: float) -> void:
+	refresh()
+
+
+## Rebuild the drawn ribbon now (it also rebuilds every frame). The CharacterModel calls
+## this after moving the lead points, so the string never lags a frame behind the hand.
+func refresh() -> void:
+	if not is_inside_tree():
+		return
 	_mesh.clear_surfaces()
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or points.size() < 2 or settings == null:
@@ -196,17 +210,42 @@ func _process(_delta: float) -> void:
 	var c := color
 	if loose_time > 0.0:
 		c.a = clampf(1.0 - (loose_time - 3.0) / 3.0, 0.0, 1.0)
-	var last := points.size() - 1
+	# What gets drawn: the lead points (spool, into the fist) in place of the pinned hand
+	# end. The string's first stretch bends over to start where they end (out of the
+	# fist) and merges into the simulated string further out.
+	var draw := points
+	if pin_start and not lead_points.is_empty():
+		var last_lead := lead_points.size() - 1
+		draw = lead_points.slice(0, last_lead)
+		var shift := lead_points[last_lead] - points[0]
+		var total := 0.0
+		for i in range(1, points.size()):
+			total += points[i].distance_to(points[i - 1])
+		var blend := maxf(minf(settings.lead_blend_distance, total * 0.5), 0.001)
+		var along := 0.0
+		for i in points.size():
+			if i > 0:
+				along += points[i].distance_to(points[i - 1])
+			draw.append(points[i] + shift * (1.0 - smoothstep(0.0, blend, along)))
+	var last := draw.size() - 1
+	var from_hand := 0.0
 	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _material)
-	for i in points.size():
-		var p := points[i]
-		var tangent := points[mini(i + 1, last)] - points[maxi(i - 1, 0)]
+	for i in draw.size():
+		var p := draw[i]
+		if i > 0:
+			from_hand += p.distance_to(draw[i - 1])
+		var tangent := draw[mini(i + 1, last)] - draw[maxi(i - 1, 0)]
 		var to_cam := cam_pos - p
 		var dist := to_cam.length()
 		var side := tangent.cross(to_cam)
 		if side.length_squared() < 1e-10:
 			side = Vector3.RIGHT
-		var half := maxf(settings.visual_width, dist * px * settings.min_pixel_width) * 0.5
+		var width := settings.visual_width
+		if pin_start and settings.hand_width_distance > 0.0:
+			# Thread-thin in the fingers, full drawn width a little way out.
+			width = lerpf(settings.hand_visual_width, settings.visual_width,
+				smoothstep(0.0, settings.hand_width_distance, from_hand))
+		var half := maxf(width, dist * px * settings.min_pixel_width) * 0.5
 		side = side.normalized() * half
 		_mesh.surface_set_color(c)
 		_mesh.surface_add_vertex(p + side)
