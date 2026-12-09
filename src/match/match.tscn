@@ -30,23 +30,23 @@ settings = ExtResource("4_camset")
 
 [node name="Player" parent="." instance=ExtResource("5_flyer")]
 display_name = "YOU"
-shirt_color = Color(0.8, 0.18, 0.15, 1)
+shirt_color = Color(0.843, 0.149, 0.239, 1)
 kite_settings = ExtResource("6_kite")
 line_settings = ExtResource("7_lineplayer")
-kite_body_color = Color(0.82, 0.14, 0.12, 1)
-kite_top_color = Color(0.98, 0.8, 0.22, 1)
-kite_tail_color = Color(0.15, 0.18, 0.26, 1)
-line_color = Color(0.78, 0.08, 0.14, 1)
+kite_body_color = Color(0.843, 0.149, 0.239, 1)
+kite_top_color = Color(0.965, 0.769, 0.192, 1)
+kite_tail_color = Color(0.965, 0.769, 0.192, 1)
+line_color = Color(0.937, 0.29, 0.373, 1)
 
 [node name="Rival" parent="." instance=ExtResource("5_flyer")]
 display_name = "RIVAL"
-shirt_color = Color(0.15, 0.32, 0.72, 1)
+shirt_color = Color(0.416, 0.247, 0.643, 1)
 kite_settings = ExtResource("6_kite")
 line_settings = ExtResource("8_linerival")
-kite_body_color = Color(0.13, 0.36, 0.78, 1)
-kite_top_color = Color(0.95, 0.95, 0.92, 1)
-kite_tail_color = Color(0.9, 0.45, 0.1, 1)
-line_color = Color(0.12, 0.2, 0.55, 1)
+kite_body_color = Color(0.416, 0.247, 0.643, 1)
+kite_top_color = Color(0.886, 0.314, 0.557, 1)
+kite_tail_color = Color(0.886, 0.314, 0.557, 1)
+line_color = Color(0.506, 0.333, 0.82, 1)
 
 [node name="CutManager" type="Node3D" parent="."]
 script = ExtResource("9_cut")

@@ -22,6 +22,8 @@ const KITE_SCENE := preload("res://src/kite/kite.tscn")
 @export var kite_top_color := Color(0.98, 0.80, 0.22)
 @export var kite_tail_color := Color(0.16, 0.20, 0.28)
 @export var line_color := Color(0.75, 0.10, 0.15)
+## Border string around the kite sail.
+@export var kite_outline_color := Color("3b3036")
 
 ## Control inputs, written by PlayerInput or AIPilot every physics frame.
 var pull := false
@@ -88,6 +90,7 @@ func launch_kite() -> void:
 	kite.body_color = kite_body_color
 	kite.top_color = kite_top_color
 	kite.tail_color = kite_tail_color
+	kite.outline_color = kite_outline_color
 	kite.top_level = true
 	add_child(kite)
 	kite.global_transform = Transform3D(_kite_basis(-dir), pos)

@@ -50,6 +50,6 @@ extends Resource
 
 @export_group("Look")
 ## Drawn width of the string, m.
-@export_range(0.001, 0.2, 0.001) var visual_width := 0.02
+@export_range(0.001, 0.2, 0.001) var visual_width := 0.012
 ## Minimum drawn width in screen pixels, so far lines stay visible.
-@export_range(0.5, 6.0, 0.1) var min_pixel_width := 1.6
+@export_range(0.5, 6.0, 0.1) var min_pixel_width := 1.8

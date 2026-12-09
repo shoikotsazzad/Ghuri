@@ -75,7 +75,7 @@ color = Color(0.904, 0.818, 0.713, 1)
 contact_shadow = false
 
 [node name="RoofFloor1" type="StaticBody3D" parent="Buildings"]
-position = Vector3(0.000, 12.000, 0.000)
+position = Vector3(0.000, 11.975, 0.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(13.500, 0.030, 13.500)
@@ -255,7 +255,7 @@ color = Color(0.833, 0.730, 0.655, 1)
 contact_shadow = false
 
 [node name="RoofFloor2" type="StaticBody3D" parent="Buildings"]
-position = Vector3(26.000, 15.000, -2.000)
+position = Vector3(26.000, 14.975, -2.000)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(11.500, 0.030, 11.500)

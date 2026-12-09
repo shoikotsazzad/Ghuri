@@ -6,7 +6,8 @@ extends RefCounted
 const BOW_STEPS := 10
 
 
-static func build(w: float, h: float, body: Color, top: Color, tail: Color, stick: Color) -> ArrayMesh:
+static func build(w: float, h: float, body: Color, top: Color, tail: Color, stick: Color,
+		outline := Color("3b3036"), outline_width := 0.0) -> ArrayMesh:
 	var t := Vector3(0, 0.52 * h, 0)
 	var r := Vector3(0.5 * w, 0.02 * h, 0)
 	var b := Vector3(0, -0.48 * h, 0)
@@ -40,6 +41,19 @@ static func build(w: float, h: float, body: Color, top: Color, tail: Color, stic
 	for i in BOW_STEPS:
 		sticks.append_array(_strip(bow[i] + front, bow[i + 1] + front, half))
 	_add_surface(mesh, sticks, _paper(stick, 0.0))
+	# Border string around the sail: a dark edge so the kite holds its shape against bright haze.
+	if outline_width > 0.0:
+		var edge := PackedVector3Array()
+		var ow := outline_width * w * 0.5
+		var lift_front := Vector3(0, 0, 0.004)
+		var corners := [t, r, b, l]
+		for i in 4:
+			var a: Vector3 = corners[i]
+			var c: Vector3 = corners[(i + 1) % 4]
+			# Inset toward the centre so the border sits on the paper edge.
+			var inward := (-(a + c) * 0.5).normalized() * ow
+			edge.append_array(_strip(a + inward + lift_front, c + inward + lift_front, ow))
+		_add_surface(mesh, edge, _paper(outline, 0.0))
 	return mesh
 
 

@@ -95,6 +95,19 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
     off for slabs, roofs and anything that doesn't touch a floor.
   - Roof floors use an "inside" ring along their parapets.
   - Colour and global strength come from the LookSettings.
+- **Readability:**
+  - **Kite size:** kites are drawn bigger than their physics (`visual_scale`) and never smaller
+    than `min_screen_height` of the screen (`tuning/kite.tres`, Visual group). Physics and
+    cutting are unchanged.
+  - **Kite outline:** a dark border string (`outline_width`) keeps the diamond's shape against
+    bright haze.
+  - **Strings:** thin, at least `min_pixel_width` pixels wide (`tuning/line_*.tres`).
+  - **Team colours:** player red/yellow, rival violet/pink, set on the Player and Rival nodes in
+    `match.tscn`.
+  - **Foot shadow:** each flyer has a soft blob under its feet.
+- **Ground level:** in the field, the playground's top is at y = 0, where people stand; the grass
+  sits a few centimetres lower. Keep walkable tops at the spot height so foot shadows aren't
+  buried.
 - **Locations** are generated, with palette colours, by a script kept outside the repo. Edit the
   scenes directly in Godot.
 

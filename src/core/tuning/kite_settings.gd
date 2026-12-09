@@ -69,6 +69,16 @@ extends Resource
 ## Average time between changes of slack-spin direction, s.
 @export_range(0.5, 30.0, 0.5) var spin_flip_interval := 4.0
 
+@export_group("Visual (readability)")
+## Drawn size of the kite as a multiple of its physical size. Physics and cutting are unchanged.
+@export_range(0.5, 4.0, 0.05) var visual_scale := 1.6
+## The kite is never drawn smaller than this fraction of the screen height, however far away.
+@export_range(0.0, 0.2, 0.001) var min_screen_height := 0.05
+## Upper limit on the drawn size, as a multiple of the physical size.
+@export_range(1.0, 8.0, 0.1) var max_visual_scale := 3.0
+## Width of the dark border string around the sail, as a fraction of the kite width.
+@export_range(0.0, 0.1, 0.001) var outline_width := 0.03
+
 @export_group("Cut and crash")
 ## Spin of a cut, drifting kite, degrees/s.
 @export_range(0.0, 1440.0, 1.0) var free_spin_deg := 150.0

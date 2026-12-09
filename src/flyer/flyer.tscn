@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/flyer/flyer.gd" id="1_script"]
+[ext_resource type="Script" path="res://src/world/props/contact_shadow.gd" id="2_contact"]
 
 [sub_resource type="CapsuleMesh" id="body_mesh"]
 radius = 0.24
@@ -40,3 +41,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 1.3, -0.38)
 transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, -0.05, -0.12, 0.05)
 mesh = SubResource("spool_mesh")
 surface_material_override/0 = SubResource("spool_mat")
+
+[node name="FootShadow" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+script = ExtResource("2_contact")
+size = Vector2(0.5, 0.5)
+round = true
+spread = 0.55

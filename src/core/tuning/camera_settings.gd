@@ -22,10 +22,10 @@ extends Resource
 ## Where to look when no kite is up: distance downwind and height, m.
 @export var idle_look_offset := Vector2(35.0, 22.0)
 ## Vertical field of view limits, degrees.
-@export_range(20.0, 120.0, 1.0) var min_fov := 62.0
+@export_range(20.0, 120.0, 1.0) var min_fov := 56.0
 @export_range(20.0, 120.0, 1.0) var max_fov := 86.0
 ## Extra room around the kites when choosing the field of view (1 = tight).
-@export_range(1.0, 3.0, 0.01) var fov_margin := 1.15
+@export_range(1.0, 3.0, 0.01) var fov_margin := 1.1
 ## How quickly the field of view changes, 1/s.
 @export_range(0.1, 20.0, 0.1) var fov_smoothing := 1.5
 

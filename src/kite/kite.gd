@@ -22,6 +22,7 @@ var body_color := Color(0.80, 0.16, 0.14)
 var top_color := Color(0.98, 0.80, 0.22)
 var tail_color := Color(0.16, 0.20, 0.28)
 var stick_color := Color(0.33, 0.22, 0.12)
+var outline_color := Color("3b3036")
 
 ## Inputs from the flyer, written every physics frame.
 var steer_input := 0.0
@@ -72,8 +73,25 @@ func _ready() -> void:
 	var box := BoxShape3D.new()
 	box.size = Vector3(settings.width * 0.85, settings.height * 0.85, 0.05)
 	($Shape as CollisionShape3D).shape = box
-	($Visual as MeshInstance3D).mesh = KiteMesh.build(
-		settings.width, settings.height, body_color, top_color, tail_color, stick_color)
+	($Visual as MeshInstance3D).mesh = KiteMesh.build(settings.width, settings.height,
+		body_color, top_color, tail_color, stick_color, outline_color, settings.outline_width)
+
+
+func _process(_delta: float) -> void:
+	_update_visual_scale()
+
+
+## Draw the kite bigger than its physical size so it reads at a distance (physics unchanged).
+func _update_visual_scale() -> void:
+	var visual := $Visual as Node3D
+	var s := settings.visual_scale
+	var cam := get_viewport().get_camera_3d()
+	if cam and settings.min_screen_height > 0.0:
+		var dist := cam.global_position.distance_to(global_position)
+		var view_height := 2.0 * dist * tan(deg_to_rad(cam.fov) * 0.5)
+		s = maxf(s, settings.min_screen_height * view_height / settings.height)
+	s = minf(s, settings.max_visual_scale)
+	visual.scale = Vector3.ONE * s
 
 
 ## Called by the flyer each physics frame: direction toward the line (unit), tension (N)
