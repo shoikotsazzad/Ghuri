@@ -372,7 +372,10 @@ func _update_effects() -> void:
 	_sparks.emitting = on
 	if on:
 		_sparks.global_position = contact_point
-		_sparks.amount_ratio = clampf(0.25 + contact_intensity, 0.0, 1.0)
+		# Harder sawing: bigger, faster sparks.
+		var k := clampf(0.3 + contact_intensity, 0.3, 1.3)
+		_sparks.scale_amount_max = 1.6 * k
+		_sparks.initial_velocity_max = 4.5 * k
 		if not _saw_player.playing:
 			_saw_player.play()
 		_saw_player.global_position = contact_point

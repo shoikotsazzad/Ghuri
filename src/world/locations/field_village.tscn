@@ -816,7 +816,7 @@ leaf_color = Color(0.250, 0.420, 0.160, 1)
 trunk_color = Color(0.360, 0.260, 0.180, 1)
 
 [node name="PlayerSpot" type="Marker3D" parent="."]
-position = Vector3(-14.000, 0.000, 8.000)
+position = Vector3(-9.000, 0.000, 6.000)
 
 [node name="RivalSpot" type="Marker3D" parent="."]
-position = Vector3(14.000, 0.000, 4.000)
+position = Vector3(9.000, 0.000, 6.000)

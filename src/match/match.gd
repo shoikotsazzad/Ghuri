@@ -1,7 +1,9 @@
 class_name Match
 extends Node3D
 ## One kite fight. Loads the selected location, places both flyers and wires
-## up wind and camera.
+## up wind, cutting, the AI rival and the camera.
+
+const AI_RIVAL := preload("res://tuning/ai_rival.tres")
 
 @onready var wind: Wind = $Wind
 @onready var camera: CameraRig = $CameraRig
@@ -21,9 +23,13 @@ func _ready() -> void:
 		wind.apply_settings(location.wind_settings)
 	player.global_transform = location.player_spot.global_transform
 	rival.global_transform = location.rival_spot.global_transform
-	var input := PlayerInput.new()
-	input.name = "PlayerInput"
-	player.add_child(input)
+	if Game.autopilot:
+		_add_ai(player, rival)  # --autopilot: the AI flies the player's kite too
+	else:
+		var input := PlayerInput.new()
+		input.name = "PlayerInput"
+		player.add_child(input)
+	_add_ai(rival, player)
 	player.kite_crashed.connect(_on_kite_crashed)
 	rival.kite_crashed.connect(_on_kite_crashed)
 	cuts.register(player)
@@ -35,6 +41,16 @@ func _ready() -> void:
 	if Game.flags.has("debug-cut"):
 		get_tree().create_timer(float(Game.flags["debug-cut"])).timeout.connect(
 			func() -> void: cuts.debug_cut(rival, player))
+
+
+func _add_ai(flyer: Flyer, opponent: Flyer) -> AIPilot:
+	var ai := AIPilot.new()
+	ai.name = "AIPilot"
+	ai.settings = AI_RIVAL
+	ai.opponent = opponent
+	ai.cuts = cuts
+	flyer.add_child(ai)
+	return ai
 
 
 func _on_kite_crashed(flyer: Flyer) -> void:

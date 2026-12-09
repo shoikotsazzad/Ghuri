@@ -97,9 +97,21 @@ final art, music.
   away. `press_direction()`, `contact_fraction()` and `is_engaged()` tell the AI how to keep
   pressing.
 - **Fights need long lines.** With 20 m lines and hands 10+ m apart, most of the other line is
-  outside your wind window. Let line out (release while the kite pulls) before attacking.
-- **AI** (`src/ai/ai_pilot.gd`): state machine (launch, hold, approach, engaged, evade,
-  recover). It only sets `pull` and `steer` on its Flyer, the same inputs the player has.
+  outside your wind window. Kites launch on 40 m (`start_length` in `tuning/line_*.tres`).
+  To get more, let line out: release while the kite pulls.
+- **AI** (`src/ai/ai_pilot.gd`, tuning in `tuning/ai_rival.tres`): it only sets `pull` and
+  `steer` on its Flyer, the same inputs the player has. Its steering runs every frame and its
+  decisions run once per `reaction_time`, with a random aim error. States:
+  - WAIT: no kite.
+  - CLIMB: gain height. If the line is short, let it out by swinging the kite through the
+    power zone with the reel released.
+  - HOLD: pause between attacks.
+  - APPROACH: sweep the kite across the other line, back and forth, so its own line hooks over.
+  - ENGAGED: press into the other line and pull. When losing badly, let line out instead (dheel).
+  - RECOVER: the kite is too low, so climb. Danger and safe heights scale with line length.
+- **Layout matters.** Flyers stand side by side across the wind (18–22 m apart). From the side,
+  only the outer part of the other line is inside your window. Much further apart and nobody
+  can reach anybody.
 
 ## Controls (Input Map actions)
 
@@ -121,9 +133,11 @@ final art, music.
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=field
 # Dev: cut the rival's line after N seconds (to check cut effects)
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --debug-cut=4
-# Headless tests (physics sims, faster than real time): flight, line, cut
+# Headless tests (physics sims, faster than real time): flight, line, cut, ai
 tests/run_tests.sh
-tests/run_tests.sh cut     # one test; add -- --verbose or --seed=N by running the runner directly
+tests/run_tests.sh cut     # one test
+# One test with options (--verbose, --seed=N, --ai-debug):
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . res://tests/test_runner.tscn --fixed-fps 60 -- --test=ai --verbose
 ```
 
 ## Code conventions

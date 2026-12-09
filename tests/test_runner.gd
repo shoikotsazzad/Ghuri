@@ -11,6 +11,7 @@ const LINE_RIVAL := preload("res://tuning/line_rival.tres")
 const WIND_FIELD := preload("res://tuning/wind_field.tres")
 const WIND_ROOFTOP := preload("res://tuning/wind_rooftop.tres")
 const CUT_SETTINGS := preload("res://tuning/cut.tres")
+const AI_SETTINGS := preload("res://tuning/ai_rival.tres")
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -31,6 +32,8 @@ func _ready() -> void:
 			await test_line()
 		"cut":
 			await test_cut()
+		"ai":
+			await test_ai()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -470,10 +473,115 @@ func test_cut() -> void:
 	q.tension = 10.0
 	p.line_rate = 0.0
 	q.line_rate = -5.0  # Q reels in
+	cm2.effects_enabled = true  # also exercise sparks and sound while touching
 	await _run(1.0)
 	var hp := CutManager.line_health(p)
 	var hq := CutManager.line_health(q)
 	print("  after 1 s: idle line health %.2f, pulling line health %.2f" % [hp, hq])
 	_check(cm2.contact_active, "rule: lines stay in contact")
 	_check(1.0 - hp > 3.0 * (1.0 - hq), "rule: the idle line wears much faster than the pulling line")
+
+
+## A world built from a real match location (props, wind, flyer spots).
+func _new_location(id: String) -> Location:
+	if _world:
+		_world.queue_free()
+		await get_tree().physics_frame
+	_world = Node3D.new()
+	add_child(_world)
+	var path: String = Game.LOCATIONS[id]["scene"]
+	var loc := (load(path) as PackedScene).instantiate() as Location
+	_world.add_child(loc)
+	var wind := Wind.new()
+	wind.settings = loc.wind_settings
+	_world.add_child(wind)
+	return loc
+
+
+func _new_ai(f: Flyer, opponent: Flyer, cm: CutManager) -> AIPilot:
+	var ai := AIPilot.new()
+	ai.settings = AI_SETTINGS
+	ai.opponent = opponent
+	ai.cuts = cm
+	f.add_child(ai)
+	return ai
+
+
+func _place(f: Flyer, spot: Marker3D) -> void:
+	f.global_transform = spot.global_transform
+
+
+## Run until a line is cut or time runs out. Returns {victim, time, crashes}.
+func _fight(a: Flyer, b: Flyer, cm: CutManager, seconds: float, label: String, ais: Array) -> Dictionary:
+	var res := {"victim": null, "time": seconds}
+	var on_cut := func(victim: Flyer, _att: Flyer, _p: Vector3) -> void:
+		if res["victim"] == null:
+			res["victim"] = victim
+	cm.line_cut.connect(on_cut)
+	_crashes = 0
+	var crash_relaunch := func(f: Flyer) -> void: f.launch_kite()
+	for f in [a, b]:
+		(f as Flyer).kite_crashed.connect(crash_relaunch)
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	var t := 0.0
+	var verbose := Game.flags.has("verbose")
+	while t < seconds and res["victim"] == null:
+		if int(t / dt) % 60 == 0 and (verbose or int(t / dt) % 600 == 0):
+			var line := "  %s t=%4.0f" % [label, t]
+			for f in [a, b]:
+				var fl := f as Flyer
+				var h: float = fl.kite_position().y - fl.hand_position().y if fl.has_kite_in_air() else 0.0
+				line += "  %s: h=%4.1f line=%4.1f hp=%.2f" % [fl.name, h, fl.line_length, CutManager.line_health(fl)]
+			for ai in ais:
+				line += "  %s=%s" % [(ai as AIPilot).flyer.name, (ai as AIPilot).state_name()]
+			print(line)
+		await get_tree().physics_frame
+		t += dt
+	res["time"] = t
+	res["crashes"] = _crashes
+	cm.line_cut.disconnect(on_cut)
+	for f in [a, b]:
+		(f as Flyer).kite_crashed.disconnect(crash_relaunch)
+	return res
+
+
+func test_ai() -> void:
+	for id in ["rooftop", "field"]:
+		print("-- ai: AI rival attacks an idle player (%s, real spots)" % id)
+		var loc := await _new_location(id)
+		var p := _new_flyer(Vector3.ZERO, LINE_PLAYER)
+		var r := _new_flyer(Vector3.ZERO, LINE_RIVAL)
+		p.name = "Player"
+		r.name = "Rival"
+		_place(p, loc.player_spot)
+		_place(r, loc.rival_spot)
+		var cm := _new_cut_manager(p, r)
+		var ai := _new_ai(r, p, cm)
+		ai.debug = Game.flags.has("ai-debug")
+		p.launch_kite()
+		r.launch_kite()
+		var res := await _fight(p, r, cm, 60.0, id, [ai])
+		var who: String = (res["victim"] as Flyer).name if res["victim"] else "nobody"
+		print("  -> %s cut after %.1f s (crashes %d)" % [who, res["time"], res["crashes"]])
+		_check(res["victim"] == p, "ai (%s): rival cuts the idle player within 60 s (%.1f s)" % [id, res["time"]])
+		_check(res["crashes"] <= 1, "ai (%s): rival flies without crashing (crashes=%d)" % [id, res["crashes"]])
+
+	print("-- ai: AI vs AI (rooftop)")
+	var loc2 := await _new_location("rooftop")
+	var p2 := _new_flyer(Vector3.ZERO, LINE_PLAYER)
+	var r2 := _new_flyer(Vector3.ZERO, LINE_RIVAL)
+	p2.name = "Player"
+	r2.name = "Rival"
+	_place(p2, loc2.player_spot)
+	_place(r2, loc2.rival_spot)
+	var cm2 := _new_cut_manager(p2, r2)
+	var ai_p := _new_ai(p2, r2, cm2)
+	var ai_r := _new_ai(r2, p2, cm2)
+	p2.launch_kite()
+	r2.launch_kite()
+	var res2 := await _fight(p2, r2, cm2, 90.0, "ai-ai", [ai_p, ai_r])
+	var who2: String = (res2["victim"] as Flyer).name if res2["victim"] else "nobody"
+	print("  -> %s cut after %.1f s (crashes %d)" % [who2, res2["time"], res2["crashes"]])
+	_check(res2["victim"] != null, "ai vs ai: someone gets cut within 90 s (%.1f s)" % res2["time"])
+	_check(res2["crashes"] <= 2, "ai vs ai: few crashes (crashes=%d)" % res2["crashes"])
 
