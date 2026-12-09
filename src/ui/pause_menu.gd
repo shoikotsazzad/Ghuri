@@ -1,0 +1,70 @@
+class_name PauseMenu
+extends CanvasLayer
+## Pause menu: Esc during a match pauses the game (clock, kites and physics all stop) and
+## shows Resume, Restart Match, Kite Select, Main Menu and Quit. Esc again resumes.
+## Menu code only: it finds the match it belongs to, only reads it, and pauses the tree.
+## After the result it stays shut (the result screen has its own buttons).
+
+var game: Match
+
+@onready var _root: Control = %Root
+@onready var _resume: Button = %ResumeButton
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_root.visible = false
+	game = get_parent() as Match
+	_resume.pressed.connect(resume)
+	%RestartButton.pressed.connect(Game.restart_match)
+	%KiteButton.pressed.connect(Game.open_kite_select.bind(true))
+	%MenuButton.pressed.connect(Game.go_to_menu)
+	%QuitButton.pressed.connect(get_tree().quit)
+	%Hint.text = "%s TO RESUME" % Hud._keys("menu", 1).to_upper()
+	if Game.flags.has("pause-at"):  # dev: screenshots
+		get_tree().create_timer(float(Game.flags["pause-at"])).timeout.connect(open)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("menu"):
+		return
+	if is_open():
+		resume()
+	elif can_pause():
+		open()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func is_open() -> bool:
+	return _root.visible
+
+
+func can_pause() -> bool:
+	return game != null and game.phase != Match.Phase.FINISHED
+
+
+func open() -> void:
+	if is_open() or not can_pause():
+		return
+	get_tree().paused = true
+	_root.visible = true
+	%Info.text = _info()
+	_resume.grab_focus()
+
+
+func resume() -> void:
+	_root.visible = false
+	get_tree().paused = false
+
+
+func _info() -> String:
+	var score := "You %d - %d Rival" % [game.player_cuts, game.rival_cuts]
+	match game.phase:
+		Match.Phase.LAUNCH:
+			return "Launching  ·  %s  ·  %s" % [Game.location_display_name(), score]
+		Match.Phase.COUNTDOWN:
+			return "Getting ready  ·  %s" % score
+	var t := ceili(game.time_left)
+	return "%d:%02d left  ·  %s" % [t / 60, t % 60, score]

@@ -215,7 +215,6 @@ func _finish() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Esc (menu) belongs to the pause menu and the result screen.
 	if event.is_action_pressed("restart"):
 		Game.restart_match()
-	elif event.is_action_pressed("menu"):
-		Game.go_to_menu()
