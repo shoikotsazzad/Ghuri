@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ProgressionSettings" format=3]
+
+[ext_resource type="Script" path="res://src/core/tuning/progression_settings.gd" id="1_prog"]
+
+[resource]
+script = ExtResource("1_prog")
+xp_win = 100
+xp_draw = 40
+xp_loss = 15
+xp_per_cut = 30
+xp_per_survival_second = 0.5
+first_level_xp = 200
+level_xp_step = 100
+max_level = 50

@@ -53,6 +53,8 @@ func _ready() -> void:
 
 func setup(m: Match) -> void:
 	game = m
+	if Game.flags.has("hide-hud"):  # dev: clean screenshots
+		visible = false
 	m.phase_changed.connect(_on_phase_changed)
 	m.scored.connect(_on_scored)
 	m.kite_crashed.connect(_on_kite_crashed)

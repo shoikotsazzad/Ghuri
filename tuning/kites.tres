@@ -1,0 +1,93 @@
+[gd_resource type="Resource" script_class="KiteCatalog" format=3]
+
+[ext_resource type="Script" path="res://src/kite/kite_catalog.gd" id="1_cat"]
+[ext_resource type="Script" path="res://src/kite/kite_type.gd" id="2_type"]
+[ext_resource type="Resource" path="res://tuning/kite.tres" id="3_physics"]
+
+[sub_resource type="Resource" id="kite_classic"]
+script = ExtResource("2_type")
+id = "classic"
+display_name = "Classic Fighter"
+description = "The everyday rooftop fighter: a square on its point, two-tone paper and a small tail flap. Quick to turn and easy to launch."
+kite_settings = ExtResource("3_physics")
+xp_required = 0
+body_color = Color(0.8431, 0.149, 0.2392, 1)
+top_color = Color(0.9647, 0.7686, 0.1922, 1)
+tail_color = Color(0.9647, 0.7686, 0.1922, 1)
+weight = 0.45
+wind_response = 0.6
+cut_strength = 0.5
+
+[sub_resource type="Resource" id="kite_twin_eyes"]
+script = ExtResource("2_type")
+id = "twin_eyes"
+display_name = "Twin Eyes"
+description = "Thin cream paper with two red eyes. Light enough to climb in a weak breeze, but it wobbles in gusts."
+kite_settings = ExtResource("3_physics")
+xp_required = 250
+body_color = Color(0.9373, 0.8863, 0.7686, 1)
+top_color = Color(0.8118, 0.2275, 0.1725, 1)
+tail_color = Color(0.8118, 0.2275, 0.1725, 1)
+weight = 0.3
+wind_response = 0.78
+cut_strength = 0.42
+
+[sub_resource type="Resource" id="kite_four_colours"]
+script = ExtResource("2_type")
+id = "four_colours"
+display_name = "Four Colours"
+description = "Four bright panels around a strong cross of sticks. Steady and honest: a good kite to learn crossings with."
+kite_settings = ExtResource("3_physics")
+xp_required = 600
+body_color = Color(0.1843, 0.498, 0.8157, 1)
+top_color = Color(0.9647, 0.7686, 0.1922, 1)
+tail_color = Color(0.2353, 0.6157, 0.3647, 1)
+weight = 0.5
+wind_response = 0.58
+cut_strength = 0.6
+
+[sub_resource type="Resource" id="kite_green_corners"]
+script = ExtResource("2_type")
+id = "green_corners"
+display_name = "Green Corners"
+description = "Heavy green paper with orange corner patches. It holds its line in strong wind and leans hard into a cut."
+kite_settings = ExtResource("3_physics")
+xp_required = 1000
+body_color = Color(0.2353, 0.6157, 0.3647, 1)
+top_color = Color(0.949, 0.549, 0.1569, 1)
+tail_color = Color(0.4196, 0.2902, 0.1804, 1)
+weight = 0.62
+wind_response = 0.5
+cut_strength = 0.66
+
+[sub_resource type="Resource" id="kite_festival_star"]
+script = ExtResource("2_type")
+id = "festival_star"
+display_name = "Festival Star"
+description = "A deep blue festival kite with a gold top and a dotted arc. Fast in a crossing and pretty on the roof."
+kite_settings = ExtResource("3_physics")
+xp_required = 1600
+body_color = Color(0.1412, 0.2824, 0.6118, 1)
+top_color = Color(0.949, 0.7137, 0.1961, 1)
+tail_color = Color(0.949, 0.7137, 0.1961, 1)
+weight = 0.55
+wind_response = 0.66
+cut_strength = 0.72
+
+[sub_resource type="Resource" id="kite_night_hawk"]
+script = ExtResource("2_type")
+id = "night_hawk"
+display_name = "Night Hawk"
+description = "A black fighter for experts. Twitchy, very fast to answer a pull, and the sharpest bite in a crossing."
+kite_settings = ExtResource("3_physics")
+xp_required = 2400
+body_color = Color(0.1373, 0.1333, 0.1647, 1)
+top_color = Color(0.9255, 0.902, 0.8627, 1)
+tail_color = Color(0.8431, 0.149, 0.2392, 1)
+weight = 0.38
+wind_response = 0.86
+cut_strength = 0.86
+
+[resource]
+script = ExtResource("1_cat")
+kites = Array[ExtResource("2_type")]([SubResource("kite_classic"), SubResource("kite_twin_eyes"), SubResource("kite_four_colours"), SubResource("kite_green_corners"), SubResource("kite_festival_star"), SubResource("kite_night_hawk")])

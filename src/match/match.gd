@@ -44,6 +44,10 @@ var result := Result.NONE
 var respawn_at: Dictionary = {}
 ## True once both flyers have packed up after the match.
 var all_packed := false
+## Seconds the player's kite was up during the fight (for the result screen and XP).
+var player_air_time := 0.0
+## The kite the player flies this match.
+var player_kite: KiteType
 var _clock := 0.0
 
 
@@ -67,6 +71,7 @@ func _ready() -> void:
 			f.use_helper = true
 		f.nosedive_crashed.connect(_on_nosedive_crashed)
 		f.kite_packed.connect(_on_kite_packed)
+	_apply_kite(player, Game.player_kite())
 	player.keep_helper_clear_of(rival.global_position)
 	rival.keep_helper_clear_of(player.global_position)
 	if Game.autopilot:
@@ -89,6 +94,18 @@ func _ready() -> void:
 	if Game.flags.has("debug-cut"):
 		get_tree().create_timer(float(Game.flags["debug-cut"])).timeout.connect(
 			func() -> void: cuts.debug_cut(rival, player))
+
+
+## The chosen kite's physics and paper colours (the line keeps the team colour).
+func _apply_kite(flyer: Flyer, k: KiteType) -> void:
+	if k == null:
+		return
+	player_kite = k
+	if k.kite_settings:
+		flyer.kite_settings = k.kite_settings
+	flyer.kite_body_color = k.body_color
+	flyer.kite_top_color = k.top_color
+	flyer.kite_tail_color = k.tail_color
 
 
 func _add_ai(flyer: Flyer, opponent: Flyer) -> AIPilot:
@@ -115,6 +132,8 @@ func _physics_process(delta: float) -> void:
 				_set_phase(Phase.PLAYING)
 		Phase.PLAYING:
 			time_left = maxf(time_left - delta, 0.0)
+			if player.has_kite_in_air():
+				player_air_time += delta
 			if time_left <= 0.0:
 				_finish()
 	# New kites for flyers whose wait is over (also during the countdown).
@@ -199,4 +218,4 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("restart"):
 		Game.restart_match()
 	elif event.is_action_pressed("menu"):
-		Game.go_to_title()
+		Game.go_to_menu()

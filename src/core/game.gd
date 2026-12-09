@@ -1,6 +1,6 @@
 extends Node
 ## Global game flow (autoload "Game"): selected location, scene changes and
-## command-line flags.
+## command-line flags. Saved progress and settings live in the Profile autoload.
 ##
 ## Command-line flags go after `--`, for example
 ##   Godot --path . res://src/match/match.tscn -- --location=field --autopilot
@@ -13,9 +13,15 @@ extends Node
 ##   --match-seconds=N          dev: a shorter match clock (to watch the pack-up)
 ##   --camera=px,py,pz,tx,ty,tz[,fov]  dev: fixed camera in the player's frame
 ##                              (x right, y up, -z downwind), for close-up screenshots
+##   --kite=ID                  fly this kite (an id from tuning/kites.tres), even if locked
+##   --hide-hud                 dev: no HUD (clean screenshots)
+##   --menu-panel=start|profile|settings  dev: open this main-menu panel at once
+##   --pause-at=SECONDS         dev: open the pause menu at this time (screenshots)
 
-const TITLE_SCENE := "res://src/ui/title_screen.tscn"
+const MENU_SCENE := "res://src/ui/main_menu.tscn"
+const KITE_SELECT_SCENE := "res://src/ui/kite_select.tscn"
 const MATCH_SCENE := "res://src/match/match.tscn"
+const KITES: KiteCatalog = preload("res://tuning/kites.tres")
 const LOCATIONS := {
 	"rooftop": {"name": "Rooftop", "scene": "res://src/world/locations/rooftop_town.tscn"},
 	"field": {"name": "Field", "scene": "res://src/world/locations/field_village.tscn"},
@@ -23,6 +29,9 @@ const LOCATIONS := {
 
 var selected_location := "rooftop"
 var autopilot := false
+## True when the kite shop was opened from a match (pause menu or result screen): choosing a
+## kite then starts a new match.
+var kite_select_from_match := false
 var flags: Dictionary = {}
 ## Handling lost in the next match after a nosedive crash, by flyer node name (fraction).
 var _penalties: Dictionary = {}
@@ -82,6 +91,16 @@ func _process(delta: float) -> void:
 		get_tree().quit()
 
 
+## The kite the player flies: --kite overrides; autopilot runs (demos, tests) use the starter
+## kite so they stay repeatable; otherwise the kite chosen in the profile.
+func player_kite() -> KiteType:
+	if flags.has("kite"):
+		return KITES.find(flags["kite"])
+	if autopilot:
+		return KITES.starter()
+	return Profile.selected_kite()
+
+
 func location_scene_path() -> String:
 	return LOCATIONS[selected_location]["scene"]
 
@@ -104,10 +123,18 @@ func restart_match() -> void:
 	get_tree().reload_current_scene()
 
 
-func go_to_title() -> void:
+func go_to_menu() -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
-	get_tree().change_scene_to_file(TITLE_SCENE)
+	get_tree().change_scene_to_file(MENU_SCENE)
+
+
+## The kite shop. From a match, choosing a kite starts a new match at the same place.
+func open_kite_select(from_match: bool) -> void:
+	kite_select_from_match = from_match
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	get_tree().change_scene_to_file(KITE_SELECT_SCENE)
 
 
 func _save_screenshot(file_name: String) -> void:
