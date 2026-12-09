@@ -1,6 +1,6 @@
 class_name Flyer
 extends Node3D
-## A kite flyer: a placeholder person holding a spool, with one kite at a time.
+## A kite flyer: a person (drawn by the CharacterModel child) holding a spool, with one kite at a time.
 ##
 ## The kite goes through these states:
 ##   GROUNDED  lying on the ground. Near the feet, hold pull to pick it up. Further
@@ -43,7 +43,6 @@ const REEL_MIN_LENGTH := 0.3
 const SPOOL_RADIUS := 0.07
 
 @export var display_name := "YOU"
-@export var shirt_color := Color(0.80, 0.18, 0.15)
 @export var kite_settings: KiteSettings
 @export var line_settings: LineSettings
 @export var launch_settings: LaunchSettings
@@ -57,8 +56,6 @@ const SPOOL_RADIUS := 0.07
 @export var kite_outline_color := Color("3b3036")
 
 @export_group("Helper and effects")
-## Shirt of the helper who holds the kite out for a helper launch (muted, not a team colour).
-@export var helper_shirt_color := Color("b9ab98")
 ## Dust thrown up when a kite crashes.
 @export var crash_dust_color := Color("c9ae8a")
 
@@ -159,12 +156,6 @@ func _ready() -> void:
 	if launch_settings == null:
 		launch_settings = LaunchSettings.new()
 	use_helper = launch_settings.helper_launch
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = shirt_color
-	($Body as MeshInstance3D).material_override = mat
-	var helper_mat := StandardMaterial3D.new()
-	helper_mat.albedo_color = helper_shirt_color
-	($Helper/Body as MeshInstance3D).material_override = helper_mat
 	helper.visible = false
 
 

@@ -13,6 +13,7 @@
 [ext_resource type="Resource" path="res://tuning/match.tres" id="11_matchset"]
 [ext_resource type="PackedScene" path="res://src/ui/hud.tscn" id="12_hud"]
 [ext_resource type="Resource" path="res://tuning/launch.tres" id="13_launch"]
+[ext_resource type="PackedScene" path="res://assets/characters/rival_kid.gltf" id="20_rival_model"]
 
 [node name="Match" type="Node3D"]
 script = ExtResource("1_match")
@@ -31,7 +32,6 @@ settings = ExtResource("4_camset")
 
 [node name="Player" parent="." instance=ExtResource("5_flyer")]
 display_name = "YOU"
-shirt_color = Color(0.843, 0.149, 0.239, 1)
 kite_settings = ExtResource("6_kite")
 line_settings = ExtResource("7_lineplayer")
 launch_settings = ExtResource("13_launch")
@@ -42,7 +42,6 @@ line_color = Color(0.937, 0.29, 0.373, 1)
 
 [node name="Rival" parent="." instance=ExtResource("5_flyer")]
 display_name = "RIVAL"
-shirt_color = Color(0.416, 0.247, 0.643, 1)
 kite_settings = ExtResource("6_kite")
 line_settings = ExtResource("8_linerival")
 launch_settings = ExtResource("13_launch")
@@ -51,8 +50,13 @@ kite_top_color = Color(0.886, 0.314, 0.557, 1)
 kite_tail_color = Color(0.886, 0.314, 0.557, 1)
 line_color = Color(0.506, 0.333, 0.82, 1)
 
+[node name="Character" parent="Rival" index="0"]
+model = ExtResource("20_rival_model")
+
 [node name="CutManager" type="Node3D" parent="."]
 script = ExtResource("9_cut")
 settings = ExtResource("10_cutset")
 
 [node name="HUD" parent="." instance=ExtResource("12_hud")]
+
+[editable path="Rival"]

@@ -8,6 +8,8 @@
 [ext_resource type="Script" path="res://src/world/props/contact_shadow.gd" id="6_contact"]
 [ext_resource type="Resource" path="res://tuning/look_rooftop.tres" id="7_look"]
 [ext_resource type="Script" path="res://src/world/props/scatter_prop.gd" id="9_scatter"]
+[ext_resource type="Script" path="res://src/characters/character_model.gd" id="10_character"]
+[ext_resource type="PackedScene" path="res://assets/characters/uncle.gltf" id="11_uncle"]
 
 [node name="RooftopTown" type="Node3D" node_paths=PackedStringArray("player_spot", "rival_spot")]
 script = ExtResource("1_loc")
@@ -3382,3 +3384,17 @@ scale_range = Vector2(0.35, 0.7)
 clumping = 0.85
 color = Color(0.45, 0.52, 0.26, 1)
 shape_seed = 23
+
+[node name="Uncle" type="Node3D" parent="Props"]
+position = Vector3(-4.8, 12.005, -5.7)
+rotation = Vector3(0, -0.5, 0)
+script = ExtResource("10_character")
+model = ExtResource("11_uncle")
+role = 2
+
+[node name="FootShadow" type="MeshInstance3D" parent="Props/Uncle"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.035, 0)
+script = ExtResource("6_contact")
+size = Vector2(0.55, 0.55)
+circle = true
+spread = 0.55

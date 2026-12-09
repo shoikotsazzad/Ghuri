@@ -2,17 +2,9 @@
 
 [ext_resource type="Script" path="res://src/flyer/flyer.gd" id="1_script"]
 [ext_resource type="Script" path="res://src/world/props/contact_shadow.gd" id="2_contact"]
-
-[sub_resource type="CapsuleMesh" id="body_mesh"]
-radius = 0.24
-height = 1.45
-
-[sub_resource type="SphereMesh" id="head_mesh"]
-radius = 0.14
-height = 0.28
-
-[sub_resource type="StandardMaterial3D" id="skin"]
-albedo_color = Color(0.55, 0.38, 0.27, 1)
+[ext_resource type="Script" path="res://src/characters/character_model.gd" id="3_character"]
+[ext_resource type="PackedScene" path="res://assets/characters/main_boy.gltf" id="4_main_boy"]
+[ext_resource type="PackedScene" path="res://assets/characters/helper_boy.gltf" id="5_helper_boy"]
 
 [sub_resource type="CylinderMesh" id="spool_mesh"]
 top_radius = 0.07
@@ -22,21 +14,13 @@ height = 0.18
 [sub_resource type="StandardMaterial3D" id="spool_mat"]
 albedo_color = Color(0.85, 0.2, 0.35, 1)
 
-[sub_resource type="CapsuleMesh" id="helper_body_mesh"]
-radius = 0.22
-height = 1.38
-
 [node name="Flyer" type="Node3D"]
 script = ExtResource("1_script")
 
-[node name="Body" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.725, 0)
-mesh = SubResource("body_mesh")
-
-[node name="Head" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
-mesh = SubResource("head_mesh")
-surface_material_override/0 = SubResource("skin")
+[node name="Character" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.13)
+script = ExtResource("3_character")
+model = ExtResource("4_main_boy")
 
 [node name="Hand" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 1.3, -0.38)
@@ -57,18 +41,14 @@ spread = 0.55
 top_level = true
 visible = false
 
-[node name="Body" type="MeshInstance3D" parent="Helper"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0)
-mesh = SubResource("helper_body_mesh")
-
-[node name="Head" type="MeshInstance3D" parent="Helper"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.52, 0)
-mesh = SubResource("head_mesh")
-surface_material_override/0 = SubResource("skin")
-
 [node name="FootShadow" type="MeshInstance3D" parent="Helper"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
 script = ExtResource("2_contact")
 size = Vector2(0.45, 0.45)
 circle = true
 spread = 0.5
+
+[node name="Character" type="Node3D" parent="Helper"]
+script = ExtResource("3_character")
+model = ExtResource("5_helper_boy")
+role = 1

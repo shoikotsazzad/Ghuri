@@ -1,0 +1,1140 @@
+"""Builds the four rigged characters and exports them as glTF to assets/characters/.
+
+    python3 tools/blender/paint_outfits.py          # textures first
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \\
+        --python tools/blender/make_characters.py -- [main_boy helper_boy rival_kid uncle] [--preview DIR]
+
+Everything is built from code (original work): a skin-modifier body, a shaped
+head with a painted face, hair, clothes, a 16-bone rig and the animations.
+Facing: the character looks along Blender +Y, which is Godot -Z after export.
+Bone names (Godot keeps them): hips spine chest neck head, upper_arm_L/R,
+forearm_L/R, hand_L/R, thigh_L/R, shin_L/R, foot_L/R.
+"""
+import math
+import os
+import sys
+
+import bmesh
+import bpy
+from mathutils import Matrix, Quaternion, Vector, noise
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, "assets", "characters")
+TEX = os.path.join(OUT, "textures")
+FPS = 30
+
+# --- Character specs ---------------------------------------------------------
+
+KID = dict(
+    height=1.5, adult=False, girth=1.0, belly=1.0,
+    skin=(0.45, 0.28, 0.19),
+)
+SPECS = {
+    "main_boy": dict(KID,
+        face="face_main_boy", hair="messy", hair_tex="hair_black",
+        top=dict(kind="shirt", tex="plaid_shirt_main", tile=0.16, sleeve=0.55),
+        bottom=dict(kind="shorts", tex="cloth_shorts_brown", tile=0.2, length=0.86),
+        gamcha="gamcha_red", feet="bare"),
+    "helper_boy": dict(KID, height=1.46, skin=(0.48, 0.31, 0.21),
+        face="face_helper_boy", hair="short", hair_tex="hair_black",
+        top=dict(kind="shirt", tex="shirt_light", tile=0.12, sleeve=0.5),
+        bottom=dict(kind="shorts", tex="cloth_shorts_grey", tile=0.2, length=0.8),
+        gamcha=None, feet="bare"),
+    "rival_kid": dict(KID, height=1.52, girth=1.04, skin=(0.66, 0.45, 0.32),
+        face="face_rival_kid", hair="spiky", hair_tex="hair_brown",
+        top=dict(kind="jersey", tex="jersey7_wrap", sleeve_tex="jersey_sleeve", sleeve=0.5),
+        bottom=dict(kind="sport_shorts", tex="shorts_sport_wrap", length=0.62),
+        gamcha=None, feet="sneakers"),
+    "uncle": dict(KID, height=1.68, adult=True, girth=1.1, belly=1.3, skin=(0.58, 0.39, 0.27),
+        face="face_uncle", hair="receding", hair_tex="hair_grey",
+        top=dict(kind="panjabi", tex="panjabi_wrap", cloth_tex="cloth_panjabi", tile=0.15, sleeve=2.0),
+        bottom=dict(kind="lungi", tex="lungi_plaid", tile=0.26),
+        gamcha=None, feet="sandals", glasses=True),
+}
+
+
+# --- Small helpers -----------------------------------------------------------
+
+def clear_scene():
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    for coll in (bpy.data.meshes, bpy.data.armatures, bpy.data.materials, bpy.data.actions, bpy.data.images):
+        for d in list(coll):
+            coll.remove(d)
+
+
+def new_object(name, mesh):
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def bm_to_object(name, bm):
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    return new_object(name, mesh)
+
+
+def smoothstep(a, b, x):
+    t = min(max((x - a) / (b - a), 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def seg_point(p, a, b):
+    """Closest point parameter t on segment a-b, and the distance."""
+    ab = b - a
+    t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
+    return t, (a + ab * t - p).length
+
+
+# --- Proportions ---------------------------------------------------------------
+
+def joints(spec):
+    """Joint positions (Blender space, metres) and girths for a spec."""
+    h = spec["height"]
+    ad = spec["adult"]
+    g = spec["girth"]
+    b = spec["belly"]
+    s = h / 1.5
+    J = {}
+    z = lambda r: r * h
+    J["pelvis"] = Vector((0, 0, z(0.535)))
+    J["waist"] = Vector((0, 0, z(0.615)))
+    J["chest"] = Vector((0, 0, z(0.72)))
+    J["upper_chest"] = Vector((0, 0, z(0.785)))
+    J["neck"] = Vector((0, 0, z(0.83 if not ad else 0.845)))
+    J["neck_top"] = Vector((0, 0, z(0.868 if not ad else 0.878)))
+    head_r = (0.073 if not ad else 0.06) * h
+    J["head_c"] = Vector((0, 0.004 * s, z(1.0) - head_r * 1.05))
+    J["head_top"] = Vector((0, 0, z(1.0)))
+    sx = (0.107 if not ad else 0.118) * h * (1.0 + (g - 1.0) * 0.4)
+    J["shoulder_R"] = Vector((sx, 0, z(0.805 if not ad else 0.82)))
+    arm = [0.18 * h, 0.15 * h, 0.085 * h]
+    down = math.radians(50)
+    d = Vector((math.cos(down), 0, -math.sin(down)))
+    J["elbow_R"] = J["shoulder_R"] + d * arm[0]
+    J["wrist_R"] = J["elbow_R"] + d * arm[1]
+    J["hand_R"] = J["wrist_R"] + d * arm[2]
+    hx = 0.057 * h * (1.0 + (b - 1.0) * 0.3)
+    J["hip_R"] = Vector((hx, 0, z(0.515)))
+    J["knee_R"] = Vector((hx * 0.95, 0.004 * s, z(0.283)))
+    J["ankle_R"] = Vector((hx * 0.9, -0.005 * s, z(0.047)))
+    J["toe_R"] = Vector((hx * 0.95, 0.11 * s, z(0.012)))
+    J["heel_R"] = Vector((hx * 0.9, -0.035 * s, z(0.018)))
+    for k in list(J):
+        if k.endswith("_R"):
+            v = J[k]
+            J[k[:-2] + "_L"] = Vector((-v.x, v.y, v.z))
+    G = dict(
+        pelvis=(0.122 * s * g * (1 + (b - 1) * 0.6), 0.085 * s * g * b),
+        waist=(0.108 * s * g * b, 0.074 * s * g * b ** 1.6),
+        chest=(0.124 * s * g * (1 + (b - 1) * 0.5), 0.08 * s * g * (1 + (b - 1) * 0.8)),
+        upper_chest=(0.132 * s * g, 0.075 * s * g),
+        neck=0.043 * s * (1 + (g - 1) * 0.8), hip=0.076 * s * g, thigh=0.07 * s * g,
+        knee=0.046 * s * g, calf=0.05 * s * g, ankle=0.032 * s, toe=(0.035 * s, 0.019 * s), heel=0.032 * s,
+        shoulder=0.047 * s * g, upper_arm=0.041 * s * g, elbow=0.034 * s * g, forearm=0.035 * s * g,
+        wrist=0.026 * s * g, hand=(0.035 * s, 0.015 * s), finger=(0.026 * s, 0.013 * s),
+        head=(0.081 * s if not ad else 0.085 * s, 0.094 * s if not ad else 0.1 * s, head_r * 1.05),
+    )
+    return J, G
+
+
+# --- Body ------------------------------------------------------------------------
+
+def build_body(J, G):
+    verts, radii, edges, names = [], [], [], {}
+
+    def add(name, pos, r):
+        names[name] = len(verts)
+        verts.append(pos.copy())
+        radii.append(r if isinstance(r, tuple) else (r, r))
+
+    def link(a, b):
+        edges.append((names[a], names[b]))
+
+    add("pelvis", J["pelvis"], G["pelvis"])
+    add("waist", J["waist"], G["waist"])
+    add("chest", J["chest"], G["chest"])
+    add("upper_chest", J["upper_chest"], G["upper_chest"])
+    add("neck", J["neck"], G["neck"])
+    add("neck_top", J["neck_top"], G["neck"] * 0.95)
+    for a, b in [("pelvis", "waist"), ("waist", "chest"), ("chest", "upper_chest"),
+                 ("upper_chest", "neck"), ("neck", "neck_top")]:
+        link(a, b)
+    for sd in ("R", "L"):
+        S = lambda k: k + "_" + sd
+        add(S("shoulder"), J[S("shoulder")], G["shoulder"])
+        add(S("upper_arm"), J[S("shoulder")].lerp(J[S("elbow")], 0.5), G["upper_arm"])
+        add(S("elbow"), J[S("elbow")], G["elbow"])
+        add(S("forearm"), J[S("elbow")].lerp(J[S("wrist")], 0.45), G["forearm"])
+        add(S("wrist"), J[S("wrist")], G["wrist"])
+        add(S("hand"), J[S("wrist")].lerp(J[S("hand")], 0.55), G["hand"])
+        add(S("finger"), J[S("hand")], G["finger"])
+        for a, b in [("upper_chest", S("shoulder")), (S("shoulder"), S("upper_arm")), (S("upper_arm"), S("elbow")),
+                     (S("elbow"), S("forearm")), (S("forearm"), S("wrist")), (S("wrist"), S("hand")),
+                     (S("hand"), S("finger"))]:
+            link(a, b)
+        add(S("hip"), J[S("hip")], G["hip"])
+        add(S("thigh"), J[S("hip")].lerp(J[S("knee")], 0.45), G["thigh"])
+        add(S("knee"), J[S("knee")], G["knee"])
+        add(S("calf"), J[S("knee")].lerp(J[S("ankle")], 0.3), G["calf"])
+        add(S("ankle"), J[S("ankle")], G["ankle"])
+        add(S("toe"), J[S("toe")], G["toe"])
+        add(S("heel"), J[S("heel")], G["heel"])
+        for a, b in [("pelvis", S("hip")), (S("hip"), S("thigh")), (S("thigh"), S("knee")), (S("knee"), S("calf")),
+                     (S("calf"), S("ankle")), (S("ankle"), S("toe")), (S("ankle"), S("heel"))]:
+            link(a, b)
+    mesh = bpy.data.meshes.new("body_src")
+    mesh.from_pydata([tuple(v) for v in verts], edges, [])
+    obj = new_object("body_src", mesh)
+    skin = obj.modifiers.new("skin", "SKIN")
+    skin.use_smooth_shade = True
+    skin.use_x_symmetry = True
+    skin.branch_smoothing = 0.6
+    layer = mesh.skin_vertices[0].data
+    for i, r in enumerate(radii):
+        layer[i].radius = r
+    layer[names["pelvis"]].use_root = True
+    sub = obj.modifiers.new("sub", "SUBSURF")
+    sub.levels = 1
+    sub.render_levels = 1
+    deps = bpy.context.evaluated_depsgraph_get()
+    body_mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(deps))
+    bpy.data.objects.remove(obj, do_unlink=True)
+    body = new_object("body", body_mesh)
+    for p in body_mesh.polygons:
+        p.use_smooth = True
+    return body
+
+
+def build_head(J, G, spec):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=1.0)
+    rx, ry, rz = G["head"]
+    c = J["head_c"]
+    for v in bm.verts:
+        x, y, z = v.co
+        # Narrower jaw and chin, flatter sides, slightly fuller back of the skull.
+        jaw = smoothstep(0.0, -1.0, z)
+        sx = rx * (1.0 - 0.28 * jaw)
+        sy = ry * (1.0 - 0.12 * jaw) * (1.06 if y < 0 else 1.0)
+        v.co = Vector((x * sx, y * sy, z * rz)) + c
+    head = bm_to_object("head", bm)
+    parts = [head]
+    # Ears and nose.
+    for side in (1, -1):
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=1.0)
+        for v in bm.verts:
+            v.co = Vector((v.co.x * 0.012, v.co.y * 0.018, v.co.z * 0.028)) * (spec["height"] / 1.5) \
+                + c + Vector((side * rx * 0.93, -0.01, -0.012))
+        parts.append(bm_to_object("ear", bm))
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * 0.012, v.co.y * 0.014, v.co.z * 0.02)) * (spec["height"] / 1.5) \
+            + c + Vector((0, ry * 0.93, -0.028 * spec["height"] / 1.5))
+    parts.append(bm_to_object("nose", bm))
+    return parts
+
+
+def build_hair(J, G, style):
+    rx, ry, rz = G["head"]
+    c = J["head_c"]
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=18, radius=1.0)
+    # Hairline: elevation (degrees) below which there is no hair, by direction.
+    front, side, back = {"messy": (18, -2, -38), "short": (22, 4, -30), "spiky": (20, 0, -34),
+                         "receding": (48, -4, -26)}[style]
+    kill = []
+    for f in bm.faces:
+        n = f.calc_center_median().normalized()
+        elev = math.degrees(math.asin(max(-1, min(1, n.z))))
+        az = math.atan2(n.x, n.y)  # 0 = front
+        fwd = math.cos(az)
+        line = side + (front - side) * max(fwd, 0) ** 1.5 + (back - side) * max(-fwd, 0) ** 1.2
+        if elev < line:
+            kill.append(f)
+    bmesh.ops.delete(bm, geom=kill, context="FACES")
+    amp = {"messy": 0.022, "short": 0.008, "spiky": 0.03, "receding": 0.006}[style]
+    lift = {"messy": 1.1, "short": 1.05, "spiky": 1.12, "receding": 1.03}[style]
+    for v in bm.verts:
+        n = v.co.normalized()
+        top = max(n.z, 0.0)
+        r = noise.noise(n * 4.0) * 0.5 + 0.5
+        spikes = max(noise.noise(n * 9.0 + Vector((3, 1, 2))), 0.0)
+        bump = amp * (0.4 * r + (1.4 if style == "spiky" else 0.8) * spikes) * (0.3 + top)
+        off = n * bump
+        if style == "spiky":
+            off += Vector((0, -0.4, 0.8)).normalized() * spikes * amp * top
+        if style == "messy":
+            off += Vector((0, 0.5, -0.2)) * amp * 0.6 * max(n.y, 0) * top  # fringe falling forward
+        v.co = Vector((n.x * rx * lift, n.y * ry * lift, n.z * rz * lift)) + off + c + Vector((0, -0.004, 0.004))
+    return bm_to_object("hair", bm)
+
+
+def tube(name, rings, segments=16, closed_top=False):
+    """rings: list of (centre Vector, rx, ry). An open tube through them (vertical)."""
+    bm = bmesh.new()
+    loops = []
+    for ctr, rx, ry in rings:
+        loop = []
+        for i in range(segments):
+            a = i / segments * math.tau
+            loop.append(bm.verts.new(ctr + Vector((math.sin(a) * rx, math.cos(a) * ry, 0))))
+        loops.append(loop)
+    for k in range(len(loops) - 1):
+        for i in range(segments):
+            j = (i + 1) % segments
+            bm.faces.new((loops[k][i], loops[k][j], loops[k + 1][j], loops[k + 1][i]))
+    bm.normal_update()
+    obj = bm_to_object(name, bm)
+    # Normals out: the rings go top to bottom or bottom to top depending on caller.
+    mid = sum((r[0] for r in rings), Vector()) / len(rings)
+    p = obj.data.polygons[0]
+    if p.normal.dot(p.center - Vector((mid.x, mid.y, p.center.z))) < 0:
+        obj.data.flip_normals()
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    return obj
+
+
+def limb_ring(J, a, b, t, r, length, name):
+    """A short sleeve/hem ring around the segment a-b at parameter t."""
+    pa, pb = J[a], J[b]
+    axis = (pb - pa).normalized()
+    ctr = pa.lerp(pb, t)
+    bm = bmesh.new()
+    seg = 14
+    ref = Vector((0, 1, 0))
+    u = (ref - axis * ref.dot(axis)).normalized()
+    w = axis.cross(u)
+    loops = []
+    for k, off in enumerate((-length * 0.5, length * 0.5)):
+        rr = r * (1.0 + 0.12 * k)
+        loops.append([bm.verts.new(ctr + axis * off + (u * math.cos(i / seg * math.tau)
+                                                        + w * math.sin(i / seg * math.tau)) * rr) for i in range(seg)])
+    for i in range(seg):
+        j = (i + 1) % seg
+        bm.faces.new((loops[0][i], loops[0][j], loops[1][j], loops[1][i]))
+    bm.normal_update()
+    obj = bm_to_object(name, bm)
+    poly = obj.data.polygons[0]
+    if poly.normal.dot(poly.center - ctr) < 0:
+        obj.data.flip_normals()
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    return obj
+
+
+def build_gamcha(J, G, spec):
+    s = spec["height"] / 1.5
+    parts = []
+    nb = J["neck"]
+    # Loop around the neck, resting on the shoulders: a thin torus.
+    bm = bmesh.new()
+    seg, sides = 22, 8
+    R = G["neck"] + 0.03 * s
+    rr = 0.02 * s
+    loops = []
+    for i in range(seg):
+        a = i / seg * math.tau
+        ctr = nb + Vector((math.sin(a) * R * 1.2, math.cos(a) * R, -0.01 * s + 0.025 * s * math.cos(a) * -1))
+        radial = Vector((math.sin(a), math.cos(a), 0))
+        loop = []
+        for k in range(sides):
+            b = k / sides * math.tau
+            loop.append(bm.verts.new(ctr + radial * math.cos(b) * rr * 1.3 + Vector((0, 0, 1)) * math.sin(b) * rr))
+        loops.append(loop)
+    for i in range(seg):
+        for k in range(sides):
+            bm.faces.new((loops[i][k], loops[(i + 1) % seg][k], loops[(i + 1) % seg][(k + 1) % sides],
+                          loops[i][(k + 1) % sides]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    parts.append(bm_to_object("gamcha_loop", bm))
+    # Two ends hanging down the front of the chest.
+    chest_front = G["chest"][1] + 0.012 * s
+    for side in (1, -1):
+        pts = []
+        top = nb + Vector((side * 0.06 * s, R * 0.9, -0.02 * s))
+        bottom_z = J["waist"].z - 0.03 * s
+        n = 8
+        for i in range(n + 1):
+            t = i / n
+            zz = top.z + (bottom_z - top.z) * t
+            yy = max(chest_front * (1 - (1 - t) ** 3 * 0.5), top.y * (1 - t))
+            pts.append(Vector((side * (0.06 + 0.012 * t) * s, yy + 0.008 * s, zz)))
+        bm = bmesh.new()
+        w, th = 0.026 * s, 0.006 * s
+        prev = None
+        for p in pts:
+            q = [bm.verts.new(p + Vector((dx, dy, 0))) for dx, dy in ((-w, -th), (w, -th), (w, th), (-w, th))]
+            if prev:
+                for k in range(4):
+                    bm.faces.new((prev[k], prev[(k + 1) % 4], q[(k + 1) % 4], q[k]))
+            prev = q
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        parts.append(bm_to_object("gamcha_end", bm))
+    return parts
+
+
+def build_shoes(J, G, spec, kind):
+    s = spec["height"] / 1.5
+    parts = []
+    for sd in ("R", "L"):
+        ank, toe, heel = J["ankle_" + sd], J["toe_" + sd], J["heel_" + sd]
+        mid = Vector(((ank.x + toe.x) * 0.5, (heel.y + toe.y) * 0.5 + 0.005 * s, 0))
+        length = (toe.y - heel.y) + 0.05 * s
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        if kind == "sneakers":
+            sx, sy, sz, z0 = 0.075 * s, length, 0.065 * s, 0.032 * s
+        else:  # sandal sole
+            sx, sy, sz, z0 = 0.07 * s, length * 0.98, 0.014 * s, 0.007 * s
+        for v in bm.verts:
+            x, y, z = v.co
+            taper = 1.0 - 0.25 * max(y, 0) * 2 if kind == "sneakers" else 1.0
+            zz = z * sz
+            if kind == "sneakers" and y > 0.1 and z > 0:
+                zz -= sz * 0.35 * (y - 0.1) * 2.5  # toe cap slopes down
+            v.co = Vector((x * sx * taper, y * sy, zz)) + mid + Vector((0, 0, z0))
+        if kind == "sneakers":
+            bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True, smooth=0.6)
+        bm.normal_update()
+        o = bm_to_object("shoe_" + sd, bm)
+        for p in o.data.polygons:
+            p.use_smooth = kind == "sneakers"
+        parts.append((o, "foot_" + sd))
+        if kind == "sandals":
+            bm = bmesh.new()
+            bmesh.ops.create_cube(bm, size=1.0)
+            for v in bm.verts:
+                v.co = Vector((v.co.x * 0.072 * s, v.co.y * 0.02 * s, v.co.z * 0.012 * s)) \
+                    + Vector((mid.x, mid.y + 0.02 * s, 0.035 * s))
+            o2 = bm_to_object("strap_" + sd, bm)
+            parts.append((o2, "foot_" + sd))
+    return parts
+
+
+def build_skirt(J, G, spec, top_z, bottom_z, top_r, bottom_r, folds, name):
+    rings = []
+    n = 7
+    for i in range(n + 1):
+        t = i / n
+        zz = top_z + (bottom_z - top_z) * t
+        rx = top_r[0] + (bottom_r[0] - top_r[0]) * smoothstep(0, 1, t)
+        ry = top_r[1] + (bottom_r[1] - top_r[1]) * smoothstep(0, 1, t)
+        rings.append((Vector((0, 0.005, zz)), rx, ry))
+    obj = tube(name, rings, segments=28)
+    # Soft vertical folds.
+    for v in obj.data.vertices:
+        a = math.atan2(v.co.x, v.co.y)
+        t = (top_z - v.co.z) / max(top_z - bottom_z, 1e-6)
+        k = 1.0 + 0.04 * t * math.sin(a * folds)
+        v.co.x *= k
+        v.co.y = (v.co.y - 0.005) * k + 0.005
+    return obj
+
+
+def build_glasses(J, G, spec):
+    s = spec["height"] / 1.5
+    rx, ry, rz = G["head"]
+    c = J["head_c"]
+    parts = []
+    for side in (1, -1):
+        bm = bmesh.new()
+        bmesh.ops.create_circle(bm, cap_ends=False, radius=0.016 * s, segments=12)
+        # Thicken the ring into a thin tube by extruding a tiny square profile.
+        verts = bm.verts[:]
+        ring = [v.co.copy() for v in verts]
+        bm.free()
+        bm = bmesh.new()
+        loops = []
+        for p in ring:
+            ctr = Vector((p.x, 0, p.y))
+            radial = ctr.normalized()
+            loop = [bm.verts.new(ctr + radial * dx * 0.0025 * s + Vector((0, dy * 0.0025 * s, 0)))
+                    for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1))]
+            loops.append(loop)
+        for i in range(len(loops)):
+            for k in range(4):
+                bm.faces.new((loops[i][k], loops[(i + 1) % len(loops)][k], loops[(i + 1) % len(loops)][(k + 1) % 4],
+                              loops[i][(k + 1) % 4]))
+        for v in bm.verts:
+            v.co += c + Vector((side * 0.03 * s, ry * 0.99, -0.004 * s))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        parts.append(bm_to_object("glasses", bm))
+    return parts
+
+
+# --- Rig -----------------------------------------------------------------------
+
+BONES = [
+    ("hips", "pelvis", "waist", None),
+    ("spine", "waist", "chest", "hips"),
+    ("chest", "chest", "neck", "spine"),
+    ("neck", "neck", "neck_top", "chest"),
+    ("head", "neck_top", "head_top", "neck"),
+]
+for _sd in ("R", "L"):
+    BONES += [
+        ("upper_arm_" + _sd, "shoulder_" + _sd, "elbow_" + _sd, "chest"),
+        ("forearm_" + _sd, "elbow_" + _sd, "wrist_" + _sd, "upper_arm_" + _sd),
+        ("hand_" + _sd, "wrist_" + _sd, "hand_" + _sd, "forearm_" + _sd),
+        ("thigh_" + _sd, "hip_" + _sd, "knee_" + _sd, "hips"),
+        ("shin_" + _sd, "knee_" + _sd, "ankle_" + _sd, "thigh_" + _sd),
+        ("foot_" + _sd, "ankle_" + _sd, "toe_" + _sd, "shin_" + _sd),
+    ]
+
+
+def build_armature(name, J):
+    arm_data = bpy.data.armatures.new(name + "_rig")
+    arm = new_object(name, arm_data)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for bname, h, t, parent in BONES:
+        eb = arm_data.edit_bones.new(bname)
+        eb.head = J[h]
+        eb.tail = J[t]
+        if parent:
+            eb.parent = arm_data.edit_bones[parent]
+            eb.use_connect = False
+        # Roll so that local X points to the character's right where possible.
+        eb.align_roll(Vector((0, 1, 0)) if abs((eb.tail - eb.head).normalized().y) < 0.9 else Vector((0, 0, 1)))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return arm
+
+
+def segments(J):
+    return {bname: (J[h], J[t]) for bname, h, t, _ in BONES}
+
+
+def nearest_bone(p, segs, exclude=()):
+    best, bt, bd = None, 0.0, 1e9
+    for name, (a, b) in segs.items():
+        if name in exclude:
+            continue
+        t, d = seg_point(p, a, b)
+        if d < bd:
+            best, bt, bd = name, t, d
+    return best, bt, bd
+
+
+def smooth_weights(obj, J, allowed=None, blend=0.05):
+    """Distance-based weights: the nearest bone, blended with the second nearest
+    around joints. Limbs only take bones from their own side."""
+    segs = segments(J)
+    groups = {n: obj.vertex_groups.get(n) or obj.vertex_groups.new(name=n) for n in segs}
+    for v in obj.data.vertices:
+        p = v.co
+        cands = []
+        for name, (a, b) in segs.items():
+            if allowed and name not in allowed:
+                continue
+            side = name[-2:]
+            if side == "_R" and p.x < -0.02:
+                continue
+            if side == "_L" and p.x > 0.02:
+                continue
+            t, d = seg_point(p, a, b)
+            cands.append((d, name))
+        cands.sort()
+        d0, n0 = cands[0]
+        if len(cands) > 1:
+            d1, n1 = cands[1]
+            w1 = max(0.0, 1.0 - (d1 - d0) / blend) * 0.5
+        else:
+            w1, n1 = 0.0, None
+        groups[n0].add([v.index], 1.0 - w1, "REPLACE")
+        if w1 > 0.0:
+            groups[n1].add([v.index], w1, "REPLACE")
+
+
+def rigid_weights(obj, bone):
+    g = obj.vertex_groups.new(name=bone)
+    g.add([v.index for v in obj.data.vertices], 1.0, "REPLACE")
+
+
+def skirt_weights(obj, J, top_z, bottom_z, leg_share):
+    """Top follows the hips; lower down each side follows its thigh and shin a little."""
+    gh = obj.vertex_groups.new(name="hips")
+    gs = {sd: (obj.vertex_groups.new(name="thigh_" + sd), obj.vertex_groups.new(name="shin_" + sd))
+          for sd in ("R", "L")}
+    for v in obj.data.vertices:
+        t = (top_z - v.co.z) / max(top_z - bottom_z, 1e-6)
+        side = smoothstep(-0.05, 0.05, v.co.x)  # 1 = right
+        leg = smoothstep(0.1, 1.0, t) * leg_share
+        knee_t = smoothstep(0.55, 1.0, t)
+        gh.add([v.index], 1.0 - leg, "REPLACE")
+        both = 0.001 < side < 0.999  # on the centre line: thighs only (at most 4 bones)
+        for sd, share in (("R", side), ("L", 1.0 - side)):
+            if share * leg > 0.001:
+                shin = 0.0 if both else knee_t * 0.5
+                gs[sd][0].add([v.index], share * leg * (1.0 - shin), "REPLACE")
+                if shin > 0.0:
+                    gs[sd][1].add([v.index], share * leg * shin, "REPLACE")
+
+
+# --- Materials and UVs -----------------------------------------------------------
+
+def material(name, colour=None, tex=None):
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    m = bpy.data.materials.new(name)
+    bsdf = m.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = 0.9
+    if tex:
+        img = bpy.data.images.get(tex + ".png") or bpy.data.images.load(os.path.join(TEX, tex + ".png"))
+        node = m.node_tree.nodes.new("ShaderNodeTexImage")
+        node.image = img
+        m.node_tree.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
+    else:
+        bsdf.inputs["Base Color"].default_value = (*[c ** 2.2 for c in colour], 1.0)
+    return m
+
+
+def set_material(obj, mat):
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+
+
+def bone_frame(a, b, ref=Vector((0, 1, 0))):
+    axis = (b - a).normalized()
+    if abs(axis.dot(ref)) > 0.95:
+        ref = Vector((1, 0, 0))
+    u = (ref - axis * ref.dot(axis)).normalized()
+    w = axis.cross(u)
+    return axis, u, w
+
+
+def cyl_uv(obj, face_frames, mode):
+    """Set UVs per face corner. face_frames[poly.index] = (origin, axis, u, w,
+    scale_u, scale_v, v0) ; mode 'metric' uses arc length, 'wrap' one turn = 1."""
+    uv = obj.data.uv_layers.get("UVMap") or obj.data.uv_layers.new(name="UVMap")
+    me = obj.data
+    for poly in me.polygons:
+        fr = face_frames.get(poly.index)
+        if fr is None:
+            for li in poly.loop_indices:
+                uv.data[li].uv = (0.5, 0.5)
+            continue
+        origin, axis, u, w, su, sv, v0, kind = fr
+        angs, rads, alongs = [], [], []
+        for li in poly.loop_indices:
+            p = me.vertices[me.loops[li].vertex_index].co - origin
+            along = p.dot(axis)
+            perp = p - axis * along
+            angs.append(math.atan2(perp.dot(w), perp.dot(u)))
+            rads.append(perp.length)
+            alongs.append(along)
+        if max(angs) - min(angs) > math.pi:
+            angs = [a + math.tau if a < 0 else a for a in angs]
+        for li, a, r, al in zip(poly.loop_indices, angs, rads, alongs):
+            # Blender's UV origin is the image's bottom left: v counts down from the top here.
+            if kind == "metric":
+                uv.data[li].uv = (a * max(r, 0.01) * su, 1.0 - (al - v0) * sv)
+            else:
+                uv.data[li].uv = (0.5 + a / math.tau, 1.0 - (al - v0) * sv)
+
+
+# --- Assembly --------------------------------------------------------------------
+
+def classify_body(body, J, spec):
+    """Material slot per face and UV frames: skin, top, sleeve, bottom, sock."""
+    segs = segments(J)
+    top, bottom = spec["top"], spec["bottom"]
+    s = spec["height"] / 1.5
+    hem_z = J["pelvis"].z + (0.045 if top["kind"] != "panjabi" else 0.0) * s
+    shorts_top = J["waist"].z
+    slots = {}
+    frames = {}
+    me = body.data
+    for poly in me.polygons:
+        c = poly.center
+        bone, t, d = nearest_bone(c, segs)
+        region = "skin"
+        if bone in ("hips", "spine", "chest"):
+            if c.z > hem_z:
+                region = "top" if c.z < J["neck"].z - 0.01 * s else "skin"
+            elif bottom["kind"] in ("shorts", "sport_shorts"):
+                region = "bottom"
+        elif bone.startswith("upper_arm"):
+            if t < top["sleeve"]:
+                region = "sleeve"
+        elif bone.startswith("forearm") or bone.startswith("hand"):
+            if top["sleeve"] > 1.0 and bone.startswith("forearm") and t < (top["sleeve"] - 1.0) * 0.98:
+                region = "sleeve"
+        elif bone.startswith("thigh"):
+            if bottom["kind"] in ("shorts", "sport_shorts") and t < bottom["length"]:
+                region = "bottom"
+        elif bone.startswith("shin"):
+            if spec["feet"] == "sneakers" and t > 0.62:
+                region = "sock"
+        slots[poly.index] = region
+        a, b = segs[bone]
+        if region == "top":
+            if top["kind"] in ("jersey", "panjabi"):
+                frames[poly.index] = (Vector((0, 0, 0)), Vector((0, 0, -1)), Vector((0, 1, 0)), Vector((-1, 0, 0)),
+                                      1.0, 1.0 / (J["shoulder_R"].z - hem_z), -J["shoulder_R"].z - 0.02 * s, "wrap")
+            else:
+                frames[poly.index] = (Vector((0, 0, 0)), Vector((0, 0, -1)), Vector((0, 1, 0)), Vector((-1, 0, 0)),
+                                      1.0 / top["tile"], 1.0 / top["tile"], 0.0, "metric")
+        elif region == "sleeve":
+            axis, u, w = bone_frame(a, b)
+            if top["kind"] == "jersey":
+                length = (b - a).length * top["sleeve"]
+                frames[poly.index] = (a, axis, u, w, 1.0, 1.0 / length, 0.0, "wrap")
+            else:
+                tile = top["tile"]
+                frames[poly.index] = (a, axis, u, w, 1.0 / tile, 1.0 / tile, 0.0, "metric")
+        elif region == "bottom":
+            if bone.startswith("thigh") and bottom["kind"] == "sport_shorts":
+                out = Vector((1, 0, 0)) if bone.endswith("_R") else Vector((-1, 0, 0))
+                axis, u, w = bone_frame(a, b, out)
+                length = (b - a).length * bottom["length"]
+                frames[poly.index] = (a, axis, u, w, 1.0, 1.0 / length, -0.0, "wrap")
+            else:
+                tile = bottom.get("tile", 0.2)
+                axis, u, w = bone_frame(a, b) if bone.startswith("thigh") else \
+                    (Vector((0, 0, -1)), Vector((0, 1, 0)), Vector((-1, 0, 0)))
+                frames[poly.index] = (a if bone.startswith("thigh") else Vector(), axis, u, w,
+                                      1.0 / tile, 1.0 / tile, 0.0, "metric")
+    return slots, frames
+
+
+def build_character(name, spec):
+    clear_scene()
+    bpy.context.scene.render.fps = FPS
+    J, G = joints(spec)
+    s = spec["height"] / 1.5
+    top, bottom = spec["top"], spec["bottom"]
+    skin_m = material(name + "_skin", spec["skin"])
+    face_m = material(name + "_face", tex=spec["face"])
+    hair_m = material(name + "_hair", tex=spec["hair_tex"])
+    if top["kind"] == "jersey":
+        top_m = material(name + "_top", tex=top["tex"])
+        sleeve_m = material(name + "_sleeve", tex=top["sleeve_tex"])
+    elif top["kind"] == "panjabi":
+        top_m = material(name + "_top", tex=top["tex"])
+        sleeve_m = material(name + "_sleeve", tex=top["cloth_tex"])
+    else:
+        top_m = material(name + "_top", tex=top["tex"])
+        sleeve_m = top_m
+    bottom_m = material(name + "_bottom", tex=bottom["tex"])
+    sock_m = material(name + "_sock", (0.92, 0.91, 0.88))
+
+    body = build_body(J, G)
+    slots, frames = classify_body(body, J, spec)
+    mats = {"skin": skin_m, "top": top_m, "sleeve": sleeve_m, "bottom": bottom_m, "sock": sock_m}
+    order = ["skin", "top", "sleeve", "bottom", "sock"]
+    for k in order:
+        body.data.materials.append(mats[k])
+    for poly in body.data.polygons:
+        poly.material_index = order.index(slots[poly.index])
+    cyl_uv(body, frames, None)
+    smooth_weights(body, J)
+
+    parts = []  # (object, weight function)
+    for o in build_head(J, G, spec):
+        set_material(o, face_m if o.name.startswith("head") else skin_m)
+        parts.append(o)
+        if o.name.startswith("head"):
+            uv = o.data.uv_layers.new(name="UVMap")
+            c = J["head_c"]
+            for poly in o.data.polygons:
+                us = []
+                for li in poly.loop_indices:
+                    n = (o.data.vertices[o.data.loops[li].vertex_index].co - c).normalized()
+                    us.append((0.5 + math.atan2(n.x, n.y) / math.tau, math.acos(max(-1, min(1, n.z))) / math.pi))
+                if max(u for u, _ in us) - min(u for u, _ in us) > 0.5:
+                    us = [(u + 1.0 if u < 0.5 else u, v) for u, v in us]
+                for li, (u, v) in zip(poly.loop_indices, us):
+                    uv.data[li].uv = (u, 1.0 - v)
+        rigid_weights(o, "head")
+    hair = build_hair(J, G, spec["hair"])
+    set_material(hair, hair_m)
+    uv = hair.data.uv_layers.new(name="UVMap")
+    for poly in hair.data.polygons:
+        us = []
+        for li in poly.loop_indices:
+            n = (hair.data.vertices[hair.data.loops[li].vertex_index].co - J["head_c"]).normalized()
+            us.append([(0.5 + math.atan2(n.x, n.y) / math.tau) * 3.0, math.acos(max(-1, min(1, n.z))) / math.pi * 2])
+        if max(u for u, _ in us) - min(u for u, _ in us) > 1.5:
+            us = [(u + 3.0 if u < 1.5 else u, v) for u, v in us]
+        for li, (u, v) in zip(poly.loop_indices, us):
+            uv.data[li].uv = (u, 1.0 - v)
+    rigid_weights(hair, "head")
+    parts.append(hair)
+
+    def metric_tube_uv(o, tile, centre=Vector()):
+        fr = {p.index: (centre, Vector((0, 0, -1)), Vector((0, 1, 0)), Vector((-1, 0, 0)),
+                        1.0 / tile, 1.0 / tile, 0.0, "metric") for p in o.data.polygons}
+        cyl_uv(o, fr, None)
+
+    # Sleeve hems, shirt hem, shorts hems.
+    if top["sleeve"] < 1.0:
+        for sd in ("R", "L"):
+            o = limb_ring(J, "shoulder_" + sd, "elbow_" + sd, top["sleeve"] - 0.03,
+                          G["upper_arm"] * 1.2, 0.025 * s, "sleeve_hem")
+            set_material(o, sleeve_m)
+            fr = {}
+            a, b = J["shoulder_" + sd], J["elbow_" + sd]
+            axis, u, w = bone_frame(a, b)
+            for p in o.data.polygons:
+                if top["kind"] == "jersey":
+                    fr[p.index] = (a, axis, u, w, 1.0, 1.0 / ((b - a).length * top["sleeve"]), 0.0, "wrap")
+                else:
+                    fr[p.index] = (a, axis, u, w, 1.0 / top["tile"], 1.0 / top["tile"], 0.0, "metric")
+            cyl_uv(o, fr, None)
+            rigid_weights(o, "upper_arm_" + sd)
+            parts.append(o)
+    else:
+        for sd in ("R", "L"):
+            o = limb_ring(J, "elbow_" + sd, "wrist_" + sd, 0.9, G["wrist"] * 1.45, 0.035 * s, "cuff")
+            set_material(o, sleeve_m)
+            metric_tube_uv(o, top["tile"], J["elbow_" + sd])
+            rigid_weights(o, "forearm_" + sd)
+            parts.append(o)
+    hem_z = J["pelvis"].z + (0.045 if top["kind"] != "panjabi" else 0.0) * s
+    if top["kind"] in ("shirt", "jersey"):
+        px, py = G["pelvis"]
+        o = tube("shirt_hem", [(Vector((0, 0, hem_z + 0.03 * s)), px * 1.02, py * 1.08),
+                               (Vector((0, 0, hem_z - 0.005 * s)), px * 1.12, py * 1.2)], segments=24)
+        set_material(o, top_m)
+        if top["kind"] == "jersey":
+            fr = {p.index: (Vector(), Vector((0, 0, -1)), Vector((0, 1, 0)), Vector((-1, 0, 0)), 1.0,
+                            1.0 / (J["shoulder_R"].z - hem_z), -J["shoulder_R"].z - 0.02 * s, "wrap")
+                  for p in o.data.polygons}
+            cyl_uv(o, fr, None)
+        else:
+            metric_tube_uv(o, top["tile"])
+        smooth_weights(o, J, allowed=("hips", "spine"))
+        parts.append(o)
+    if bottom["kind"] in ("shorts", "sport_shorts"):
+        for sd in ("R", "L"):
+            o = limb_ring(J, "hip_" + sd, "knee_" + sd, bottom["length"] - 0.03,
+                          G["thigh"] * (1.16 if bottom["kind"] == "shorts" else 1.12), 0.03 * s, "shorts_hem")
+            set_material(o, bottom_m)
+            a, b = J["hip_" + sd], J["knee_" + sd]
+            if bottom["kind"] == "sport_shorts":
+                out = Vector((1, 0, 0)) if sd == "R" else Vector((-1, 0, 0))
+                axis, u, w = bone_frame(a, b, out)
+                fr = {p.index: (a, axis, u, w, 1.0, 1.0 / ((b - a).length * bottom["length"]), 0.0, "wrap")
+                      for p in o.data.polygons}
+                cyl_uv(o, fr, None)
+            else:
+                metric_tube_uv(o, bottom["tile"], a)
+            rigid_weights(o, "thigh_" + sd)
+            parts.append(o)
+    if bottom["kind"] == "lungi":
+        top_z = J["waist"].z - 0.01 * s
+        bot_z = J["ankle_R"].z + 0.02 * s
+        o = build_skirt(J, G, spec, top_z, bot_z, (G["waist"][0] * 1.04, G["waist"][1] * 1.04),
+                        (0.2 * s, 0.16 * s), 9, "lungi")
+        set_material(o, bottom_m)
+        metric_tube_uv(o, bottom["tile"])
+        skirt_weights(o, J, top_z, bot_z, 0.55)
+        parts.append(o)
+    if top["kind"] == "panjabi":
+        top_z = J["waist"].z + 0.02 * s
+        bot_z = J["knee_R"].z - 0.01 * s
+        o = build_skirt(J, G, spec, top_z, bot_z, (G["waist"][0] * 1.04, G["waist"][1] * 1.04),
+                        (G["pelvis"][0] * 1.25, G["pelvis"][1] * 1.2), 6, "panjabi_skirt")
+        set_material(o, sleeve_m)
+        metric_tube_uv(o, top["tile"])
+        skirt_weights(o, J, top_z, bot_z, 0.4)
+        parts.append(o)
+    if spec.get("gamcha"):
+        gm = material(name + "_gamcha", tex=spec["gamcha"])
+        for o in build_gamcha(J, G, spec):
+            set_material(o, gm)
+            fr = {p.index: (Vector(), Vector((0, 0, -1)), Vector((0, 1, 0)), Vector((-1, 0, 0)),
+                            1.0 / 0.12, 1.0 / 0.12, 0.0, "metric") for p in o.data.polygons}
+            cyl_uv(o, fr, None)
+            if o.name.startswith("gamcha_loop"):
+                smooth_weights(o, J, allowed=("chest", "neck"), blend=0.08)
+            else:
+                rigid_weights(o, "chest")
+            parts.append(o)
+    if spec["feet"] in ("sneakers", "sandals"):
+        if spec["feet"] == "sneakers":
+            upper = material(name + "_shoe", tex="sneaker_top")
+            sole = material(name + "_sole", (0.62, 0.6, 0.58))
+        else:
+            upper = material(name + "_shoe", (0.36, 0.22, 0.14))
+            sole = material(name + "_sole", (0.28, 0.17, 0.11))
+        for o, bone in build_shoes(J, G, spec, spec["feet"]):
+            o.data.materials.append(upper)
+            o.data.materials.append(sole)
+            uv = o.data.uv_layers.new(name="UVMap")
+            xs = [v.co.x for v in o.data.vertices]
+            ys = [v.co.y for v in o.data.vertices]
+            for p in o.data.polygons:
+                p.material_index = 1 if p.center.z < 0.012 * s and spec["feet"] == "sneakers" else 0
+                for li in p.loop_indices:
+                    co = o.data.vertices[o.data.loops[li].vertex_index].co
+                    uv.data[li].uv = ((co.x - min(xs)) / (max(xs) - min(xs) + 1e-6),
+                                      1.0 - (co.y - min(ys)) / (max(ys) - min(ys) + 1e-6))
+            rigid_weights(o, bone)
+            parts.append(o)
+    if spec.get("glasses"):
+        gm = material(name + "_glasses", (0.12, 0.1, 0.1))
+        for o in build_glasses(J, G, spec):
+            set_material(o, gm)
+            rigid_weights(o, "head")
+            parts.append(o)
+
+    # Join everything into the body (one skinned mesh, one surface per material).
+    for o in parts:
+        if not o.data.uv_layers:
+            o.data.uv_layers.new(name="UVMap")
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in parts:
+        o.select_set(True)
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+    body.name = name + "_mesh"
+
+    arm = build_armature(name, J)
+    body.parent = arm
+    mod = body.modifiers.new("Armature", "ARMATURE")
+    mod.object = arm
+    make_actions(arm, J)
+    return arm, body
+
+
+# --- Animation -------------------------------------------------------------------
+
+def bone_axes(arm):
+    """Per bone: rest orientation (armature space) and the named rotation axes."""
+    out = {}
+    for b in arm.data.bones:
+        d = (b.tail_local - b.head_local).normalized()
+        flex = d.cross(Vector((0, 1, 0)))
+        if flex.length < 1e-3:
+            flex = Vector((1, 0, 0))
+        flex.normalize()
+        side = -1.0 if b.name.endswith("_L") else 1.0
+        if b.name.startswith(("upper_arm", "forearm", "hand", "thigh", "shin", "foot")):
+            abduct = Vector((0, -side, 0))
+        else:
+            abduct = Vector((0, 1, 0))  # side bend toward the character's right
+        out[b.name] = dict(rest=b.matrix_local.to_quaternion(), F=flex, A=abduct, T=d)
+    return out
+
+
+def pose_quat(axes, rots):
+    q = Quaternion()
+    for ax, deg in rots:
+        q = Quaternion(axes[ax], math.radians(deg)) @ q
+    return q
+
+
+def key_pose(arm, axes, pose, frame, last):
+    for b in arm.pose.bones:
+        rots = pose.get(b.name, [])
+        world = pose_quat(axes[b.name], rots)
+        rest = axes[b.name]["rest"]
+        q = rest.inverted() @ world @ rest
+        prev = last.get(b.name)
+        if prev is not None and prev.dot(q) < 0:
+            q.negate()
+        last[b.name] = q
+        b.rotation_mode = "QUATERNION"
+        b.rotation_quaternion = q
+        b.keyframe_insert("rotation_quaternion", frame=frame)
+    hips = arm.pose.bones["hips"]
+    loc = Vector(pose.get("_loc", (0, 0, 0)))
+    hips.location = axes["hips"]["rest"].inverted() @ loc
+    hips.keyframe_insert("location", frame=frame)
+
+
+def P(**bones):
+    """Pose from keyword args: bone=[(axis, deg), ...]; '_R'/'_L' suffixes, or
+    'arm'/'forearm'/... without a suffix for both sides. loc=(x, y, z)."""
+    pose = {}
+    for k, v in bones.items():
+        if k == "loc":
+            pose["_loc"] = v
+        elif k.endswith(("_R", "_L")) or k in ("hips", "spine", "chest", "neck", "head"):
+            pose[k] = v
+        else:
+            pose[k + "_R"] = v
+            pose[k + "_L"] = v
+    return pose
+
+
+def mirror(pose):
+    out = {}
+    for k, v in pose.items():
+        if k.endswith("_R"):
+            out[k[:-2] + "_L"] = v
+        elif k.endswith("_L"):
+            out[k[:-2] + "_R"] = v
+        elif k in ("hips", "spine", "chest", "neck", "head"):
+            out[k] = [(a, -d if a in ("T", "A") else d) for a, d in v]
+        else:
+            out[k] = v
+    return out
+
+
+ARMS_DOWN = [("F", 5), ("A", -37)]
+
+
+def anims():
+    idle0 = P(upper_arm=ARMS_DOWN, forearm=[("F", 12)], chest=[("F", -1)], loc=(0, 0, 0))
+    idle1 = P(upper_arm=[("F", 7), ("A", -36)], forearm=[("F", 14)], chest=[("F", -3)], head=[("T", 3)],
+              loc=(0, 0, -0.004))
+    walk0 = P(thigh_R=[("F", 24)], shin_R=[("F", -4)], foot_R=[("F", 6)],
+              thigh_L=[("F", -18)], shin_L=[("F", -14)], foot_L=[("F", -8)],
+              upper_arm_R=[("F", -16), ("A", -37)], upper_arm_L=[("F", 22), ("A", -37)],
+              forearm_R=[("F", 14)], forearm_L=[("F", 26)], hips=[("T", 5)], chest=[("T", -8)],
+              loc=(0, 0, -0.018))
+    walk1 = P(thigh_R=[("F", 2)], shin_R=[("F", -6)], thigh_L=[("F", 12)], shin_L=[("F", -55)], foot_L=[("F", 10)],
+              upper_arm=[("F", 3), ("A", -37)], forearm=[("F", 18)], loc=(0, 0, 0.008))
+    run0 = P(thigh_R=[("F", 48)], shin_R=[("F", -22)], foot_R=[("F", 8)],
+             thigh_L=[("F", -26)], shin_L=[("F", -70)], foot_L=[("F", -20)],
+             upper_arm_R=[("F", -42), ("A", -30)], upper_arm_L=[("F", 50), ("A", -30)],
+             forearm=[("F", 85)], spine=[("F", 12)], hips=[("T", 8)], chest=[("T", -12)], loc=(0, 0, -0.025))
+    run1 = P(thigh_R=[("F", 22)], shin_R=[("F", -35)], thigh_L=[("F", 8)], shin_L=[("F", -105)],
+             upper_arm=[("F", 4), ("A", -30)], forearm=[("F", 85)], spine=[("F", 12)], loc=(0, 0, 0.035))
+    pull0 = P(upper_arm=[("F", 118), ("A", -28)], forearm=[("F", 35)], spine=[("F", -3)],
+              thigh=[("F", 4)], shin=[("F", -6)], loc=(0, 0, 0))
+    pull1 = P(upper_arm=[("F", 68), ("A", -32)], forearm=[("F", 88)], spine=[("F", -10)], head=[("F", 6)],
+              thigh=[("F", 14)], shin=[("F", -24)], loc=(0, 0, -0.018))
+    hold0 = P(upper_arm_R=[("F", 72), ("A", -22)], forearm_R=[("F", 38)],
+              upper_arm_L=[("F", 28), ("A", -30)], forearm_L=[("F", 82)], hand_L=[("F", -10)],
+              spine=[("F", -3)], thigh_R=[("F", 7)], thigh_L=[("F", -7)], shin_L=[("F", -4)], loc=(0, 0, 0))
+    hold1 = P(upper_arm_R=[("F", 74), ("A", -22)], forearm_R=[("F", 40)],
+              upper_arm_L=[("F", 30), ("A", -30)], forearm_L=[("F", 84)], hand_L=[("F", -10)],
+              spine=[("F", -4)], chest=[("F", -2)], thigh_R=[("F", 7)], thigh_L=[("F", -7)], shin_L=[("F", -4)],
+              loc=(0, 0, -0.004))
+    kite0 = P(upper_arm=[("F", 72), ("A", -24)], forearm=[("F", 30)], spine=[("F", 6)], loc=(0, 0, 0))
+    kite1 = P(upper_arm=[("F", 75), ("A", -24)], forearm=[("F", 32)], spine=[("F", 5)], chest=[("F", -2)],
+              loc=(0, 0, -0.004))
+    high0 = P(upper_arm=[("F", 150), ("A", -14)], forearm=[("F", 14)], spine=[("F", -4)], head=[("F", -10)],
+              loc=(0, 0, 0))
+    high1 = P(upper_arm=[("F", 152), ("A", -14)], forearm=[("F", 16)], spine=[("F", -5)], head=[("F", -12)],
+              loc=(0, 0, -0.004))
+    launch1 = P(upper_arm=[("F", 112), ("A", -22)], forearm=[("F", 20)], spine=[("F", -6)], loc=(0, 0, 0.01))
+    launch2 = P(upper_arm=[("F", 145), ("A", -18)], forearm=[("F", 4)], spine=[("F", -9)], head=[("F", -12)],
+                loc=(0, 0, 0.02))
+    launch3 = P(upper_arm=[("F", 60), ("A", -28)], forearm=[("F", 30)], spine=[("F", -2)], loc=(0, 0, 0))
+    cheer0 = P(upper_arm=[("F", 165), ("A", 12)], forearm=[("F", 12)], thigh=[("F", 22)], shin=[("F", -42)],
+               foot=[("F", 14)], spine=[("F", 6)], loc=(0, 0, -0.06))
+    cheer1 = P(upper_arm=[("F", 175), ("A", 20)], forearm=[("F", 6)], thigh=[("F", 4)], shin=[("F", -10)],
+               foot=[("F", -12)], spine=[("F", -6)], head=[("F", -10)], loc=(0, 0, 0.1))
+    cheer2 = P(upper_arm=[("F", 172), ("A", 16)], forearm=[("F", 8)], thigh=[("F", 8)], shin=[("F", -16)],
+               spine=[("F", -4)], loc=(0, 0, 0.06))
+    sad0 = P(upper_arm=[("F", 4), ("A", -40)], forearm=[("F", 8)], spine=[("F", 8)], chest=[("F", 10)],
+             neck=[("F", 8)], head=[("F", 26)], loc=(0, 0, -0.01))
+    sad1 = P(upper_arm=[("F", 6), ("A", -40)], forearm=[("F", 10)], spine=[("F", 9), ("A", 2)], chest=[("F", 11)],
+             neck=[("F", 8)], head=[("F", 30), ("T", 6)], loc=(0, 0, -0.014))
+    return {
+        # name: (keys [(frame, pose)], loop)
+        "idle": ([(0, idle0), (30, idle1), (60, idle0)], True),
+        "walk": ([(0, walk0), (8, walk1), (15, mirror(walk0)), (23, mirror(walk1)), (30, walk0)], True),
+        "run": ([(0, run0), (5, run1), (10, mirror(run0)), (15, mirror(run1)), (20, run0)], True),
+        "pull": ([(0, pull0), (12, pull1), (24, pull0)], True),
+        "hold_line": ([(0, hold0), (40, hold1), (80, hold0)], True),
+        "hold_kite": ([(0, kite0), (40, kite1), (80, kite0)], True),
+        "hold_high": ([(0, high0), (40, high1), (80, high0)], True),
+        "launch": ([(0, kite0), (6, launch1), (12, launch2), (24, launch3)], False),
+        "cheer": ([(0, cheer0), (8, cheer1), (15, cheer0), (22, cheer2), (30, cheer0)], True),
+        "sad": ([(0, sad0), (45, sad1), (90, sad0)], True),
+    }
+
+
+def make_actions(arm, J):
+    axes = bone_axes(arm)
+    arm.animation_data_create()
+    for name, (keys, loop) in anims().items():
+        act = bpy.data.actions.new(name)
+        act.use_fake_user = True
+        arm.animation_data.action = act
+        last = {}
+        for frame, pose in keys:
+            key_pose(arm, axes, pose, frame, last)
+        act.use_frame_range = True
+        act.frame_start = keys[0][0]
+        act.frame_end = keys[-1][0] - (1 if loop else 0)
+        act.use_cyclic = loop
+        track = arm.animation_data.nla_tracks.new()
+        track.name = name
+        track.strips.new(name, keys[0][0], act)
+        track.mute = True
+    arm.animation_data.action = None
+    for b in arm.pose.bones:
+        b.rotation_quaternion = Quaternion()
+        b.location = Vector()
+
+
+# --- Export and preview ------------------------------------------------------------
+
+def export(name, arm, body):
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    path = os.path.join(OUT, name + ".gltf")
+    bpy.ops.export_scene.gltf(
+        filepath=path, export_format="GLTF_SEPARATE", export_texture_dir="textures",
+        use_selection=True, export_yup=True, export_apply=False, export_skins=True,
+        export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True,
+        export_frame_range=False, export_anim_single_armature=True, export_materials="EXPORT",
+        export_image_format="AUTO", export_cameras=False, export_lights=False)
+    print("exported", path)
+
+
+def preview(name, arm, body, out_dir):
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.color_type = "TEXTURE"
+    scene.render.resolution_x = 900
+    scene.render.resolution_y = 700
+    scene.render.film_transparent = False
+    world = bpy.data.worlds.new("w") if not scene.world else scene.world
+    scene.world = world
+    cam_data = bpy.data.cameras.new("cam")
+    cam = new_object("cam", cam_data)
+    scene.camera = cam
+    cam_data.lens = 60
+    h = max(v.co.z for v in body.data.vertices)
+    os.makedirs(out_dir, exist_ok=True)
+    poses = [("rest", None, 0), ("idle", "idle", 0), ("walk", "walk", 0), ("hold_line", "hold_line", 0),
+             ("pull", "pull", 12), ("cheer", "cheer", 8), ("sad", "sad", 45), ("hold_high", "hold_high", 0)]
+    for label, act, frame in poses:
+        arm.animation_data.action = bpy.data.actions[act] if act else None
+        if not act:
+            for b in arm.pose.bones:
+                b.rotation_quaternion = Quaternion()
+        scene.frame_set(frame)
+        for view, loc in (("front", (0.9, 3.4, h * 0.55)), ("side", (3.4, 0.6, h * 0.55))):
+            cam.location = Vector(loc)
+            d = Vector((0, 0, h * 0.5)) - cam.location
+            cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+            scene.render.filepath = os.path.join(out_dir, "%s_%s_%s.png" % (name, label, view))
+            bpy.ops.render.render(write_still=True)
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    preview_dir = None
+    if "--preview" in argv:
+        i = argv.index("--preview")
+        preview_dir = argv[i + 1]
+        argv = argv[:i] + argv[i + 2:]
+    names = argv or list(SPECS)
+    os.makedirs(OUT, exist_ok=True)
+    for name in names:
+        arm, body = build_character(name, SPECS[name])
+        export(name, arm, body)
+        if preview_dir:
+            preview(name, arm, body, preview_dir)
+
+
+main()

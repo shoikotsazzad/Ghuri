@@ -23,5 +23,11 @@ built in code (`src/world/props/tree_prop.gd`). `assets/textures/noise_rgb.png` 
 noise from `tools/textures/make_noise.py`. Stones and grass tufts are built in code
 (`src/world/props/scatter_prop.gd`).
 
+The four characters in `assets/characters/` (main boy, helper boy, rival kid, neighbour uncle)
+are original: modelled, rigged and animated by `tools/blender/make_characters.py` in Blender.
+Their outfit, face and hair textures are original flat paintings made by
+`tools/blender/paint_outfits.py` (no photos, no third-party art). The "7" on the rival's jersey
+is drawn with Bebas Neue (SIL OFL 1.1, listed above).
+
 All other visuals are procedural geometry made in code. Sound effects are
 synthesised at runtime (`src/core/sfx.gd`). No recorded audio files.
