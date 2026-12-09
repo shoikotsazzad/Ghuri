@@ -10,9 +10,12 @@
 [ext_resource type="Resource" path="res://tuning/line_rival.tres" id="8_linerival"]
 [ext_resource type="Script" path="res://src/combat/cut_manager.gd" id="9_cut"]
 [ext_resource type="Resource" path="res://tuning/cut.tres" id="10_cutset"]
+[ext_resource type="Resource" path="res://tuning/match.tres" id="11_matchset"]
+[ext_resource type="PackedScene" path="res://src/ui/hud.tscn" id="12_hud"]
 
 [node name="Match" type="Node3D"]
 script = ExtResource("1_match")
+settings = ExtResource("11_matchset")
 
 [node name="Wind" type="Node" parent="."]
 script = ExtResource("2_wind")
@@ -47,3 +50,5 @@ line_color = Color(0.12, 0.2, 0.55, 1)
 [node name="CutManager" type="Node3D" parent="."]
 script = ExtResource("9_cut")
 settings = ExtResource("10_cutset")
+
+[node name="HUD" parent="." instance=ExtResource("12_hud")]

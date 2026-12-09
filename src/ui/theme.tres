@@ -52,6 +52,27 @@ corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 
+[sub_resource type="StyleBoxFlat" id="bar_tension"]
+bg_color = Color(1, 0.72, 0.2, 0.95)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="bar_player"]
+bg_color = Color(0.92, 0.22, 0.2, 0.95)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="bar_rival"]
+bg_color = Color(0.3, 0.52, 0.95, 0.95)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
 [resource]
 default_font = ExtResource("1_roboto")
 default_font_size = 20
@@ -81,3 +102,36 @@ TitleLabel/colors/font_outline_color = Color(0.12, 0.05, 0.02, 0.85)
 TitleLabel/constants/outline_size = 8
 TitleLabel/font_sizes/font_size = 72
 TitleLabel/fonts/font = ExtResource("2_bebas")
+BannerLabel/base_type = &"Label"
+BannerLabel/colors/font_color = Color(1, 0.97, 0.88, 1)
+BannerLabel/colors/font_outline_color = Color(0.1, 0.04, 0.02, 0.9)
+BannerLabel/constants/outline_size = 12
+BannerLabel/font_sizes/font_size = 120
+BannerLabel/fonts/font = ExtResource("2_bebas")
+HudSmall/base_type = &"Label"
+HudSmall/colors/font_color = Color(1, 1, 1, 0.85)
+HudSmall/colors/font_outline_color = Color(0, 0, 0, 0.75)
+HudSmall/constants/outline_size = 4
+HudSmall/font_sizes/font_size = 16
+HudSmall/fonts/font = ExtResource("1_roboto")
+PlayerHealthBar/base_type = &"ProgressBar"
+PlayerHealthBar/styles/background = SubResource("bar_bg")
+PlayerHealthBar/styles/fill = SubResource("bar_player")
+RivalHealthBar/base_type = &"ProgressBar"
+RivalHealthBar/styles/background = SubResource("bar_bg")
+RivalHealthBar/styles/fill = SubResource("bar_rival")
+ScoreLabel/base_type = &"Label"
+ScoreLabel/colors/font_color = Color(1, 0.97, 0.9, 1)
+ScoreLabel/colors/font_outline_color = Color(0.1, 0.04, 0.02, 0.85)
+ScoreLabel/constants/outline_size = 6
+ScoreLabel/font_sizes/font_size = 44
+ScoreLabel/fonts/font = ExtResource("2_bebas")
+TensionBar/base_type = &"ProgressBar"
+TensionBar/styles/background = SubResource("bar_bg")
+TensionBar/styles/fill = SubResource("bar_tension")
+TimerLabel/base_type = &"Label"
+TimerLabel/colors/font_color = Color(1, 0.97, 0.9, 1)
+TimerLabel/colors/font_outline_color = Color(0.1, 0.04, 0.02, 0.85)
+TimerLabel/constants/outline_size = 7
+TimerLabel/font_sizes/font_size = 64
+TimerLabel/fonts/font = ExtResource("2_bebas")

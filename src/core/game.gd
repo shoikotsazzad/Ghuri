@@ -91,6 +91,10 @@ func _save_screenshot(file_name: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	DirAccess.make_dir_recursive_absolute(_screenshot_dir)
+	# Keep Godot from importing screenshots saved inside the project.
+	var ignore := _screenshot_dir.path_join(".gdignore")
+	if not FileAccess.file_exists(ignore):
+		FileAccess.open(ignore, FileAccess.WRITE)
 	var image := get_viewport().get_texture().get_image()
 	var path := _screenshot_dir.path_join(file_name)
 	var err := image.save_png(path)

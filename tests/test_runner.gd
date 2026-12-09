@@ -34,6 +34,8 @@ func _ready() -> void:
 			await test_cut()
 		"ai":
 			await test_ai()
+		"match":
+			await test_match()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -584,4 +586,61 @@ func test_ai() -> void:
 	print("  -> %s cut after %.1f s (crashes %d)" % [who2, res2["time"], res2["crashes"]])
 	_check(res2["victim"] != null, "ai vs ai: someone gets cut within 90 s (%.1f s)" % res2["time"])
 	_check(res2["crashes"] <= 2, "ai vs ai: few crashes (crashes=%d)" % res2["crashes"])
+
+
+func test_match() -> void:
+	var scene := load("res://src/match/match.tscn") as PackedScene
+	for id in ["rooftop", "field"]:
+		print("-- match: full match on %s, both kites flown by the AI (--autopilot)" % id)
+		if _world:
+			_world.queue_free()
+			_world = null
+			await get_tree().physics_frame
+		Game.selected_location = id
+		Game.autopilot = true
+		var m := scene.instantiate() as Match
+		add_child(m)
+		var cuts_seen: Array[int] = [0, 0]  # player, rival (arrays: lambdas capture by value)
+		var crashes: Array[int] = [0]
+		m.scored.connect(func(att: Flyer, _v: Flyer) -> void:
+			cuts_seen[0 if att == m.player else 1] += 1)
+		m.kite_crashed.connect(func(_f: Flyer) -> void: crashes[0] += 1)
+		await get_tree().physics_frame
+		var locked := not m.player.controls_enabled and not m.rival.controls_enabled and not m.cuts.enabled
+		_check(m.phase == Match.Phase.COUNTDOWN and locked, "match (%s): countdown locks controls and cutting" % id)
+		var dt := 1.0 / Engine.physics_ticks_per_second
+		var t := 0.0
+		var finite := true
+		var playing_seen := false
+		while m.phase != Match.Phase.FINISHED and t < m.settings.duration + m.settings.countdown + 10.0:
+			await get_tree().physics_frame
+			t += dt
+			playing_seen = playing_seen or m.phase == Match.Phase.PLAYING
+			if int(t / dt) % 600 == 0:
+				print("  t=%5.1f clock=%5.1f score %d-%d phase=%s" % [t, m.time_left, m.player_cuts, m.rival_cuts,
+					Match.Phase.keys()[m.phase]])
+			for f in [m.player, m.rival]:
+				var fl := f as Flyer
+				if fl.has_kite_in_air() and not fl.kite.global_position.is_finite():
+					finite = false
+		var result_name: String = Match.Result.keys()[m.result]
+		print("  finished at t=%.1f s: %d-%d %s (crashes %d)" % [t, m.player_cuts, m.rival_cuts, result_name, crashes[0]])
+		var by_score := m.settings.cuts_to_win > 0 and maxi(m.player_cuts, m.rival_cuts) >= m.settings.cuts_to_win
+		_check(playing_seen, "match (%s): the fight starts after the countdown" % id)
+		_check(m.phase == Match.Phase.FINISHED, "match (%s): the match finishes" % id)
+		_check(by_score or m.time_left <= 0.0, "match (%s): it ends on time or on %d cuts" % [id, m.settings.cuts_to_win])
+		_check(m.player_cuts == cuts_seen[0] and m.rival_cuts == cuts_seen[1], "match (%s): score matches the cuts" % id)
+		var want := Match.Result.DRAW
+		if m.player_cuts > m.rival_cuts:
+			want = Match.Result.PLAYER_WIN
+		elif m.rival_cuts > m.player_cuts:
+			want = Match.Result.RIVAL_WIN
+		_check(m.result == want, "match (%s): result matches the score (%s)" % [id, result_name])
+		_check(m.player_cuts + m.rival_cuts >= 1, "match (%s): at least one cut happens" % id)
+		_check(finite, "match (%s): kite states stay finite" % id)
+		_check(not m.player.controls_enabled and not m.cuts.enabled, "match (%s): controls lock at the end" % id)
+		m.queue_free()
+		Engine.time_scale = 1.0
+		await get_tree().physics_frame
+	Game.autopilot = false
 

@@ -109,6 +109,21 @@ final art, music.
   - APPROACH: sweep the kite across the other line, back and forth, so its own line hooks over.
   - ENGAGED: press into the other line and pull. When losing badly, let line out instead (dheel).
   - RECOVER: the kite is too low, so climb. Danger and safe heights scale with line length.
+- **Match** (`src/match/match.gd`, rules in `tuning/match.tres`):
+  - It runs in three phases: COUNTDOWN (kites up, controls and cutting locked), PLAYING and
+    FINISHED.
+  - The 2-minute clock keeps running through cuts and respawns. A cut scores for the attacker,
+    and the victim gets a new kite after `respawn_delay`. Crashes don't score, only lose time.
+  - First to `cuts_to_win` (3) wins straight away. Otherwise the most cuts at time-up wins, and
+    equal is a draw.
+  - By default a new kite also renews the survivor's worn line, so every duel starts even.
+  - It emits `phase_changed`, `scored`, `kite_crashed` and `kite_relaunched`.
+- **HUD** (`src/ui/hud.tscn`):
+  - It shows the clock, score, line out, tension, both line healths, wind (arrow relative to
+    the camera), and banners for countdown, FIGHT, CUT, CRASHED and the result.
+  - "LINES CROSSED - PULL!" shows while you're hooked.
+  - Control hints are read from the Input Map.
+  - It finds its parent Match itself and only reads it.
 - **Layout matters.** Flyers stand side by side across the wind (18–22 m apart). From the side,
   only the outer part of the other line is inside your window. Much further apart and nobody
   can reach anybody.
@@ -133,7 +148,7 @@ final art, music.
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=field
 # Dev: cut the rival's line after N seconds (to check cut effects)
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --debug-cut=4
-# Headless tests (physics sims, faster than real time): flight, line, cut, ai
+# Headless tests (physics sims, faster than real time): flight, line, cut, ai, match
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test
 # One test with options (--verbose, --seed=N, --ai-debug):

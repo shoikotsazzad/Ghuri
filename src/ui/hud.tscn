@@ -1,0 +1,266 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/hud.gd" id="1_hud"]
+[ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
+[ext_resource type="Script" path="res://src/ui/wind_arrow.gd" id="3_arrow"]
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+
+[node name="Top" type="HBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -330.0
+offset_top = 6.0
+offset_right = 330.0
+offset_bottom = 86.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 26
+alignment = 1
+
+[node name="PlayerScore" type="Label" parent="Root/Top"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_type_variation = &"ScoreLabel"
+text = "YOU  0"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Clock" type="Label" parent="Root/Top"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+theme_type_variation = &"TimerLabel"
+text = "2:00"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RivalScore" type="Label" parent="Root/Top"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_type_variation = &"ScoreLabel"
+text = "0  RIVAL"
+vertical_alignment = 1
+
+[node name="BannerBox" type="VBoxContainer" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.36
+anchor_right = 0.5
+anchor_bottom = 0.36
+offset_left = -560.0
+offset_top = -90.0
+offset_right = 560.0
+offset_bottom = 110.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+alignment = 1
+
+[node name="Banner" type="Label" parent="Root/BannerBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"BannerLabel"
+text = "FIGHT!"
+horizontal_alignment = 1
+
+[node name="SubBanner" type="Label" parent="Root/BannerBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HudLabel"
+text = "Cross their line, then pull to cut"
+horizontal_alignment = 1
+
+[node name="WindPanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 196.0
+offset_bottom = 80.0
+mouse_filter = 2
+theme_type_variation = &"HudPanel"
+
+[node name="Row" type="HBoxContainer" parent="Root/WindPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="WindArrow" type="Control" parent="Root/WindPanel/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("3_arrow")
+
+[node name="WindLabel" type="Label" parent="Root/WindPanel/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HudLabel"
+text = "Wind 7 m/s"
+vertical_alignment = 1
+
+[node name="RivalPanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -276.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 104.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_type_variation = &"HudPanel"
+
+[node name="Col" type="VBoxContainer" parent="Root/RivalPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="Root/RivalPanel/Col"]
+layout_mode = 2
+theme_type_variation = &"HudSmall"
+text = "RIVAL LINE"
+
+[node name="RivalHealthBar" type="ProgressBar" parent="Root/RivalPanel/Col"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(228, 14)
+layout_mode = 2
+theme_type_variation = &"RivalHealthBar"
+max_value = 1.0
+step = 0.001
+value = 1.0
+show_percentage = false
+
+[node name="RivalStatus" type="Label" parent="Root/RivalPanel/Col"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HudSmall"
+text = "Watching"
+
+[node name="PlayerPanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -150.0
+offset_right = 300.0
+offset_bottom = -16.0
+grow_vertical = 0
+mouse_filter = 2
+theme_type_variation = &"HudPanel"
+
+[node name="Col" type="VBoxContainer" parent="Root/PlayerPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="LineLength" type="Label" parent="Root/PlayerPanel/Col"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HudLabel"
+text = "Line out: 40 m"
+
+[node name="TensionTitle" type="Label" parent="Root/PlayerPanel/Col"]
+layout_mode = 2
+theme_type_variation = &"HudSmall"
+text = "Tension"
+
+[node name="TensionBar" type="ProgressBar" parent="Root/PlayerPanel/Col"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(252, 12)
+layout_mode = 2
+theme_type_variation = &"TensionBar"
+max_value = 1.0
+step = 0.001
+show_percentage = false
+
+[node name="HealthTitle" type="Label" parent="Root/PlayerPanel/Col"]
+layout_mode = 2
+theme_type_variation = &"HudSmall"
+text = "Your line"
+
+[node name="HealthBar" type="ProgressBar" parent="Root/PlayerPanel/Col"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(252, 14)
+layout_mode = 2
+theme_type_variation = &"PlayerHealthBar"
+max_value = 1.0
+step = 0.001
+value = 1.0
+show_percentage = false
+
+[node name="Crossed" type="Label" parent="Root"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -320.0
+offset_top = -150.0
+offset_right = 320.0
+offset_bottom = -96.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_type_variation = &"ScoreLabel"
+text = "LINES CROSSED - PULL!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Status" type="Label" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -320.0
+offset_top = -92.0
+offset_right = 320.0
+offset_bottom = -60.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_type_variation = &"HudLabel"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Hints" type="Label" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -900.0
+offset_top = -40.0
+offset_right = -18.0
+offset_bottom = -14.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_type_variation = &"HudSmall"
+text = "Space: pull"
+horizontal_alignment = 2
+vertical_alignment = 1
