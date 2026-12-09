@@ -17,6 +17,9 @@ signal contact_ended(a: Flyer, b: Flyer)
 var enabled := true
 ## Visual and audio effects (sparks, sound, slow motion). Tests turn these off.
 var effects_enabled := true
+## Sounds play only with a real audio device. Headless runs (tests) skip them: the
+## dummy driver never releases stopped playbacks, which shows up as leaks at exit.
+var sound_enabled := DisplayServer.get_name() != "headless"
 ## Print contact start/end events (for tuning).
 var log_events := false
 
@@ -79,6 +82,14 @@ func _ready() -> void:
 	_snap_player.stream = Sfx.snap()
 	_snap_player.unit_size = 40.0
 	add_child(_snap_player)
+
+
+func _exit_tree() -> void:
+	# Stop sounds before the tree goes away, so no playback outlives its player.
+	if _saw_player:
+		_saw_player.stop()
+	if _snap_player:
+		_snap_player.stop()
 
 
 func register(flyer: Flyer) -> void:
@@ -291,7 +302,8 @@ func _cut(victim: Flyer, attacker: Flyer, seg: int) -> void:
 		_burst.restart()
 		_snap_player.global_position = point
 		_snap_player.volume_db = settings.snap_volume_db
-		_snap_player.play()
+		if sound_enabled:
+			_snap_player.play()
 		if settings.cut_slowmo_seconds > 0.0 and settings.cut_slowmo_scale < 1.0:
 			Engine.time_scale = settings.cut_slowmo_scale
 			get_tree().create_timer(settings.cut_slowmo_seconds, true, false, true).timeout.connect(
@@ -377,7 +389,8 @@ func _update_effects() -> void:
 		_sparks.scale_amount_max = 1.6 * k
 		_sparks.initial_velocity_max = 4.5 * k
 		if not _saw_player.playing:
-			_saw_player.play()
+			if sound_enabled:
+				_saw_player.play()
 		_saw_player.global_position = contact_point
 		_saw_player.volume_db = settings.saw_volume_db + linear_to_db(clampf(0.3 + contact_intensity, 0.05, 1.0))
 	elif _saw_player.playing:

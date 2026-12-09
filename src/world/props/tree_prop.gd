@@ -49,7 +49,7 @@ func _rebuild() -> void:
 	add_child(_parts, false, Node.INTERNAL_MODE_FRONT)
 	if contact_shadow:
 		var blob := ContactShadow.new()
-		blob.round = true
+		blob.circle = true
 		blob.size = Vector2(height * 0.08, height * 0.08)
 		blob.spread = height * (0.3 if kind == Kind.ROUND else 0.16)
 		blob.strength = 0.7

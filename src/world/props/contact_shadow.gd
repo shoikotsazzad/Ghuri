@@ -7,15 +7,15 @@ extends MeshInstance3D
 ## person); "inside" darkens the inner edge of an area (a roof floor along its
 ## parapet). Colour and overall strength come from LookSettings via the Atmosphere.
 
-## Footprint width (x) and depth (z), m. Round shapes use x as the diameter.
+## Footprint width (x) and depth (z), m. Circles use x as the diameter.
 @export var size := Vector2(2, 2):
 	set(value):
 		size = value
 		_rebuild()
-## Round footprint (circle) instead of a rectangle.
-@export var round := false:
+## Circular footprint instead of a rectangle.
+@export var circle := false:
 	set(value):
-		round = value
+		circle = value
 		_rebuild()
 ## How far the darkening reaches past the footprint edge, m.
 @export_range(0.05, 20.0, 0.05) var spread := 0.6:
@@ -64,8 +64,8 @@ func _rebuild() -> void:
 	var cols := PackedColorArray()
 	var hx := size.x * 0.5
 	var hz := size.y * 0.5
-	if round:
-		_build_round(verts, cols, hx)
+	if circle:
+		_build_circle(verts, cols, hx)
 	elif inside:
 		_build_inside(verts, cols, hx, hz)
 	else:
@@ -90,7 +90,7 @@ func _tri(verts: PackedVector3Array, cols: PackedColorArray, a: Vector3, b: Vect
 	cols.append_array([Color(1, 1, 1, aa * strength), Color(1, 1, 1, ab * strength), Color(1, 1, 1, ac * strength)])
 
 
-func _build_round(verts: PackedVector3Array, cols: PackedColorArray, r: float) -> void:
+func _build_circle(verts: PackedVector3Array, cols: PackedColorArray, r: float) -> void:
 	var r_in := r if not inside else maxf(r - spread, 0.0)
 	var r_out := r + spread if not inside else r
 	var a_in := 1.0 if not inside else 0.0

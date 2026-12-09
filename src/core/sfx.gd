@@ -7,6 +7,11 @@ const RATE := 22050
 static var _cache: Dictionary = {}
 
 
+## Drop the cached streams (called on exit so nothing is reported as leaked).
+static func clear() -> void:
+	_cache.clear()
+
+
 ## Gritty, looping scrape for two lines sawing at each other.
 static func saw_loop() -> AudioStreamWAV:
 	if not _cache.has("saw"):

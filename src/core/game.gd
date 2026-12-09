@@ -32,6 +32,11 @@ func _ready() -> void:
 	_parse_args()
 
 
+func _exit_tree() -> void:
+	# Static caches outlive the scene tree; empty them so nothing is reported as leaked.
+	Sfx.clear()
+
+
 func _parse_args() -> void:
 	for arg in OS.get_cmdline_user_args():
 		var parts := arg.trim_prefix("--").split("=", true, 1)

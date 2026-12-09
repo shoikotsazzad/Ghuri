@@ -140,6 +140,6 @@ func _update_contact() -> void:
 		_contact = ContactShadow.new()
 		add_child(_contact, false, Node.INTERNAL_MODE_FRONT)
 	_contact.position = Vector3(0, CONTACT_LIFT, 0)
-	_contact.round = kind == Kind.CYLINDER or kind == Kind.CONE
+	_contact.circle = kind == Kind.CYLINDER or kind == Kind.CONE
 	_contact.size = Vector2(size.x, size.z)
 	_contact.spread = contact_spread
