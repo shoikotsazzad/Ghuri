@@ -1,0 +1,125 @@
+# Ghuri
+
+A 3D kite-flying and kite-fighting game set in Bangladesh. Players fly fighter kites
+(ghuri) from town rooftops and village fields, and cut rival kites by sawing their
+lines with abrasive manja string. A cut kite drifts away.
+
+## Project rules
+
+- **Engine:** Godot 4.x standard build (not .NET). **GDScript only.** Currently Godot 4.7.2.
+- **Platform:** PC first. Keep the project Android-ready: Compatibility renderer,
+  ETC2/ASTC texture import on, every control goes through the Input Map (no hard-coded keys).
+- **Language:** all in-game text is English. No Bangla text anywhere in the game.
+- **Assets:** only free tools and free or CC0/CC-BY assets. No paid assets or plugins.
+  Record every third-party asset and its licence in `assets/CREDITS.md`.
+- **Fonts:** Bebas Neue for titles and banners, Roboto for body and HUD text (both OFL,
+  in `assets/fonts/`). Use the theme in `src/ui/theme.tres`, not ad-hoc font loads.
+- **Version control:** Git. Commit after each working feature.
+- **Reference images:** live in `reference/`, outside `assets/`. They are for mood and shape
+  only and must never ship. `reference/.gdignore` keeps Godot from importing them, and
+  `.gitignore` keeps them out of git (only `reference/INDEX.md` is committed).
+- **Tuning:** every physics and gameplay number lives in an exported field on a
+  `Resource` in `tuning/*.tres`, so it can be changed in the Inspector without touching code.
+  Don't hard-code tuning numbers in scripts.
+- **Workflow:** one feature at a time. Run the game (and the headless tests) after each step
+  and report errors with the exact console output.
+
+## Folder layout
+
+```
+project.godot          Godot project (Compatibility renderer, Jolt physics, 60 Hz)
+CLAUDE.md              This file
+assets/                Shipped assets only (fonts, later models/textures/audio)
+  fonts/               Bebas Neue + Roboto with OFL licences
+  CREDITS.md           Third-party asset licences
+reference/             Mood/shape references (git-ignored, Godot-ignored). INDEX.md lists them
+tuning/                All tuning values as .tres resources (edit these in the Inspector)
+src/
+  core/                Game autoload (scene flow, command-line flags), sfx helper
+  core/tuning/         Resource classes behind tuning/*.tres
+  world/               Wind field, location base script, placeholder prop builders
+  world/locations/     rooftop_town.tscn, field_village.tscn
+  kite/                Kite rigid body (aerodynamics, bridle) and its procedural mesh
+  line/                KiteLine: Verlet chain string, rendering, cutting
+  flyer/               Flyer: person + spool + kite + line; player input
+  ai/                  AIPilot: drives a Flyer's pull/steer like a player would
+  combat/              CutManager: line contact, hooking, sawing damage, cuts, sparks
+  match/               Match scene: timer, score, respawns, camera rig
+  ui/                  Title screen, HUD, theme
+tests/                 Headless simulation tests (run_tests.sh)
+tools/                 One-off editor scripts (e.g. writing the Input Map)
+```
+
+## Phase 1 scope (current sprint)
+
+Goal: a prototype where a 2-minute fight feels satisfying.
+
+- One rooftop and one field, both as simple placeholder shapes.
+- One kite: a rigid body that responds to wind, with lift and drag.
+- Hold a key to pull the line; release to let it out.
+- The string is a chain of segments that bends with the wind.
+- Cutting happens when two strings intersect. The cut kite drifts away.
+- A simple AI opponent on the next rooftop that flies, approaches the player's line,
+  pulls, and tries to cut.
+- A 2-minute match timer, a win condition, a restart key, and basic HUD text.
+
+**Done when:** a 2-minute match plays through, the kite responds to wind and input,
+cuts work reliably, and the fight feels satisfying to the project owner.
+
+Out of scope for Phase 1: characters, kite selection, shops, missions, multiplayer,
+final art, music.
+
+## How the simulation works
+
+- **Wind** (`src/world/wind.gd`): base speed and heading, gusts and direction wander from
+  noise, stronger with height (power law). `Wind.current.sample(pos)` gives air velocity.
+- **Kite** (`src/kite/kite.gd`): `RigidBody3D`. Flat-plate aerodynamics: normal force
+  `q * A * Cn(angle of attack)` plus parasitic drag, where `q = 0.5 * rho * |apparent wind|^2`.
+  The bridle turns the sail toward the line with a trim angle, so line tension makes the kite
+  fly toward its nose. When the line goes slack the bridle loses control: the kite
+  weathervanes, spins and drifts. That's the fighter-kite steering loop: slack to turn,
+  pull to dash. A/D add direct steering. Cut kites have no tether and drift downwind.
+- **Line** (`src/line/kite_line.gd`): Verlet particle chain pinned to the hand and the kite
+  bridle, with gravity and wind drag on every particle. It's for rendering and contact only.
+  Tension is computed by the Flyer from path length vs. paid-out length (spring-damper).
+- **Flyer** (`src/flyer/flyer.gd`): the reel. Holding pull reels in (up to a hand tension
+  limit, past which the line slips). Releasing lets the kite draw line out at a rate that
+  rises with tension.
+- **Cutting** (`src/combat/cut_manager.gd`): segment-vs-segment closest points, plus a
+  side-flip test so fast crossings can't tunnel. On contact the lines hook together. Each
+  line loses health from sliding speed x the other line's manja sharpness. A line moving
+  along its own length (being pulled or let out) spreads the wear and loses less. Pulling
+  while crossed is how you win the duel. When health reaches zero the line splits at the
+  contact and the kite drifts away.
+- **AI** (`src/ai/ai_pilot.gd`): state machine (launch, hold, approach, engaged, evade,
+  recover). It only sets `pull` and `steer` on its Flyer, the same inputs the player has.
+
+## Controls (Input Map actions)
+
+| Action | Default |
+|---|---|
+| `pull` | Space, left mouse, gamepad A / right trigger |
+| `steer_left` / `steer_right` | A / D, arrow keys, left stick |
+| `restart` | R |
+| `menu` | Esc |
+
+## Running
+
+```
+# Editor
+/Applications/Godot.app/Contents/MacOS/Godot -e --path .
+# Play (title screen)
+/Applications/Godot.app/Contents/MacOS/Godot --path .
+# Jump straight into a match: -- --location=rooftop|field  [--autopilot] (player flown by AI)
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=field
+# Headless tests (physics sims, faster than real time)
+tests/run_tests.sh
+```
+
+## Code conventions
+
+- Static typing everywhere (`var x: float`, `:=` where the type is obvious).
+- `class_name` for reusable types. One script per node type.
+- `##` doc comments on every exported field; they show as Inspector tooltips.
+- Physics in `_physics_process` / `_integrate_forces` only, units in metres, seconds, kg, newtons.
+- Gameplay code must not depend on the HUD or camera. Those read state; they never drive it.

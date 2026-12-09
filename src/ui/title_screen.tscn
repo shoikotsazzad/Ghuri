@@ -1,0 +1,89 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/title_screen.gd" id="1_script"]
+[ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
+
+[node name="TitleScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_script")
+
+[node name="Menu" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 110.0
+offset_top = -330.0
+offset_right = 820.0
+offset_bottom = 330.0
+grow_vertical = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Menu"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+theme_override_font_sizes/font_size = 200
+text = "GHURI"
+
+[node name="Subtitle" type="Label" parent="Menu"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+theme_override_font_sizes/font_size = 40
+text = "Kite fighting over Bangladesh"
+
+[node name="Spacer" type="Control" parent="Menu"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+
+[node name="RooftopButton" type="Button" parent="Menu"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+text = "1  Fly from the rooftop"
+
+[node name="FieldButton" type="Button" parent="Menu"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+text = "2  Fly in the field"
+
+[node name="QuitButton" type="Button" parent="Menu"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Quit"
+
+[node name="Spacer2" type="Control" parent="Menu"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+
+[node name="Controls" type="Label" parent="Menu"]
+layout_mode = 2
+theme_type_variation = &"HudLabel"
+text = "Hold SPACE or LEFT MOUSE to pull the line. Release to let it out.
+A / D or arrow keys steer the kite's nose.
+Cross the rival's line and pull to saw through it.
+R restarts the match. ESC goes back."
+
+[node name="Footer" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -420.0
+offset_top = -52.0
+offset_right = -28.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_type_variation = &"HudLabel"
+text = "Phase 1 prototype"
+horizontal_alignment = 2
