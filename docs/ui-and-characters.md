@@ -99,16 +99,33 @@ Recommended: **A**. It is the closest to a modern sports or arcade HUD, edge glo
 naturally to it, and the diamond frame repeats the ghuri shape on every icon. B's medallions could
 still serve as festival badges later.
 
+**Chosen: A.** Built in Part B:
+
+- **Theme** (`tools/ui/make_theme.gd`): one slant (`SLANT` 0.32, a StyleBoxFlat skew) for buttons,
+  chips, the scoreboard, toasts, warning plates, bars and the banner band; cut corners for panels
+  and cards; buttons as slanted glass with a top-light, a darker foot, an edge, an accent bar off
+  the left end and an orange glow on hover; plate types for warnings (`CalloutPlate`,
+  `DangerPlate`, `InfoPlate`) and the banners (`BannerPlate`).
+- **Icons** (`tools/ui/make_icons.py`): 42 original glyphs, each also in a kite-shaped frame for
+  buttons (swapped in by `UiFx`). The Kenney icons are gone.
+- **Motion:** the light sweep is clipped to each button's slanted face (`ButtonFx.face_shape`);
+  the scorer's number jumps on a cut; the warning plate slides in from the side; the banner band
+  slashes in; the screen wipe is a diagonal slash with a kite mark.
+- **Widgets:** slanted status chips and tension blocks (red glow at danger), a level ring with a
+  halo and ticks, kite-shaped badge medals, a wind chip (steady, gust, lull, too weak).
+- **Menu hero:** wide and fine sun rays, a flare streak, a glow behind the kite, a farthest
+  skyline layer, a radio mast with a blinking light, lit windows, warm rims on roof edges.
+
 ## Notes
 
-- **Icons:** the reference icons can't ship, so the icons are our own: a script draws them (kite,
-  latai, wind, crossed lines, trophy, helper, ratchet, tail, bridle...) in the chosen style into
-  `assets/ui`. The Kenney icons go.
+- **Icons:** the reference icons can't ship, so the icons are our own: `tools/ui/make_icons.py`
+  draws them (kite, latai, wind, crossed lines, trophy, helper, ratchet, tail, bridle...) in the
+  chosen style into `assets/ui/icons`. The Kenney icons are gone.
 - **Colours:** kite red and violet stay reserved for kites and team colours. The UI keeps orange,
   teal, gold and cream on slate.
 - **Bangla text:** the festival collages carry Bangla text; only their motifs and colours can be
   borrowed.
-- **One theme:** each option is built in `tools/ui/make_theme.gd` (LayeredStyleBox gets slant and
-  notch shapes) and the code-drawn widgets, never per button.
+- **One theme:** the style is built in `tools/ui/make_theme.gd` and the code-drawn widgets, never
+  per button.
 - **Blank images:** Menu Background/download.png, Phone mode/download (2).png and download (3).png
   are black.

@@ -245,7 +245,7 @@ layout_mode = 2
 
 [node name="Buttons" type="HBoxContainer" parent="Root/Center/Panel/Col"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 24
 
 [node name="PlayAgainButton" type="Button" parent="Root/Center/Panel/Col/Buttons"]
 unique_name_in_owner = true

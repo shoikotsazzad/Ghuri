@@ -3,10 +3,15 @@ extends Node
 ## - each Button gets a ButtonFx (hover lift, sheen sweep, press squash) and its text in
 ##   capitals as it enters the tree, so buttons are never styled one by one (the look itself
 ##   is in src/ui/theme.tres). A button with a "no_fx" meta is left alone;
+## - a button's plain icon (assets/ui/icons/<name>.png) is swapped for its kite-framed copy
+##   (assets/ui/icons/framed/<name>.png), except on quiet and card buttons and buttons with a
+##   "plain_icon" meta. Scenes and scripts only ever name the plain icon;
 ## - soft hover and click sounds;
 ## - the wipe between screens: Game calls wipe() around every scene change.
 
 const WIPE_SHADER := preload("res://src/ui/wipe.gdshader")
+const ICON_DIR := "res://assets/ui/icons/"
+const FRAMED_DIR := "res://assets/ui/icons/framed/"
 
 ## Seconds for the wipe to cover the screen, and to clear it again.
 @export var cover_seconds := 0.26
@@ -56,9 +61,25 @@ func _decorate(b: Button) -> void:
 		return
 	b.set_meta("_fx", true)
 	b.text = b.text.to_upper()
+	b.icon = framed_icon(b, b.icon)
 	var fx := ButtonFx.new()
 	fx.name = "Fx"
 	b.add_child(fx, false, Node.INTERNAL_MODE_BACK)
+
+
+## The icon `b` should show for the plain icon `tex`: its kite-framed copy, unless `b` is a
+## quiet or card button (or has a "plain_icon" meta). Use it when a script changes an icon.
+func framed_icon(b: Button, tex: Texture2D) -> Texture2D:
+	if tex == null or b.has_meta("plain_icon"):
+		return tex
+	var type := String(b.theme_type_variation)
+	if type == "QuietButton" or type.begins_with("Card"):
+		return tex
+	var path := tex.resource_path
+	if not path.begins_with(ICON_DIR) or path.begins_with(FRAMED_DIR):
+		return tex
+	var framed := FRAMED_DIR + path.get_file()
+	return load(framed) if ResourceLoader.exists(framed) else tex
 
 
 ## The ButtonFx of a button (null before it is decorated).

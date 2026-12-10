@@ -39,7 +39,8 @@ assets/                Shipped assets only
   sky/                 Poly Haven CC0 sky HDRI
   textures/            ambientCG CC0 surface textures, painted foliage cards, noise
   characters/          The four character glTFs and their painted textures
-  ui/                  Kenney CC0 icons, toggle, slider and gloss textures, location thumbnails
+  ui/                  Original icons (plain, and kite-framed in icons/framed/), toggle and slider
+                       textures, location thumbnails
   CREDITS.md           Third-party asset licences
 reference/             Mood/shape references (git-ignored, Godot-ignored). INDEX.md lists them
 tuning/                All tuning values as .tres resources (edit these in the Inspector)
@@ -71,7 +72,8 @@ tests/                 Headless simulation tests (run_tests.sh)
 tools/                 One-off editor scripts (e.g. writing the Input Map)
   blender/             Blender Python that builds the characters; outfit texture painter
   textures/            Painters for the foliage cards and the noise texture
-  ui/                  Theme generator (make_theme.gd) and the toggle/slider texture painter
+  ui/                  Theme generator (make_theme.gd), icon painter (make_icons.py) and the
+                       toggle/slider texture painter
 ```
 
 ## Phase 1 scope (current sprint)
@@ -125,6 +127,22 @@ final art, music.
   `docs/sprint5-local-multiplayer.md`.
 - No networking or Nakama yet. The local match code stays separate from the single-player
   match, so online play (Sprint 6) can add its own controller the same way.
+
+## UI and character upgrade
+
+- **A, audit (done):** `docs/ui-and-characters.md` (reference notes per screen, the face
+  comparison, three style options in `docs/ui-style-options.png`). Style A, "Arcade Slash", was
+  chosen.
+- **B, UI upgrade (done):** slanted buttons with a bevel, an accent bar, an edge glow on hover and
+  a light sweep clipped to the slant; our own icon set with kite-framed button icons; cut-corner
+  panels; a slanted scoreboard with team blocks and a score pulse; slanted tension blocks that
+  glow red; icon chips (wind, line, rival); a warning plate that slides in; a banner band; a
+  level ring with a halo and ticks; kite-shaped badges; the menu hero (layered rays, flare, kite
+  glow, a deeper skyline); a diagonal slash wipe. All in the one theme (see Look).
+- **C, character look (next):** painted faces, warmer skin, sculpted hair clumps, happy, focused
+  and sad expressions at the launch, a cut and a loss, patterned clothes with folds. Keep the
+  outline, the toon shading and the hand IK.
+- Still no props, new kite models or online play.
 
 ## Look (art direction)
 
@@ -323,15 +341,24 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 - **Focus after a pull:** a pull (Space, Enter, pad A) is also `ui_accept`. So the pause
   menu and the result screen give a button keyboard focus only after `focus_delay` (0.5 s and
   1.0 s). Otherwise a pull pressed as they open would take Resume or Play Again.
+- **Style ("Arcade Slash"):** buttons, chips, the scoreboard, toasts, warning plates, bars and the
+  tension blocks lean forward by one slant (`SLANT` in `make_theme.gd`, a StyleBoxFlat skew;
+  code-drawn widgets read it as `slant_percent` under `Slash`). Panels and cards have cut
+  corners instead. Buttons in a row need about 22 px between them for the accent bar that
+  stands off each button's left end. Details in `docs/art-direction.md`.
+- **Icons:** `tools/ui/make_icons.py` draws every icon (white glyphs in `assets/ui/icons/`) and a
+  kite-framed copy of each (`assets/ui/icons/framed/`). Scenes and scripts name the plain icon;
+  `UiFx` swaps in the framed one on buttons (not quiet or card buttons). A script that changes
+  a button's icon later goes through `UiFx.framed_icon()`.
 - **Widgets:** `LayeredStyleBox` (fill, inner shadow and border in one style box),
   `SunsetBackdrop` (the menu sunset, drawn in code), `TitleText` (the layered logo),
   `KitePreview`, `SpoolPreview`, `LevelBadge`, `LevelRing`, `TierFrame`, `SegmentBar`,
   `StatusChip`, `MatchChart`, `BadgeIcon`, `KeyCap`, `KiteIcon`. Code-drawn widgets read their
   colours from the theme under their own type names.
 - **UiFx** (`src/ui/ui_fx.gd`, autoload): every Button gets a `ButtonFx` child (lift on hover,
-  squash on press, a sheen sweep), capital letters and tick/click sounds, with no code in the
-  screens. `UiFx.wipe(callable)` covers a scene change with a slanted wipe; `Game` uses it for
-  every change.
+  squash on press, a sheen sweep clipped to the button's slanted face), capital letters, its
+  framed icon and tick/click sounds, with no code in the screens. `UiFx.wipe(callable)` covers a
+  scene change with a diagonal slash (`wipe.gdshader`); `Game` uses it for every change.
 
 ## Local two-player
 
@@ -478,22 +505,27 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
     the survivor's worn line, so every duel starts even.
   - It emits `phase_changed`, `prep_changed`, `scored`, `kite_crashed` and `kite_relaunched`.
 - **HUD** (`src/ui/hud.tscn`, layout and colours in `docs/art-direction.md`):
-  - A scoreboard pill with team accents (score and clock), a wind card (dial relative to the
-    camera, m/s), your line card (kite icon, line out, a segmented tension bar, health, and
-    status chips: hooked, slipping, ratchet locked, letting out, reeling in, bent spar) and the
-    rival's card (kite icon, line health, a status chip with what the AI is doing). Kite icons (`kite_icon.gd`) wear each flyer's paper colours
-    and fade while that kite is down.
-  - Banners for LAUNCH, countdown, FIGHT, CUT, CRASHED and the result.
-  - "LINES CROSSED - PULL!" shows while you're hooked. The same callout warns "SINKING",
-    "DIVING", "WIND TOO WEAK" (launching) and "REELING TOO FAST!". While reeling, the tension
-    bar shows reel speed against the nosedive limit.
+  - A slanted scoreboard with team-colour blocks at its ends (score and clock; the scorer's
+    number jumps on a cut), a wind card (dial relative to the camera, m/s, and a chip: steady,
+    gust, lull, too weak), your line card (kite icon, line out, a segmented tension bar, health,
+    and status chips: hooked, slipping, ratchet locked, letting out, reeling in, bent spar) and
+    the rival's card (kite icon, line health, a status chip with what the AI is doing). Kite
+    icons (`kite_icon.gd`) wear each flyer's paper colours and fade while that kite is down.
+  - Banners for LAUNCH, countdown, FIGHT, CUT, CRASHED and the result, on a slanted band that
+    slashes in.
+  - A warning plate (slides in from the right, out to the left) says "LINES CROSSED - PULL!"
+    while you're hooked, and warns "SINKING", "DIVING", "WIND TOO WEAK" (launching) and
+    "REELING TOO FAST!". While reeling, the tension bar shows reel speed against the nosedive
+    limit.
   - A toast gives launch, landing and pack-up prompts. It fades in and out with the text.
   - A control-hints toast (keys read from the Input Map) shows at the launch and at FIGHT for
     `hint_seconds`, if hints are on in Settings.
   - It finds its parent Match itself and only reads it. The match enters LAUNCH before the HUD
     hooks on, so `setup()` catches up on that phase.
-  - Styles come from the theme (`HudPanel`, `HudPill`, `ToastPanel`, `ScoreLabel`, `TimerLabel`,
-    `HudNumber`, `HudSmall`...). Team text colours and toast timings are exported on `hud.gd`.
+  - Styles come from the theme (`HudPanel`, `HudPill`, `ToastPanel`, `CalloutPlate`,
+    `DangerPlate`, `InfoPlate`, `BannerPlate`, `ScoreLabel`, `TimerLabel`, `HudNumber`,
+    `HudSmall`...). Team text colours, toast timings and the warning plate's placement are
+    exported on `hud.gd`.
 - **Layout matters.** Flyers stand side by side across the wind (18–22 m apart). From the side,
   only the outer part of the other line is inside your window. Much further apart and nobody
   can reach anybody.
@@ -553,7 +585,9 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 /Applications/Godot.app/Contents/MacOS/Godot --path . -- --menu-panel=mode
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/local_setup.tscn -- --location=field --dev-press=p1_pull@2.2,p2_pull@2.6,p1_pull@7.5,p1_pull@7.9,p2_pull@8.1,p1_pull@8.3,p2_pull@8.5,p1_pull@8.7,p2_pull@8.9,p1_pull@9.1
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/local_match.tscn -- --location=rooftop --autopilot --match-seconds=30
-# Rebuild the UI theme after changing tools/ui/make_theme.gd (and the toggle/slider textures)
+# Rebuild the UI theme after changing tools/ui/make_theme.gd (and the icons, toggle/slider
+# textures; new icons need mipmaps on in their .import files)
+python3 tools/ui/make_icons.py
 python3 tools/ui/make_ui_textures.py
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script tools/ui/make_theme.gd
 # Rebuild the characters (textures first, then models; Blender 5, Python 3 with Pillow + NumPy)

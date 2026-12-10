@@ -15,11 +15,11 @@ const HISTORY_SIZE := 10
 ## Badges for the profile. "icon" is a file in assets/ui/icons.
 const BADGES := [
 	{"id": "first_win", "name": "First Win", "about": "Win a match", "icon": "trophy"},
-	{"id": "first_cut", "name": "First Cut", "about": "Cut a rival's kite", "icon": "target"},
-	{"id": "hat_trick", "name": "Hat-trick", "about": "Cut 3 kites in one match", "icon": "star"},
-	{"id": "survivor", "name": "Survivor", "about": "Keep your kite up for 90 s in one fight", "icon": "medal"},
-	{"id": "regular", "name": "Regular", "about": "Play 10 matches", "icon": "stats"},
-	{"id": "collector", "name": "Collector", "about": "Unlock every kite", "icon": "unlocked"},
+	{"id": "first_cut", "name": "First Cut", "about": "Cut a rival's kite", "icon": "cut"},
+	{"id": "hat_trick", "name": "Hat-trick", "about": "Cut 3 kites in one match", "icon": "flame"},
+	{"id": "survivor", "name": "Survivor", "about": "Keep your kite up for 90 s in one fight", "icon": "clock"},
+	{"id": "regular", "name": "Regular", "about": "Play 10 matches", "icon": "medal"},
+	{"id": "collector", "name": "Collector", "about": "Unlock every kite", "icon": "kite"},
 ]
 
 var label := "Player 1"

@@ -16,7 +16,7 @@
 [ext_resource type="Script" path="res://src/ui/title_text.gd" id="14_title"]
 [ext_resource type="Script" path="res://src/ui/level_ring.gd" id="15_ring"]
 [ext_resource type="Script" path="res://src/ui/match_chart.gd" id="16_chart"]
-[ext_resource type="Texture2D" path="res://assets/ui/icons/gamepad.png" id="17_gamepad"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/two_players.png" id="17_gamepad"]
 
 [node name="MainMenu" type="Control"]
 texture_filter = 4
@@ -788,7 +788,7 @@ text = "Reset progress"
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 22
 
 [node name="Ask" type="Label" parent="SettingsCenter/SettingsPanel/Col/ResetRow/ResetConfirm"]
 layout_mode = 2

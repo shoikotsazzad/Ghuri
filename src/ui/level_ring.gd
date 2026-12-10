@@ -2,8 +2,9 @@
 class_name LevelRing
 extends Control
 ## The player's level as a ring: XP towards the next level fills the ring round a disc with
-## the level number in it. Colours and fonts come from the theme (type LevelRing). Set
-## `progress` (0-1) and `level`; call fill_to() to animate.
+## the level number in it, inside a soft halo, with tick marks round the track. Colours and
+## fonts come from the theme (type LevelRing). Set `progress` (0-1) and `level`; call
+## fill_to() to animate.
 
 @export var level := 1:
 	set(v):
@@ -34,8 +35,23 @@ func _draw() -> void:
 	var c := size * 0.5
 	var th := r * thickness
 	var ring_r := r - th * 0.5 - 1.0
+	# Halo: a few soft rings fading out past the disc, brighter as the ring fills.
+	var halo := get_theme_color(&"glow_color", &"LevelRing")
+	var bands := 5
+	for i in bands:
+		var k := 1.0 - float(i) / bands
+		draw_arc(c, r + 0.5 + i * 1.8, 0.0, TAU, 72, Color(halo, halo.a * k * k * (0.55 + 0.45 * progress)), 2.2, true)
 	draw_circle(c, r - 1.0, get_theme_color(&"disc_color", &"LevelRing"), true, -1.0, true)
 	draw_arc(c, ring_r, 0.0, TAU, 72, get_theme_color(&"track_color", &"LevelRing"), th, true)
+	# Tick marks just inside the track, one every 5%.
+	if r > 26.0:
+		var tick := get_theme_color(&"tick_color", &"LevelRing")
+		var inner := ring_r - th * 0.5
+		for i in 20:
+			var a := TAU * i / 20.0 - PI * 0.5
+			var d := Vector2(cos(a), sin(a))
+			var len := 4.0 if i % 5 == 0 else 2.2
+			draw_line(c + d * (inner - 1.5 - len), c + d * (inner - 1.5), tick, 1.4 if i % 5 == 0 else 1.0, true)
 	if progress > 0.001:
 		var a0 := -PI * 0.5
 		var a1 := a0 + TAU * progress

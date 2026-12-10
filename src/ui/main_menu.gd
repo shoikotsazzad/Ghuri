@@ -172,10 +172,10 @@ func _open_profile() -> void:
 	for c in grid.get_children():
 		c.queue_free()
 	for stat in [
-			["Matches", str(rec.matches), "stats"], ["Wins", str(rec.wins), "trophy"],
+			["Matches", str(rec.matches), "kite"], ["Wins", str(rec.wins), "trophy"],
 			["Losses", str(rec.losses), "close"], ["Draws", str(rec.draws), "medal"],
-			["Kites cut", str(rec.cuts), "target"], ["Best time up", _clock(rec.best_survival), "star"],
-			["Time flown", _clock(rec.total_survival), "restart"],
+			["Kites cut", str(rec.cuts), "cut"], ["Best time up", _clock(rec.best_survival), "flame"],
+			["Time flown", _clock(rec.total_survival), "clock"],
 			["Kites unlocked", "%d / %d" % [unlocked, Profile.KITES.kites.size()], "unlocked"]]:
 		grid.add_child(_stat_tile(stat[0], stat[1], stat[2]))
 	(%ProfileChart as MatchChart).history = rec.history

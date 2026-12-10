@@ -98,7 +98,7 @@ theme_override_constants/separation = 14
 
 [node name="Tabs" type="HBoxContainer" parent="Body/GridPanel/GridCol"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 24
 
 [node name="KitesTab" type="Button" parent="Body/GridPanel/GridCol/Tabs"]
 unique_name_in_owner = true

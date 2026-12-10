@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icons/gamepad.png" id="6_keys"]
 [ext_resource type="Script" path="res://src/ui/segment_bar.gd" id="7_segments"]
 [ext_resource type="Script" path="res://src/ui/status_chip.gd" id="8_chip"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/hooked.png" id="9_hooked"]
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -43,6 +44,7 @@ theme_override_constants/separation = 12
 alignment = 1
 
 [node name="PlayerChip" type="Panel" parent="Root/ScoreCenter/TopPanel/Top"]
+visible = false
 custom_minimum_size = Vector2(12, 12)
 layout_mode = 2
 size_flags_vertical = 4
@@ -86,6 +88,7 @@ theme_type_variation = &"HudSmall"
 text = "RIVAL"
 
 [node name="RivalChip" type="Panel" parent="Root/ScoreCenter/TopPanel/Top"]
+visible = false
 custom_minimum_size = Vector2(12, 12)
 layout_mode = 2
 size_flags_vertical = 4
@@ -116,6 +119,15 @@ theme_type_variation = &"BannerLabel"
 text = "FIGHT!"
 horizontal_alignment = 1
 
+[node name="BannerPlate" type="Panel" parent="Root/BannerBox/Banner"]
+unique_name_in_owner = true
+show_behind_parent = true
+layout_mode = 0
+offset_right = 600.0
+offset_bottom = 110.0
+mouse_filter = 2
+theme_type_variation = &"BannerPlate"
+
 [node name="SubBanner" type="Label" parent="Root/BannerBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -127,8 +139,8 @@ horizontal_alignment = 1
 layout_mode = 1
 offset_left = 16.0
 offset_top = 16.0
-offset_right = 182.0
-offset_bottom = 90.0
+offset_right = 196.0
+offset_bottom = 120.0
 mouse_filter = 2
 theme_type_variation = &"HudPanel"
 
@@ -162,6 +174,15 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HudNumber"
 text = "7 m/s"
+
+[node name="WindChip" type="Control" parent="Root/WindPanel/Row/Col"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+script = ExtResource("8_chip")
+text = "Steady"
 
 [node name="RivalPanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
@@ -319,24 +340,35 @@ layout_mode = 2
 mouse_filter = 2
 script = ExtResource("8_chip")
 
-[node name="Crossed" type="Label" parent="Root"]
+[node name="Callout" type="PanelContainer" parent="Root"]
 unique_name_in_owner = true
 visible = false
-layout_mode = 1
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -320.0
-offset_top = -170.0
-offset_right = 320.0
-offset_bottom = -116.0
-grow_horizontal = 2
-grow_vertical = 0
-theme_type_variation = &"CalloutLabel"
+layout_mode = 0
+offset_right = 420.0
+offset_bottom = 56.0
+mouse_filter = 2
+theme_type_variation = &"CalloutPlate"
+
+[node name="Row" type="HBoxContainer" parent="Root/Callout"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="CalloutIcon" type="TextureRect" parent="Root/Callout/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("9_hooked")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Crossed" type="Label" parent="Root/Callout/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PlateLabel"
 text = "LINES CROSSED - PULL!"
-horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="StatusCenter" type="CenterContainer" parent="Root"]

@@ -16,7 +16,6 @@ Every third-party asset shipped with the game, with its source and licence.
 | Plaster texture (walls, parapets) | assets/textures/plaster007_*.jpg | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/a/Plaster007 |
 | Brick texture (brick buildings) | assets/textures/bricks105_*.jpg | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/a/Bricks105 |
 | Metal sheet texture (tin roofs) | assets/textures/corrugatedsteel005_*.jpg | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/a/CorrugatedSteel005 |
-| Game Icons (menu and HUD icons) | assets/ui/icons/*.png | Kenney (Kenney Vleugels) | CC0 1.0 (assets/ui/icons/LICENSE-kenney-game-icons.txt) | https://kenney.nl/assets/game-icons |
 | Sky: Hilly Terrain 01 (Pure Sky), 2K HDR | assets/sky/hilly_terrain_01_puresky_2k.hdr | Poly Haven (Dimitrios Savva, Jarod Guest) | CC0 1.0 | https://polyhaven.com/a/hilly_terrain_01_puresky |
 
 Foliage textures in `assets/textures/foliage/` are original, painted from simple shapes by
@@ -34,6 +33,8 @@ is drawn with Bebas Neue (SIL OFL 1.1, listed above).
 The menu backdrop (sunset skyline) is drawn in code (`src/ui/sunset_backdrop.gd`). The toggle
 and slider textures in `assets/ui/` are original, painted by `tools/ui/make_ui_textures.py`.
 The location thumbnails (`assets/ui/location_*.jpg`) are screenshots of the game itself.
+The icons in `assets/ui/icons/` (plain glyphs and their kite-shaped framed copies in `framed/`)
+are original, drawn from simple shapes by `tools/ui/make_icons.py`.
 
 All other visuals are procedural geometry made in code. Sound effects are
 synthesised at runtime (`src/core/sfx.gd`). No recorded audio files.

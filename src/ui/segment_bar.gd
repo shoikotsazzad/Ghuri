@@ -1,10 +1,10 @@
 @tool
 class_name SegmentBar
 extends Range
-## A bar made of blocks, for line tension and reel speed in the HUD. Blocks fill teal, then
-## accent, then red towards the top of the range; past `warn_at` the lit blocks glow and
-## pulse. Same Range API as ProgressBar (value, min_value, max_value). Colours come from the
-## theme (type SegmentBar).
+## A bar made of slanted blocks, for line tension and reel speed in the HUD. Blocks fill
+## teal, then accent, then red towards the top of the range; past `warn_at` the lit blocks
+## flash and glow red. Same Range API as ProgressBar (value, min_value, max_value). Colours
+## come from the theme (type SegmentBar), the slant from the Slash type.
 
 @export_range(4, 40) var segments := 14:
 	set(v):
@@ -47,8 +47,9 @@ func _fraction() -> float:
 
 func _draw() -> void:
 	var n := segments
-	var w := (size.x - gap * (n - 1)) / n
 	var h := size.y
+	var lean := get_theme_constant(&"slant_percent", &"Slash") / 100.0 * h
+	var w := (size.x - lean - gap * (n - 1)) / n
 	var lit := _shown if not Engine.is_editor_hint() else _fraction()
 	var warn := _fraction() >= warn_at
 	var pulse := 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.014)
@@ -57,8 +58,14 @@ func _draw() -> void:
 	var mid := get_theme_color(&"mid_color", &"SegmentBar")
 	var high := get_theme_color(&"high_color", &"SegmentBar")
 	var glow := get_theme_color(&"glow_color", &"SegmentBar")
+	if warn and lit > 0.0:
+		# A red glow under the lit run, two soft layers.
+		var end := lit * (size.x - lean)
+		for grow in [7.0, 3.5]:
+			var a := glow.a * pulse * (0.45 if grow > 5.0 else 0.8)
+			draw_colored_polygon(_block(0.0, end, h, lean, grow), Color(glow, a))
 	for i in n:
-		var r := Rect2(i * (w + gap), 0.0, w, h)
+		var x0 := i * (w + gap)
 		var t0 := float(i) / n
 		var t1 := float(i + 1) / n
 		var fill := clampf((lit - t0) / (t1 - t0), 0.0, 1.0)
@@ -68,11 +75,22 @@ func _draw() -> void:
 		elif t1 > mid_at:
 			c = mid
 		c *= tint
-		draw_rect(r, empty * tint)
+		draw_colored_polygon(_block(x0, w, h, lean), empty * tint)
 		if fill > 0.0:
 			if warn:
-				draw_rect(r.grow(2.0), Color(glow, glow.a * pulse), true)
-			var lr := Rect2(r.position, Vector2(r.size.x * fill, r.size.y))
-			draw_rect(lr, c)
+				c = c.lerp(Color(1.0, 0.85, 0.8), 0.35 * pulse)
+			draw_colored_polygon(_block(x0, w * fill, h, lean), c)
 			# Top-light on each lit block.
-			draw_rect(Rect2(lr.position, Vector2(lr.size.x, maxf(h * 0.3, 1.0))), Color(1, 1, 1, 0.18))
+			var th := maxf(h * 0.3, 1.0)
+			var top := PackedVector2Array([Vector2(x0 + lean, 0.0), Vector2(x0 + lean + w * fill, 0.0),
+				Vector2(x0 + lean * (1.0 - th / h) + w * fill, th), Vector2(x0 + lean * (1.0 - th / h), th)])
+			draw_colored_polygon(top, Color(1, 1, 1, 0.2))
+
+
+## A slanted block `w` wide starting at `x` (its bottom left corner), grown `grow` px on every
+## side at the same slant.
+static func _block(x: float, w: float, h: float, lean: float, grow := 0.0) -> PackedVector2Array:
+	var k := lean / h * grow
+	return PackedVector2Array([
+		Vector2(x + lean + k - grow, -grow), Vector2(x + lean + w + k + grow, -grow),
+		Vector2(x + w - k + grow, h + grow), Vector2(x - k - grow, h + grow)])

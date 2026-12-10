@@ -1,10 +1,13 @@
 @tool
 class_name SunsetBackdrop
 extends Control
-## Menu background drawn in code: a sunset sky with soft light rays from a low sun, two decks
-## of lit clouds, a few far-off kites and birds, and three depths of town skyline fading into
-## the haze (far, middle, near silhouettes with water tanks, stair rooms, wires and a palm).
-## The layers drift a little with the mouse, so the scene has depth. No image assets.
+## Menu background drawn in code: a sunset sky with two layers of light rays from a low sun
+## (wide soft shafts and fine rays) and a flare streak through it, two decks of lit clouds, a
+## soft glow behind the hero kite, a few far-off kites and birds, and four depths of town
+## skyline fading into the haze (farthest, far with a radio mast, middle with lit windows,
+## near silhouettes with water tanks, stair rooms, wires and a palm). Roof edges facing the
+## sun catch a warm rim. The layers drift a little with the mouse, so the scene has depth. No
+## image assets.
 
 ## Sky colours from the top down to the horizon.
 @export var sky_colors: PackedColorArray = PackedColorArray([
@@ -21,6 +24,22 @@ extends Control
 ## Light rays fanning out from the sun.
 @export_range(0, 32, 1) var rays := 14
 @export_range(0.0, 0.5, 0.01) var ray_strength := 0.13
+## Wide, soft shafts behind the fine rays, turning slowly.
+@export_range(0, 12, 1) var wide_rays := 6
+@export_range(0.0, 0.5, 0.01) var wide_ray_strength := 0.075
+## A flat flare streak through the sun.
+@export_range(0.0, 1.0, 0.01) var flare_strength := 0.4
+## A soft glow behind the hero kite (the 3D preview drawn over this backdrop): its centre as a
+## fraction of the screen, its radius as a fraction of the height, colour and strength.
+@export var kite_glow_at := Vector2(0.725, 0.4)
+@export_range(0.0, 0.8, 0.01) var kite_glow_size := 0.46
+@export var kite_glow_color := Color("ffd08a")
+@export_range(0.0, 1.0, 0.01) var kite_glow_strength := 0.6
+## Warm rim along roof edges facing the sun.
+@export var rim_color := Color("ffb27a")
+## Lit windows in the middle skyline: the chance for each window slot, and their colour.
+@export_range(0.0, 1.0, 0.01) var lit_windows := 0.14
+@export var window_color := Color("ffc276")
 ## Cloud colour high in the sky and low near the horizon, and the lit rim facing the sun.
 @export var cloud_high := Color("c98190")
 @export var cloud_low := Color("ffbf8f")
@@ -40,7 +59,10 @@ extends Control
 @export var animate := true
 
 var _time := 0.0
+var _farthest: Array[PackedVector2Array] = []
 var _far: Array[PackedVector2Array] = []
+var _mid_blocks: Array[Rect2] = []
+var _windows: Array[Rect2] = []
 var _mid: Array[PackedVector2Array] = []
 var _near: Array[PackedVector2Array] = []
 var _wires: Array[PackedVector2Array] = []
@@ -87,7 +109,8 @@ func _build() -> void:
 	rng.seed = 41
 	var base := h * horizon
 	_far = _skyline(rng, w, base + h * 0.012, h * 0.025, h * 0.075, 30.0, 90.0, false)
-	_mid = _skyline(rng, w, base + h * 0.07, h * 0.05, h * 0.13, 50.0, 140.0, true)
+	_mid_blocks.clear()
+	_mid = _skyline(rng, w, base + h * 0.07, h * 0.05, h * 0.13, 50.0, 140.0, true, _mid_blocks)
 	_near = _skyline(rng, w, h + 2.0, h * 0.11, h * 0.27, 70.0, 190.0, true)
 	_build_palm(Vector2(w * 0.885, h * 0.88), h * 0.36)
 	_build_wires(w, h)
@@ -113,12 +136,27 @@ func _build() -> void:
 	for i in birds:
 		_birds.append({"x": rng.randf(), "y": rng.randf_range(0.18, 0.42), "speed": rng.randf_range(0.008, 0.016),
 			"size": rng.randf_range(0.006, 0.011), "phase": rng.randf() * TAU})
+	# The added depth uses its own random numbers, so the layers above keep their shapes.
+	var more := RandomNumberGenerator.new()
+	more.seed = 7
+	_farthest = _skyline(more, w, base - h * 0.004, h * 0.012, h * 0.04, 18.0, 60.0, false)
+	_windows.clear()
+	for b in _mid_blocks:
+		var wy := b.position.y + 9.0
+		while wy < b.end.y - 10.0:
+			var wx := b.position.x + 7.0
+			while wx < b.end.x - 10.0:
+				if more.randf() < lit_windows:
+					_windows.append(Rect2(wx, wy, 5.0, 7.0))
+				wx += 15.0
+			wy += 19.0
 	queue_redraw()
 
 
 ## Rooftop blocks along a base line, some with water tanks, stair rooms and railings.
+## `blocks`, when given, collects each building's main block.
 func _skyline(rng: RandomNumberGenerator, w: float, bottom: float, min_h: float, max_h: float,
-		min_w: float, max_w: float, detail: bool) -> Array[PackedVector2Array]:
+		min_w: float, max_w: float, detail: bool, blocks: Array[Rect2] = []) -> Array[PackedVector2Array]:
 	var shapes: Array[PackedVector2Array] = []
 	var x := -60.0
 	while x < w + 60.0:
@@ -126,6 +164,7 @@ func _skyline(rng: RandomNumberGenerator, w: float, bottom: float, min_h: float,
 		var bh := rng.randf_range(min_h, max_h)
 		var top := bottom - bh
 		shapes.append(_rect(x, top, bw + 1.5, bh + 2.0))
+		blocks.append(Rect2(x, top, bw, bh))
 		# Parapet lip.
 		shapes.append(_rect(x - 3.0, top - 5.0, bw + 6.0, 6.0))
 		if detail:
@@ -233,15 +272,30 @@ func _draw() -> void:
 	var sun := Vector2(w * sun_position.x, h * sun_position.y)
 	var r := h * sun_radius
 	_puff(sun, Vector2(w * 0.5, h * 0.2), Color(glow_color, 0.16))
+	_draw_wide_rays(sun, w)
 	_draw_rays(sun, r, w, h)
 	_puff(sun, Vector2(r, r) * 7.0, Color(glow_color, 0.22))
 	_puff(sun, Vector2(r, r) * 3.6, Color(glow_color, 0.35))
 	_puff(sun, Vector2(r, r) * 2.0, Color(sun_color, 0.45))
 	draw_circle(sun, r, sun_color)
 	draw_circle(sun + Vector2(-r * 0.2, -r * 0.25), r * 0.55, Color(1, 1, 1, 0.18))
+	# Flare: a flat soft streak and a thin bright line through the sun.
+	if flare_strength > 0.0:
+		_puff(sun, Vector2(w * 0.32, r * 0.42), Color(sun_color, 0.32 * flare_strength))
+		draw_polygon(PackedVector2Array([sun + Vector2(-w * 0.3, 0), sun + Vector2(0, -1.2), sun + Vector2(w * 0.3, 0),
+			sun + Vector2(0, 1.2)]), PackedColorArray([Color(sun_color, 0.0), Color(1, 1, 1, 0.8 * flare_strength),
+			Color(sun_color, 0.0), Color(1, 1, 1, 0.8 * flare_strength)]))
 	# Clouds: far deck first (smaller, hazier), then the near deck.
 	for c in _clouds:
 		_draw_cloud(c, w, h, base, sun)
+	# Glow behind the hero kite, breathing slowly.
+	if kite_glow_strength > 0.0:
+		draw_set_transform(_shift(0.2))
+		var kc := Vector2(w * kite_glow_at.x, h * kite_glow_at.y)
+		var kr := h * kite_glow_size * (1.0 + 0.04 * sin(_time * 1.3))
+		_puff(kc, Vector2(kr, kr), Color(kite_glow_color, kite_glow_strength * 0.55))
+		_puff(kc, Vector2(kr, kr) * 0.55, Color(kite_glow_color, kite_glow_strength * 0.7))
+		_puff(kc, Vector2(kr, kr) * 0.28, Color(1, 1, 1, kite_glow_strength * 0.45))
 	# Birds, far kites.
 	draw_set_transform(_shift(0.3))
 	for b in _birds:
@@ -257,15 +311,27 @@ func _draw() -> void:
 		draw_line(p + Vector2(0, s * 0.5), Vector2(p.x + s * 6.0, base + h * 0.04), Color(1, 1, 1, 0.12), 1.0, true)
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s * 0.6), p + Vector2(s * 0.5, 0),
 			p + Vector2(0, s * 0.5), p + Vector2(-s * 0.5, 0)]), Color(k["color"], 0.85))
-	# Far skyline in the haze, a band of haze, the middle skyline, more haze.
+	# Farthest skyline, nearly lost in the haze; the far one with a radio mast; a band of
+	# haze; the middle skyline with lit windows; more haze.
+	draw_set_transform(_shift(0.25))
+	var farthest := far_color.lerp(low, 0.55)
+	for shape in _farthest:
+		draw_colored_polygon(shape, farthest)
 	draw_set_transform(_shift(0.35))
+	_draw_mast(Vector2(w * 0.405, base + h * 0.012), h * 0.2, far_color)
 	for shape in _far:
 		draw_colored_polygon(shape, far_color)
+	_rims(_far, sun, w, 0.3)
 	draw_set_transform(Vector2.ZERO)
 	_haze(base - h * 0.01, h * 0.06, low, 0.45)
 	draw_set_transform(_shift(0.6))
 	for shape in _mid:
 		draw_colored_polygon(shape, mid_color)
+	_rims(_mid, sun, w, 0.45)
+	for win in _windows:
+		var flicker := 0.75 + 0.25 * sin(_time * 0.9 + win.position.x * 0.37)
+		draw_rect(win, Color(window_color, 0.55 * flicker))
+		draw_rect(win.grow(2.0), Color(window_color, 0.1 * flicker))
 	# Warm rim light along the middle roofs facing the sun.
 	draw_set_transform(Vector2.ZERO)
 	_haze(base + h * 0.03, h * 0.08, low.lerp(mid_color, 0.4), 0.35)
@@ -277,6 +343,7 @@ func _draw() -> void:
 	draw_rect(Rect2(w * 0.56 - 22.0, h * 0.618, 44.0, 4.0), near_color)
 	for shape in _near:
 		draw_colored_polygon(shape, near_color)
+	_rims(_near, sun, w, 0.35)
 	var sway := sin(_time * 0.8) * 0.012 if animate else 0.0
 	var palm_foot := Vector2(w * 0.885, h * 0.88)
 	draw_set_transform(_shift(1.0) + palm_foot, sway, Vector2.ONE)
@@ -296,6 +363,54 @@ func _draw() -> void:
 		PackedColorArray([v, v, Color(v, 0.0), Color(v, 0.0)]))
 	draw_polygon(PackedVector2Array([Vector2(0, h * 0.86), Vector2(w, h * 0.86), Vector2(w, h), Vector2(0, h)]),
 		PackedColorArray([Color(v, 0.0), Color(v, 0.0), v, v]))
+
+
+## Wide soft shafts: a few broad fans from the sun, turning slowly, under the fine rays.
+func _draw_wide_rays(sun: Vector2, w: float) -> void:
+	var reach := w * 1.1
+	for i in wide_rays:
+		var a := lerpf(PI * 1.08, PI * 1.92, (i + 0.5) / wide_rays) + sin(_time * 0.04 + i * 2.1) * 0.08
+		var spread := 0.07 + 0.04 * (0.5 + 0.5 * sin(i * 3.1))
+		var strength := wide_ray_strength * (0.6 + 0.4 * sin(_time * 0.21 + i * 0.9))
+		var c0 := Color(glow_color, strength)
+		var c1 := Color(glow_color, 0.0)
+		draw_polygon(PackedVector2Array([sun, sun + Vector2(cos(a - spread), sin(a - spread)) * reach,
+			sun + Vector2(cos(a + spread), sin(a + spread)) * reach]), PackedColorArray([c0, c1, c1]))
+
+
+## A warm line along the top edge of each block, brighter toward the sun.
+func _rims(shapes: Array[PackedVector2Array], sun: Vector2, w: float, strength: float) -> void:
+	for shape in shapes:
+		if shape.size() != 4 or not is_equal_approx(shape[0].y, shape[1].y):
+			continue
+		var mid_x := (shape[0].x + shape[1].x) * 0.5
+		var near := 1.0 - clampf(absf(mid_x - sun.x) / (w * 0.55), 0.0, 1.0)
+		var a := strength * (0.25 + 0.75 * near * near)
+		draw_line(shape[0] + Vector2(0, 0.6), shape[1] + Vector2(0, 0.6), Color(rim_color, a), 1.4, true)
+
+
+## A lattice radio mast standing on the far rooftops, with a red light blinking at its top.
+func _draw_mast(foot: Vector2, height: float, col: Color) -> void:
+	var top := foot + Vector2(0, -height)
+	var half := height * 0.06
+	var left := foot + Vector2(-half, 0)
+	var right := foot + Vector2(half, 0)
+	draw_line(left, top, col, 2.0, true)
+	draw_line(right, top, col, 2.0, true)
+	var steps := 9
+	for i in steps:
+		var t0 := float(i) / steps
+		var t1 := float(i + 1) / steps
+		var a := left.lerp(top, t0)
+		var b := right.lerp(top, t1)
+		var c := right.lerp(top, t0)
+		var d := left.lerp(top, t1)
+		draw_line(a, b, Color(col, 0.8), 1.0, true)
+		draw_line(c, d, Color(col, 0.8), 1.0, true)
+	draw_rect(Rect2(top + Vector2(-half * 0.9, height * 0.12), Vector2(half * 1.8, 2.0)), col)
+	var blink := 0.5 + 0.5 * sin(_time * 2.6)
+	draw_circle(top, 2.2, Color(1.0, 0.25, 0.2, 0.5 + 0.5 * blink), true, -1.0, true)
+	_puff(top, Vector2(9, 9), Color(1.0, 0.3, 0.2, 0.35 * blink))
 
 
 func _draw_rays(sun: Vector2, r: float, w: float, h: float) -> void:

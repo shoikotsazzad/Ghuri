@@ -1,11 +1,12 @@
 class_name Hud
 extends CanvasLayer
-## Match HUD: a scoreboard pill (score and clock, team colours curling round its ends), a
-## wind card, your line card (length, segmented tension or reel-speed bar, health, and status
-## chips such as HOOKED or SLIPPING), the rival's card with a status chip, banners for the
-## launch, countdown, cuts and the result, a fading toast with launch and landing
-## prompts, a control-hints toast, and flight warnings (sinking, diving, reeling too
-## fast). In a local two-player match the scoreboard names PLAYER 1 and PLAYER 2 with their
+## Match HUD: a slanted scoreboard (score and clock, team-colour blocks at its ends; the
+## scorer's number jumps on each point), a wind card (dial, speed and a chip: steady, gust,
+## lull, too weak), your line card (length, segmented tension or reel-speed bar, health, and
+## status chips such as HOOKED or SLIPPING), the rival's card with a status chip, banners on a
+## slanted band for the launch, countdown, cuts and the result, a fading toast with launch and
+## landing prompts, a control-hints toast, and a warning plate that slides in from the side
+## (lines crossed, sinking, diving, reeling too fast, wind too weak). In a local two-player match the scoreboard names PLAYER 1 and PLAYER 2 with their
 ## kite icons, player 1's line card sits bottom left and player 2's bottom right (no rival
 ## card), each player's prompts and warnings sit by their own card, and their control hints
 ## show at their own launch. Styles come from the shared theme. It only reads the match; it
@@ -32,16 +33,29 @@ extends CanvasLayer
 @export var hint_fade_seconds := 0.8
 ## How faded a kite icon is while that kite isn't flying (0 = invisible, 1 = solid).
 @export_range(0.0, 1.0) var grounded_icon_alpha := 0.4
+## The warning plate's bottom edge above the screen's bottom, px (single player).
+@export var callout_bottom := 116.0
+## The warning plate's top below the screen's top, px (two players: under the scoreboard).
+@export var callout_top_two_players := 96.0
+## How far the warning plate slides in from the right (and out to the left), px.
+@export var callout_slide := 240.0
+## The wind chip says GUST or LULL when the wind's gust factor is this far above or below 1.
+@export_range(0.0, 0.5, 0.01) var gust_chip_level := 0.12
 
 const ICONS := {
 	"target": preload("res://assets/ui/icons/target.png"),
 	"warning": preload("res://assets/ui/icons/warning.png"),
 	"restart": preload("res://assets/ui/icons/restart.png"),
-	"play": preload("res://assets/ui/icons/play.png"),
 	"info": preload("res://assets/ui/icons/info.png"),
-	"locked": preload("res://assets/ui/icons/locked.png"),
-	"pause": preload("res://assets/ui/icons/pause.png"),
 	"check": preload("res://assets/ui/icons/check.png"),
+	"hooked": preload("res://assets/ui/icons/hooked.png"),
+	"let_out": preload("res://assets/ui/icons/let_out.png"),
+	"reel_in": preload("res://assets/ui/icons/reel_in.png"),
+	"ratchet": preload("res://assets/ui/icons/ratchet.png"),
+	"eye": preload("res://assets/ui/icons/eye.png"),
+	"kite": preload("res://assets/ui/icons/kite.png"),
+	"clock": preload("res://assets/ui/icons/clock.png"),
+	"wind": preload("res://assets/ui/icons/wind.png"),
 }
 
 var game: Match
@@ -52,6 +66,11 @@ var _hint_tween: Tween
 var _status_shown := ""
 var _last_count := -1
 var _nosedived := false
+var _callout_text := ""
+var _callout_slide := 0.0
+var _callout_tween: Tween
+## Two players put the warning plate under the scoreboard.
+var _callout_on_top := false
 ## Local two-player: one entry per player with their flyer, input prefix, card widgets
 ## (icon, line, tension_title, tension_bar, health, chips), prompt toast (toast, status,
 ## shown, tween), hint toast (hint_toast, hints, hint_tween) and "nosedived".
@@ -73,7 +92,12 @@ var _cards: Array[Dictionary] = []
 @onready var chip_b: StatusChip = %ChipB
 @onready var wind_arrow: WindArrow = %WindArrow
 @onready var wind_label: Label = %WindLabel
+@onready var callout: PanelContainer = %Callout
+@onready var callout_icon: TextureRect = %CalloutIcon
 @onready var crossed: Label = %Crossed
+@onready var wind_chip: StatusChip = %WindChip
+@onready var banner_plate: Panel = %BannerPlate
+@onready var top_panel: Control = $Root/ScoreCenter/TopPanel
 @onready var status: Label = %Status
 @onready var status_toast: Control = %StatusToast
 @onready var hints: Label = %Hints
@@ -129,6 +153,9 @@ func _process(_delta: float) -> void:
 	# Clock and score.
 	var t := ceilf(game.time_left)
 	clock.text = "%d:%02d" % [int(t) / 60, int(t) % 60]
+	# The banner's band follows its words (the first banner is shown before any layout).
+	if banner_box.modulate.a > 0.0:
+		_fit_banner_plate()
 	var warn := game.phase == Match.Phase.PLAYING and game.time_left <= clock_warning_seconds
 	clock.add_theme_color_override("font_color", player_color if warn else text_color)
 	player_score.text = str(game.player_cuts)
@@ -163,37 +190,16 @@ func _process(_delta: float) -> void:
 	player_icon.modulate.a = 1.0 if p.has_kite_in_air() else grounded_icon_alpha
 	rival_icon.modulate.a = 1.0 if game.rival.has_kite_in_air() else grounded_icon_alpha
 
-	# Wind, relative to where the camera looks.
-	var w := Wind.current
-	if w:
-		var cam := get_viewport().get_camera_3d()
-		var dir := w.mean_direction()
-		if cam:
-			var fwd := -cam.global_basis.z
-			var right := cam.global_basis.x
-			fwd.y = 0.0
-			right.y = 0.0
-			wind_arrow.screen_direction = Vector2(dir.dot(right.normalized()), -dir.dot(fwd.normalized()))
-		var speed := w.sample(p.hand_position() + Vector3.UP * 20.0).length()
-		wind_label.text = "%d m/s" % roundi(speed)
+	_update_wind(p)
 
-	# Callout: crossed lines first, then flight warnings.
-	var engaged := game.cuts.is_engaged(p) and game.phase == Match.Phase.PLAYING
-	var warning := _warning_text(p)
-	crossed.visible = engaged or warning != ""
-	if crossed.visible:
-		crossed.text = "LINES CROSSED - PULL!" if engaged else warning
-		var c := accent_color if engaged else player_color.lightened(0.15)
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
-		crossed.add_theme_color_override("font_color", c.lightened(0.15 * pulse))
-		# A glow in the warning colour round the letters, breathing.
-		crossed.add_theme_color_override("font_shadow_color", Color(c, 0.25 + 0.35 * pulse))
-		crossed.add_theme_constant_override("shadow_outline_size", roundi(14.0 + 10.0 * pulse))
-		crossed.add_theme_constant_override("shadow_offset_y", 0)
-		crossed.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.06, 0.85))
-		crossed.add_theme_constant_override("outline_size", 6)
-		crossed.pivot_offset = crossed.size * 0.5
-		crossed.scale = Vector2.ONE * (1.0 + 0.03 * pulse)
+	# Warning plate: crossed lines first, then flight warnings.
+	if game.cuts.is_engaged(p) and game.phase == Match.Phase.PLAYING:
+		_set_callout("LINES CROSSED - PULL!", &"CalloutPlate", "hooked")
+	else:
+		var warning := _warning_text(p)
+		var weak := p.warning == Flyer.Warning.WEAK_WIND
+		_set_callout(warning, &"InfoPlate" if weak else &"DangerPlate", "wind" if weak else "warning")
+	_place_callout()
 	_set_status(_status_text(p))
 
 	# Countdown numbers.
@@ -235,6 +241,10 @@ func _on_phase_changed(phase: Match.Phase) -> void:
 
 
 func _on_scored(attacker: Flyer, _victim: Flyer) -> void:
+	# The scorer's new number jumps and flashes.
+	player_score.text = str(game.player_cuts)
+	rival_score.text = str(game.rival_cuts)
+	_pulse_score(player_score if attacker == game.player else rival_score)
 	if not _cards.is_empty():
 		var a := _index_of(attacker)
 		_show_banner("CUT!", "Player %d cut Player %d's kite" % [a + 1, 2 - a], _team_text(a), banner_seconds)
@@ -287,11 +297,8 @@ func _setup_two_players() -> void:
 	$Root/RivalPanel.visible = false
 	$Root/StatusCenter.visible = false
 	$Root/HintCenter.visible = false
-	# The crossed-lines callout goes under the scoreboard (the flyers may stand at the bottom).
-	crossed.anchor_top = 0.0
-	crossed.anchor_bottom = 0.0
-	crossed.offset_top = 96.0
-	crossed.offset_bottom = 150.0
+	# The warning plate goes under the scoreboard (the flyers may stand at the bottom).
+	_callout_on_top = true
 	var p1_panel: Control = $Root/PlayerPanel
 	var p2_panel := p1_panel.duplicate() as PanelContainer
 	p2_panel.name = "PlayerTwoPanel"
@@ -411,32 +418,10 @@ func _process_two_players() -> void:
 		_card_chips(c)
 		_set_card_status(c, _status_text(p, String(c["prefix"])))
 		hooked = hooked or (game.cuts.is_engaged(p) and playing)
-	# Callout: both lines are hooked together.
-	crossed.visible = hooked
-	if hooked:
-		crossed.text = "LINES CROSSED - PULL!"
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
-		crossed.add_theme_color_override("font_color", accent_color.lightened(0.15 * pulse))
-		crossed.add_theme_color_override("font_shadow_color", Color(accent_color, 0.25 + 0.35 * pulse))
-		crossed.add_theme_constant_override("shadow_outline_size", roundi(14.0 + 10.0 * pulse))
-		crossed.add_theme_constant_override("shadow_offset_y", 0)
-		crossed.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.06, 0.85))
-		crossed.add_theme_constant_override("outline_size", 6)
-		crossed.pivot_offset = crossed.size * 0.5
-		crossed.scale = Vector2.ONE * (1.0 + 0.03 * pulse)
-	# Wind, relative to where the camera looks.
-	var w := Wind.current
-	if w:
-		var cam := get_viewport().get_camera_3d()
-		var dir := w.mean_direction()
-		if cam:
-			var fwd := -cam.global_basis.z
-			var right := cam.global_basis.x
-			fwd.y = 0.0
-			right.y = 0.0
-			wind_arrow.screen_direction = Vector2(dir.dot(right.normalized()), -dir.dot(fwd.normalized()))
-		var speed := w.sample(game.player.hand_position() + Vector3.UP * 20.0).length()
-		wind_label.text = "%d m/s" % roundi(speed)
+	# Warning plate: both lines are hooked together.
+	_set_callout("LINES CROSSED - PULL!" if hooked else "", &"CalloutPlate", "hooked")
+	_place_callout()
+	_update_wind(game.player)
 	if game.phase == Match.Phase.COUNTDOWN:
 		var n := ceili(game.settings.countdown - game.phase_time)
 		if n != _last_count and n > 0:
@@ -451,17 +436,17 @@ func _card_chips(c: Dictionary) -> void:
 	var chips: Array = []
 	var warn := _warning_chip(p)
 	if warn != "":
-		chips.append([warn, "warning", StatusChip.Kind.DANGER, true])
+		chips.append([warn, "wind" if p.warning == Flyer.Warning.WEAK_WIND else "warning", StatusChip.Kind.DANGER, true])
 	if game.cuts.is_engaged(p) and game.phase == Match.Phase.PLAYING:
-		chips.append(["Hooked", "target", StatusChip.Kind.WARN, true])
+		chips.append(["Hooked", "hooked", StatusChip.Kind.WARN, true])
 	if p.has_kite_in_air() and p.pull and p.tension >= p.line_settings.hand_max_tension * 0.97 and p.line_rate > 0.05:
 		chips.append(["Slipping", "warning", StatusChip.Kind.DANGER, true])
 	if p.ratchet_engaged:
-		chips.append(["Ratchet locked", "locked", StatusChip.Kind.INFO, false])
+		chips.append(["Ratchet locked", "ratchet", StatusChip.Kind.INFO, false])
 	if p.has_kite_in_air() and not p.pull and p.line_rate > 0.3:
-		chips.append(["Letting out", "play", StatusChip.Kind.INFO, false])
+		chips.append(["Letting out", "let_out", StatusChip.Kind.INFO, false])
 	if p.reel_speed > 0.0 and p.has_kite_in_air():
-		chips.append(["Reeling in", "restart", StatusChip.Kind.INFO, false])
+		chips.append(["Reeling in", "reel_in", StatusChip.Kind.INFO, false])
 	if p.handling < 0.999 and game.phase == Match.Phase.LAUNCH:
 		chips.append(["Bent spar -%d%%" % roundi((1.0 - p.handling) * 100.0), "warning", StatusChip.Kind.DANGER, false])
 	for i in 2:
@@ -622,16 +607,16 @@ func _status_text(p: Flyer, prefix := "") -> String:
 ## The rival's state for its chip: [words, icon name].
 func _rival_status() -> Array:
 	if game.phase == Match.Phase.FINISHED:
-		return ["Packed up", "check"] if game.rival.kite_state == Flyer.KiteState.PACKED else ["Packing up", "restart"]
+		return ["Packed up", "check"] if game.rival.kite_state == Flyer.KiteState.PACKED else ["Packing up", "reel_in"]
 	if game.phase == Match.Phase.COUNTDOWN:
-		return ["Getting ready", "pause"]
+		return ["Getting ready", "clock"]
 	if not game.rival.has_kite_in_air():
 		var wait := game.respawn_in(game.rival)
 		if wait > 0.0:
-			return ["New kite in %d" % ceili(wait), "restart"]
-		return ["Launching", "play"] if game.rival.has_kite() else ["No kite", "info"]
+			return ["New kite in %d" % ceili(wait), "kite"]
+		return ["Launching", "kite"] if game.rival.has_kite() else ["No kite", "info"]
 	if game.rival.is_launching() or game.phase == Match.Phase.LAUNCH:
-		return ["Launching", "play"]
+		return ["Launching", "kite"]
 	var ai := game.rival.get_node_or_null("AIPilot") as AIPilot
 	if ai == null:
 		return ["", "info"]
@@ -639,12 +624,12 @@ func _rival_status() -> Array:
 		AIPilot.State.APPROACH:
 			return ["Coming for your line", "target"]
 		AIPilot.State.ENGAGED:
-			return ["Lines crossed!", "warning"]
+			return ["Lines crossed!", "hooked"]
 		AIPilot.State.RECOVER:
 			return ["Recovering", "restart"]
 		AIPilot.State.CLIMB:
-			return ["Letting line out", "play"]
-	return ["Watching", "info"]
+			return ["Letting line out", "let_out"]
+	return ["Watching", "eye"]
 
 
 ## Up to two chips on your line card: what your line is doing right now.
@@ -652,15 +637,15 @@ func _player_chips(p: Flyer) -> void:
 	var chips: Array = []
 	var playing := game.phase == Match.Phase.PLAYING
 	if game.cuts.is_engaged(p) and playing:
-		chips.append(["Hooked", "target", StatusChip.Kind.WARN, true])
+		chips.append(["Hooked", "hooked", StatusChip.Kind.WARN, true])
 	if p.has_kite_in_air() and p.pull and p.tension >= p.line_settings.hand_max_tension * 0.97 and p.line_rate > 0.05:
 		chips.append(["Slipping", "warning", StatusChip.Kind.DANGER, true])
 	if p.ratchet_engaged:
-		chips.append(["Ratchet locked", "locked", StatusChip.Kind.INFO, false])
+		chips.append(["Ratchet locked", "ratchet", StatusChip.Kind.INFO, false])
 	if p.has_kite_in_air() and not p.pull and p.line_rate > 0.3 and chips.size() < 2:
-		chips.append(["Letting out", "play", StatusChip.Kind.INFO, false])
+		chips.append(["Letting out", "let_out", StatusChip.Kind.INFO, false])
 	if p.reel_speed > 0.0 and p.has_kite_in_air() and chips.size() < 2:
-		chips.append(["Reeling in", "restart", StatusChip.Kind.INFO, false])
+		chips.append(["Reeling in", "reel_in", StatusChip.Kind.INFO, false])
 	if p.handling < 0.999 and game.phase == Match.Phase.LAUNCH and chips.size() < 2:
 		chips.append(["Bent spar -%d%%" % roundi((1.0 - p.handling) * 100.0), "warning", StatusChip.Kind.DANGER, false])
 	for i in 2:
@@ -701,7 +686,8 @@ func _show_hints() -> void:
 	_hint_tween.tween_property(hint_toast, "modulate:a", 0.0, hint_fade_seconds)
 
 
-## Show a big centred banner; `seconds` 0 keeps it up.
+## Show a big centred banner; `seconds` 0 keeps it up. Its slanted band slashes in from the
+## left as the words pop.
 func _show_banner(text: String, sub: String, c: Color, seconds: float) -> void:
 	banner.text = text
 	sub_banner.text = sub
@@ -711,11 +697,116 @@ func _show_banner(text: String, sub: String, c: Color, seconds: float) -> void:
 	banner_box.modulate.a = 1.0
 	banner.pivot_offset = banner.size * 0.5
 	banner.scale = Vector2(1.25, 1.25)
+	_fit_banner_plate()
+	banner_plate.scale = Vector2(0.0, 1.0)
 	_banner_tween = create_tween()
+	_banner_tween.set_parallel()
 	_banner_tween.tween_property(banner, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_banner_tween.tween_property(banner_plate, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_banner_tween.set_parallel(false)
 	if seconds > 0.0:
 		_banner_tween.tween_interval(seconds)
 		_banner_tween.tween_property(banner_box, "modulate:a", 0.0, 0.35)
+
+
+## Size the band behind the banner to its words: a little wider than the text and about the
+## height of its capitals.
+func _fit_banner_plate() -> void:
+	var font := banner.get_theme_font(&"font")
+	var fs := banner.get_theme_font_size(&"font_size")
+	var w := font.get_string_size(banner.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var h := font.get_height(fs)
+	banner_plate.size = Vector2(w + fs * 1.5, fs * 0.92)
+	banner_plate.position = Vector2((banner.size.x - banner_plate.size.x) * 0.5,
+		(maxf(banner.size.y, h) - banner_plate.size.y) * 0.5 + fs * 0.04)
+	banner_plate.pivot_offset = Vector2(0.0, banner_plate.size.y * 0.5)
+
+
+## The scorer's number jumps and flashes, and the scoreboard bumps.
+func _pulse_score(label: Label) -> void:
+	label.pivot_offset = label.size * 0.5
+	label.scale = Vector2.ONE * 1.8
+	label.modulate = Color(2.0, 2.0, 2.0)
+	top_panel.pivot_offset = top_panel.size * 0.5
+	top_panel.scale = Vector2.ONE * 1.07
+	var tw := create_tween().set_parallel()
+	tw.tween_property(label, "scale", Vector2.ONE, 0.8).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(label, "modulate", Color.WHITE, 0.8)
+	tw.tween_property(top_panel, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Show `text` on the warning plate in `style` (a plate type in the theme) with an icon. A new
+## warning slides in from the right; when there is nothing to say the plate slides out to the
+## left. The same text again changes nothing.
+func _set_callout(text: String, style: StringName, icon_name: String) -> void:
+	if text == _callout_text:
+		return
+	var was_shown := _callout_text != ""
+	_callout_text = text
+	if _callout_tween:
+		_callout_tween.kill()
+	_callout_tween = create_tween().set_parallel()
+	if text != "":
+		crossed.text = text
+		callout.theme_type_variation = style
+		callout_icon.texture = ICONS[icon_name]
+		callout.reset_size()
+		if not was_shown or not callout.visible:
+			callout.visible = true
+			_callout_slide = callout_slide
+			callout.modulate.a = 0.0
+		_callout_tween.tween_property(self, "_callout_slide", 0.0, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_callout_tween.tween_property(callout, "modulate:a", 1.0, 0.16)
+	else:
+		_callout_tween.tween_property(self, "_callout_slide", -callout_slide, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		_callout_tween.tween_property(callout, "modulate:a", 0.0, 0.2)
+		_callout_tween.chain().tween_callback(callout.hide)
+
+
+## Centre the warning plate (plus its slide) above the toasts, or under the scoreboard in a
+## two-player match, breathing a little.
+func _place_callout() -> void:
+	if not callout.visible:
+		return
+	var root := $Root as Control
+	var y := callout_top_two_players if _callout_on_top else root.size.y - callout_bottom - callout.size.y
+	callout.position = Vector2((root.size.x - callout.size.x) * 0.5 + _callout_slide, y)
+	callout.pivot_offset = callout.size * 0.5
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
+	callout.scale = Vector2.ONE * (1.0 + 0.025 * pulse)
+
+
+## The wind card: the dial points where the wind blows relative to the camera, the speed is
+## measured 20 m above `p`'s hand, and the chip says what the wind is doing.
+func _update_wind(p: Flyer) -> void:
+	var w := Wind.current
+	if w == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	var dir := w.mean_direction()
+	if cam:
+		var fwd := -cam.global_basis.z
+		var right := cam.global_basis.x
+		fwd.y = 0.0
+		right.y = 0.0
+		wind_arrow.screen_direction = Vector2(dir.dot(right.normalized()), -dir.dot(fwd.normalized()))
+	var speed := w.sample(p.hand_position() + Vector3.UP * 20.0).length()
+	wind_label.text = "%d m/s" % roundi(speed)
+	var g := w.gust_factor()
+	wind_chip.icon = ICONS["wind"]
+	wind_chip.alert = false
+	if p.warning == Flyer.Warning.WEAK_WIND and p.is_launching():
+		wind_chip.text = "Too weak"
+		wind_chip.kind = StatusChip.Kind.DANGER
+	elif g > 1.0 + gust_chip_level:
+		wind_chip.text = "Gust"
+		wind_chip.kind = StatusChip.Kind.WARN
+	elif g < 1.0 - gust_chip_level:
+		wind_chip.text = "Lull"
+		wind_chip.kind = StatusChip.Kind.INFO
+	else:
+		wind_chip.text = "Steady"
+		wind_chip.kind = StatusChip.Kind.INFO
 
 
 ## Readable names of an action's first bindings, from the Input Map.

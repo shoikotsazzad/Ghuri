@@ -3,7 +3,8 @@ extends Control
 ## The shared feel of every button. The UiFx autoload adds one to each Button as it enters
 ## the tree, so no button is styled by hand. The look stays in the theme. This node only
 ## moves it:
-## - on hover or focus the button lifts a little and a sheen sweeps across its face;
+## - on hover or focus the button lifts a little and a sheen sweeps across its face, clipped
+##   to the face's own outline (slanted buttons, cut-corner cards);
 ## - pressed, it squashes;
 ## - with a "shine_every" meta (seconds) on the button, the sheen also crosses by itself
 ##   now and then (unlocked kite cards).
@@ -16,7 +17,6 @@ const CARD_SQUASH := 0.985
 
 var _button: BaseButton
 var _card := false
-var _radius := 10.0
 var _shine_every := 0.0
 var _idle := 0.0
 var _sweep := -1.0
@@ -36,7 +36,6 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_preset(PRESET_FULL_RECT)
 	_card = String(_button.theme_type_variation).begins_with("Card") or _button.get_meta("card", false)
-	_radius = 14.0 if _card else 10.0
 	_shine_every = float(_button.get_meta("shine_every", 0.0))
 	_idle = randf() * maxf(_shine_every, 1.0)
 	_button.mouse_entered.connect(_set_hover.bind(true))
@@ -60,7 +59,7 @@ func set_shine_every(seconds: float) -> void:
 
 func _on_resized() -> void:
 	_button.pivot_offset = _button.size * 0.5
-	_shape = _rounded_rect(Rect2(Vector2.ZERO, _button.size), _radius)
+	_shape = face_shape(_button)
 	queue_redraw()
 
 
@@ -154,16 +153,36 @@ func _draw() -> void:
 			draw_polygon(poly, colors)
 
 
-static func _rounded_rect(r: Rect2, radius: float, steps := 6) -> PackedVector2Array:
+## The outline of a button's face, read from its hover style box (the first layer of a
+## LayeredStyleBox): its corners, cut or round, and its slant (skew).
+static func face_shape(b: Control) -> PackedVector2Array:
+	var r := Rect2(Vector2.ZERO, b.size)
+	var sb := b.get_theme_stylebox(&"hover")
+	if sb is LayeredStyleBox and not (sb as LayeredStyleBox).layers.is_empty():
+		sb = (sb as LayeredStyleBox).layers[0]
+	if not sb is StyleBoxFlat:
+		return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	var f := sb as StyleBoxFlat
+	r = r.grow_individual(f.expand_margin_left, f.expand_margin_top, f.expand_margin_right, f.expand_margin_bottom)
+	var limit := minf(r.size.x, r.size.y) * 0.5
+	var radii := [f.corner_radius_top_left, f.corner_radius_top_right, f.corner_radius_bottom_right,
+		f.corner_radius_bottom_left]
+	var centres := [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]
+	var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	var steps := maxi(f.corner_detail, 1)
 	var pts := PackedVector2Array()
-	radius = minf(radius, minf(r.size.x, r.size.y) * 0.5)
-	var corners := [
-		[r.position + Vector2(r.size.x - radius, radius), -PI * 0.5],
-		[r.position + Vector2(r.size.x - radius, r.size.y - radius), 0.0],
-		[r.position + Vector2(radius, r.size.y - radius), PI * 0.5],
-		[r.position + Vector2(radius, radius), PI]]
-	for c in corners:
-		for i in steps + 1:
-			var a: float = c[1] + PI * 0.5 * float(i) / steps
-			pts.append(c[0] + Vector2(cos(a), sin(a)) * radius)
+	for i in 4:
+		var rc := minf(float(radii[i]), limit)
+		if rc <= 0.0:
+			pts.append(corners[i])
+			continue
+		var centre: Vector2 = corners[i] + centres[i] * rc
+		var a0 := PI + PI * 0.5 * i
+		for k in steps + 1:
+			var a := a0 + PI * 0.5 * float(k) / steps
+			pts.append(centre + Vector2(cos(a), sin(a)) * rc)
+	if not is_zero_approx(f.skew.x):
+		var cy := r.get_center().y
+		for i in pts.size():
+			pts[i].x -= f.skew.x * (pts[i].y - cy)
 	return pts

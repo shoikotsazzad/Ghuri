@@ -152,15 +152,15 @@ func _refresh_use() -> void:
 	var noun := "spool" if _selected.spool else "kite"
 	if Game.kite_select_from_match:
 		_use.text = "FLY WITH THIS KITE" if _selected.kite else ("USE THIS SPOOL" if not in_use else "IN USE")
-		_use.icon = PLAY_ICON if _selected.kite else CHECK_ICON
+		_use.icon = UiFx.framed_icon(_use, PLAY_ICON if _selected.kite else CHECK_ICON)
 		_use.disabled = _selected.spool != null and in_use
 	elif in_use:
 		_use.text = "IN USE"
-		_use.icon = CHECK_ICON
+		_use.icon = UiFx.framed_icon(_use, CHECK_ICON)
 		_use.disabled = true
 	else:
 		_use.text = "USE THIS %s" % noun.to_upper()
-		_use.icon = CHECK_ICON
+		_use.icon = UiFx.framed_icon(_use, CHECK_ICON)
 		_use.disabled = false
 
 
