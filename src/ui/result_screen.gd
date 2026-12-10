@@ -50,7 +50,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_phase_changed(phase: Match.Phase) -> void:
 	if phase != Match.Phase.FINISHED:
 		return
-	report = Profile.record_match(game.result, game.player_cuts, game.player_air_time)
+	report = Profile.record_match(game.result, game.player_cuts, game.player_air_time,
+		game.player_early_snaps, game.rival_cuts)
 	get_tree().create_timer(show_delay).timeout.connect(show_result)
 
 
@@ -120,15 +121,28 @@ func _fill() -> void:
 			lines.append("Draw  +%d" % int(report["result"]))
 	lines.append("%s  +%d" % [_count(pc, "cut"), int(report["cuts"])])
 	lines.append("Time up  +%d" % int(report["survival"]))
+	if int(report["snaps"]) < 0:
+		lines.append("%s too soon (glass manja)  %d" % [_count(game.player_early_snaps, "line"),
+			int(report["snaps"])])
 	%XpBreakdown.text = "\n".join(lines)
-	var news: Array[String] = []
-	if int(report["new_level"]) > int(report["old_level"]):
-		news.append("LEVEL UP! You reached level %d." % int(report["new_level"]))
-	for k: KiteType in report["unlocked"]:
-		news.append("New kite unlocked: %s" % k.display_name)
-	%News.text = "   ".join(news)
-	%News.visible = not news.is_empty()
+	%News.text = "   ".join(news_lines(report))
+	%News.visible = not %News.text.is_empty()
 	%NotSaved.visible = not bool(report["saved"])
+
+
+## Level-ups, unlocked kites and spools, and badges earned, from a match report.
+static func news_lines(r: Dictionary) -> Array[String]:
+	var news: Array[String] = []
+	if int(r["new_level"]) > int(r["old_level"]):
+		news.append("LEVEL UP! Level %d." % int(r["new_level"]))
+	for item: Resource in r["unlocked"]:
+		if item is KiteType:
+			news.append("New kite: %s" % (item as KiteType).display_name)
+		elif item is SpoolType:
+			news.append("New spool: %s" % (item as SpoolType).display_name)
+	for b: Dictionary in r["badges"]:
+		news.append("Badge: %s" % b["name"])
+	return news
 
 
 func _set_bar_level(lv: int) -> void:

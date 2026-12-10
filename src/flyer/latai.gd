@@ -32,18 +32,29 @@ const TURNS_PER_PASS := 8.0
 	set(value):
 		thread_color = value
 		if _thread:
-			_thread.material_override = _toon(thread_color, _thread_texture())
+			_thread.material_override = _toon(thread_color, _glitter_texture() if glitter else _thread_texture())
 @export var outline_color := Color("3b3036")
 ## Outline width up close, m (thinner than on the body: the spool is small).
 @export_range(0.0, 0.02, 0.0005) var outline_width := 0.0025
 ## Line on a full spool, m: the wound thread gets thinner as line goes out.
 @export_range(10.0, 2000.0, 1.0) var capacity := 200.0
+## A brass ratchet wheel and pawl on the near disc (the brass ratchet spool).
+@export var ratchet := false
+## Glass-coated manja: the wound thread glints.
+@export var glitter := false
+## The ratchet is engaged: the pawl drops into the teeth (looks only).
+var ratchet_engaged := false:
+	set(v):
+		ratchet_engaged = v
+		if _pawl:
+			_pawl.rotation.x = 0.0 if v else -0.5
 
 static var _materials: Dictionary = {}
 static var _stripes: ImageTexture
 
 var _drum: Node3D
 var _thread: MeshInstance3D
+var _pawl: Node3D
 var _spin := 0.0
 var _radius := FULL_RADIUS
 
@@ -57,6 +68,30 @@ func pay_out(metres: float) -> void:
 	_spin += metres / _radius
 	if _drum:
 		_drum.rotation = Vector3(_spin, 0.0, 0.0)
+
+
+## Switch to a spool with (or without) the ratchet wheel and glass-coated thread, rebuilding
+## the drum. The thread keeps how much is wound on.
+func set_kind(with_ratchet: bool, with_glitter: bool) -> void:
+	if with_ratchet == ratchet and with_glitter == glitter:
+		return
+	ratchet = with_ratchet
+	glitter = with_glitter
+	if _drum == null:
+		return
+	var keep := _radius
+	var plain := get_children(false)
+	for c in get_children(true):
+		if not plain.has(c):
+			remove_child(c)
+			c.queue_free()
+	_pawl = null
+	_build()
+	_drum.rotation = Vector3(_spin, 0.0, 0.0)
+	_radius = keep
+	if _thread:
+		var k := _radius / FULL_RADIUS
+		_thread.basis = _along_x() * Basis.from_scale(Vector3(k, 1.0, k))
 
 
 ## Thins or fattens the wound thread for this much line out, m.
@@ -115,9 +150,12 @@ func _build() -> void:
 	var far := GRIP_TO_DISC + DISC_THICKNESS * 1.5 + DRUM_LENGTH
 	for x in [near, far]:
 		_drum.add_child(_cylinder(DISC_RADIUS, DISC_THICKNESS, 8, x, wood))
-	_thread = _cylinder(FULL_RADIUS, DRUM_LENGTH, 20, _drum_x(), _toon(thread_color, _thread_texture()))
+	_thread = _cylinder(FULL_RADIUS, DRUM_LENGTH, 20, _drum_x(), _toon(thread_color,
+		_glitter_texture() if glitter else _thread_texture()))
 	_drum.add_child(_thread)
 	set_line_out(0.0)
+	if ratchet:
+		_build_ratchet(near)
 	# The handle runs through the drum (it doesn't turn), with a red knob at each end.
 	var end := far + DISC_THICKNESS * 0.5 + FAR_STUB
 	var handle := _cylinder(HANDLE_RADIUS, end + NEAR_STUB, 10, (end - NEAR_STUB) * 0.5, wood)
@@ -133,6 +171,34 @@ func _build() -> void:
 		knob.material_override = _toon(tip_color)
 		knob.transform = Transform3D(_along_x(), Vector3(x, 0.0, 0.0))
 		add_child(knob, false, Node.INTERNAL_MODE_FRONT)
+
+
+## A brass toothed wheel on the near disc (it turns with the drum) and a pawl on the handle
+## that drops into the teeth when the ratchet is engaged.
+func _build_ratchet(near_x: float) -> void:
+	var brass := _toon(Color("c9a13b"))
+	var x := near_x - DISC_THICKNESS * 0.5 - 0.005
+	_drum.add_child(_cylinder(DISC_RADIUS * 0.62, 0.01, 12, x, brass))
+	for i in 12:
+		var a := TAU * i / 12.0
+		var tooth := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.01, 0.012, 0.01)
+		tooth.mesh = box
+		tooth.material_override = brass
+		tooth.transform = Transform3D(Basis(Vector3.RIGHT, a), Vector3(x, cos(a) * DISC_RADIUS * 0.66, sin(a) * DISC_RADIUS * 0.66))
+		_drum.add_child(tooth)
+	_pawl = Node3D.new()
+	_pawl.position = Vector3(x, DISC_RADIUS * 0.95, -0.02)
+	add_child(_pawl, false, Node.INTERNAL_MODE_FRONT)
+	var arm := MeshInstance3D.new()
+	var bar := BoxMesh.new()
+	bar.size = Vector3(0.008, 0.008, 0.04)
+	arm.mesh = bar
+	arm.material_override = brass
+	arm.position = Vector3(0.0, -0.006, 0.018)
+	_pawl.add_child(arm)
+	ratchet_engaged = ratchet_engaged
 
 
 func _cylinder(radius: float, length: float, sides: int, x: float, mat: Material) -> MeshInstance3D:
@@ -169,6 +235,29 @@ func _toon(color: Color, texture: Texture2D = null) -> ShaderMaterial:
 	toon.next_pass = outline
 	_materials[key] = toon
 	return toon
+
+
+## The criss-cross thread with bright specks of glass powder (glass-coated manja).
+static var _glitter: ImageTexture
+
+
+static func _glitter_texture() -> ImageTexture:
+	if _glitter:
+		return _glitter
+	var base := _thread_texture().get_image()
+	var img := base.duplicate() as Image
+	if img.has_mipmaps():
+		img.clear_mipmaps()
+	for y in img.get_height():
+		for x in img.get_width():
+			img.set_pixel(x, y, img.get_pixel(x, y) * 0.8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 110:
+		img.set_pixel(rng.randi_range(0, 63), rng.randi_range(0, 31), Color(1, 1, 1))
+	img.generate_mipmaps()
+	_glitter = ImageTexture.create_from_image(img)
+	return _glitter
 
 
 ## Grey criss-cross of wound thread (tinted by thread_color), so the drum is seen to turn.

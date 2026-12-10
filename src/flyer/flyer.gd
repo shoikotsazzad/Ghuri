@@ -70,6 +70,16 @@ var controls_enabled := true
 var handling := 1.0
 ## Use a helper for launches. Starts from launch_settings.helper_launch; toggle_helper() flips it.
 var use_helper := false
+## The spool this flyer brought (set by the match). Its manja sharpness and ratchet apply.
+var spool_type: SpoolType:
+	set(v):
+		spool_type = v
+		sharpness_scale = v.sharpness_scale if v else 1.0
+		ratchet_engaged = false
+## Multiplies this line's manja sharpness (glass-coated spools cut faster).
+var sharpness_scale := 1.0
+## The brass ratchet is locked: the line can't slip or be let out; reeling in still works.
+var ratchet_engaged := false
 
 var kite_state := KiteState.NONE
 var kite: Kite
@@ -250,6 +260,7 @@ func launch_kite() -> void:
 ## Put a fresh kite on the ground in front of the flyer's feet, ready to launch.
 ## With use_helper the helper picks it up and walks it out downwind.
 func ground_kite() -> void:
+	ratchet_engaged = false
 	_spawn_kite()
 	kite.set_held(true)
 	_rest_nose = _downwind()
@@ -268,6 +279,12 @@ func ground_kite() -> void:
 func keep_helper_clear_of(point: Vector3) -> void:
 	var right := _downwind().cross(Vector3.UP).normalized()
 	_helper_side = -1.0 if right.dot(point - global_position) > 0.0 else 1.0
+
+
+## Lock or free the brass ratchet (only on a spool that has one).
+func toggle_ratchet() -> void:
+	if spool_type and spool_type.ratchet and controls_enabled:
+		ratchet_engaged = not ratchet_engaged
 
 
 ## Call the helper to take the kite out (from the ground), or send them back with it.
@@ -686,6 +703,8 @@ func _flying_step(delta: float, in_pull: bool, pressed: bool, in_reel: bool, in_
 		var rise := (kite_pos.y - hand_pos.y) / maxf(path, 0.01)
 		if (young or _launching) and spring_t > ls.drop_tension_threshold and rise > sin(deg_to_rad(ls.launch_hover_elevation_deg * 0.5)):
 			run = maxf(run, ls.launch_payout_speed * delta)
+		if ratchet_engaged:
+			run = 0.0
 		line_length += run
 	line_length = minf(line_length, s.max_length)
 
@@ -695,10 +714,13 @@ func _flying_step(delta: float, in_pull: bool, pressed: bool, in_reel: bool, in_
 	if stretch > 0.0:
 		t = maxf(s.stiffness * stretch + s.damping * path_rate, 0.0)
 	# The hand (or the reel's light clutch) can only hold so much: above it the line slips.
+	# A locked ratchet doesn't slip: the line just takes the strain (up to its own limit).
 	var limit := s.hand_max_tension
 	if in_reel and not in_pull:
 		limit = ls.auto_reel_max_tension if packing else ls.reel_max_tension
-	if t > limit:
+	if ratchet_engaged:
+		t = minf(t, s.hand_max_tension * s.ratchet_strain_factor)
+	elif t > limit:
 		line_length = minf(line_length + (t - limit) / s.stiffness, s.max_length)
 		t = limit
 	# A tug: a sharp pull on the line that helps a young kite climb.

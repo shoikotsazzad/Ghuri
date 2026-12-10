@@ -23,6 +23,24 @@ func _initialize() -> void:
 	_set_action("helper_launch", [_key(KEY_H), _joy_button(JOY_BUTTON_Y)])
 	_set_action("restart", [_key(KEY_R), _joy_button(JOY_BUTTON_BACK)])
 	_set_action("menu", [_key(KEY_ESCAPE), _joy_button(JOY_BUTTON_START)])
+	# The brass ratchet spool: lock or free the drum.
+	_set_action("ratchet", [_key(KEY_E), _joy_button(JOY_BUTTON_X)])
+	# Local two-player: each player has their own actions. Player 1 is on the left of the
+	# keyboard and the first gamepad, player 2 on the right of the keyboard and the second
+	# gamepad. Single player keeps the actions above (which also take the arrow keys).
+	_set_action("p1_pull", [_key(KEY_SPACE), _joy_button(JOY_BUTTON_A, 0), _joy_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, 0)])
+	_set_action("p1_steer_left", [_key(KEY_A), _joy_axis(JOY_AXIS_LEFT_X, -1.0, 0), _joy_button(JOY_BUTTON_DPAD_LEFT, 0)])
+	_set_action("p1_steer_right", [_key(KEY_D), _joy_axis(JOY_AXIS_LEFT_X, 1.0, 0), _joy_button(JOY_BUTTON_DPAD_RIGHT, 0)])
+	_set_action("p1_reel", [_key(KEY_S), _joy_axis(JOY_AXIS_TRIGGER_LEFT, 1.0, 0)])
+	_set_action("p1_helper_launch", [_key(KEY_H), _joy_button(JOY_BUTTON_Y, 0)])
+	_set_action("p1_ratchet", [_key(KEY_E), _joy_button(JOY_BUTTON_X, 0)])
+	_set_action("p2_pull", [_key(KEY_ENTER), _key(KEY_KP_ENTER), _joy_button(JOY_BUTTON_A, 1),
+		_joy_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, 1)])
+	_set_action("p2_steer_left", [_key(KEY_LEFT), _joy_axis(JOY_AXIS_LEFT_X, -1.0, 1), _joy_button(JOY_BUTTON_DPAD_LEFT, 1)])
+	_set_action("p2_steer_right", [_key(KEY_RIGHT), _joy_axis(JOY_AXIS_LEFT_X, 1.0, 1), _joy_button(JOY_BUTTON_DPAD_RIGHT, 1)])
+	_set_action("p2_reel", [_key(KEY_DOWN), _joy_axis(JOY_AXIS_TRIGGER_LEFT, 1.0, 1)])
+	_set_action("p2_helper_launch", [_key(KEY_SHIFT, KEY_LOCATION_RIGHT), _joy_button(JOY_BUTTON_Y, 1)])
+	_set_action("p2_ratchet", [_key(KEY_CTRL, KEY_LOCATION_RIGHT), _key(KEY_KP_0), _joy_button(JOY_BUTTON_X, 1)])
 	var err := ProjectSettings.save()
 	print("Input map saved: ", error_string(err))
 	quit(0 if err == OK else 1)
@@ -32,9 +50,10 @@ func _set_action(action: String, events: Array) -> void:
 	ProjectSettings.set_setting("input/" + action, {"deadzone": 0.2, "events": events})
 
 
-func _key(code: Key) -> InputEventKey:
+func _key(code: Key, location := KEY_LOCATION_UNSPECIFIED) -> InputEventKey:
 	var e := InputEventKey.new()
 	e.physical_keycode = code
+	e.location = location
 	return e
 
 
@@ -44,14 +63,17 @@ func _mouse(button: MouseButton) -> InputEventMouseButton:
 	return e
 
 
-func _joy_button(button: JoyButton) -> InputEventJoypadButton:
+## A gamepad button; `pad` picks one gamepad (0 = the first), the default is the first.
+func _joy_button(button: JoyButton, pad := 0) -> InputEventJoypadButton:
 	var e := InputEventJoypadButton.new()
 	e.button_index = button
+	e.device = pad
 	return e
 
 
-func _joy_axis(axis: JoyAxis, value: float) -> InputEventJoypadMotion:
+func _joy_axis(axis: JoyAxis, value: float, pad := 0) -> InputEventJoypadMotion:
 	var e := InputEventJoypadMotion.new()
 	e.axis = axis
 	e.axis_value = value
+	e.device = pad
 	return e

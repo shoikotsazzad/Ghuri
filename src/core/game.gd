@@ -14,6 +14,7 @@ extends Node
 ##   --camera=px,py,pz,tx,ty,tz[,fov]  dev: fixed camera in the player's frame
 ##                              (x right, y up, -z downwind), for close-up screenshots
 ##   --kite=ID                  fly this kite (an id from tuning/kites.tres), even if locked
+##   --spool=ID                 fly with this spool (an id from tuning/spools.tres), even if locked
 ##   --hide-hud                 dev: no HUD (clean screenshots)
 ##   --menu-panel=start|profile|settings  dev: open this main-menu panel at once
 ##   --pause-at=SECONDS         dev: open the pause menu at this time (screenshots)
@@ -48,16 +49,35 @@ func _ready() -> void:
 	_parse_args()
 
 
-## A nosedive crash: this flyer handles worse next match (the bigger penalty wins).
+## A nosedive crash: this flyer handles worse next match (the bigger penalty wins). A
+## player's penalty is kept in their saved profile record; the AI's only until the game closes.
 func add_penalty(who: String, amount: float) -> void:
+	var index := player_index(who)
+	if index >= 0:
+		Profile.add_penalty(index, amount)
+		return
 	_penalties[who] = maxf(float(_penalties.get(who, 0.0)), amount)
 
 
 ## The penalty this flyer carries into the match starting now (cleared once taken).
 func take_penalty(who: String) -> float:
+	var index := player_index(who)
+	if index >= 0:
+		return Profile.take_penalty(index)
 	var p := float(_penalties.get(who, 0.0))
 	_penalties.erase(who)
 	return p
+
+
+## Which profile record a flyer node belongs to: 0 for "Player" (player 1), 1 for "Player2",
+## -1 for the AI rival.
+static func player_index(who: String) -> int:
+	match who:
+		"Player", "Player1":
+			return 0
+		"Player2":
+			return 1
+	return -1
 
 
 func _exit_tree() -> void:
@@ -102,6 +122,15 @@ func player_kite() -> KiteType:
 	return Profile.selected_kite()
 
 
+## The spool the player flies: --spool overrides; autopilot runs use the plain starter spool.
+func player_spool() -> SpoolType:
+	if flags.has("spool"):
+		return Profile.SPOOLS.find(flags["spool"])
+	if autopilot:
+		return Profile.SPOOLS.starter()
+	return Profile.selected_spool()
+
+
 func location_scene_path() -> String:
 	return LOCATIONS[selected_location]["scene"]
 
@@ -113,29 +142,30 @@ func location_display_name() -> String:
 func start_match(location_id: String) -> void:
 	if LOCATIONS.has(location_id):
 		selected_location = location_id
-	get_tree().paused = false
-	Engine.time_scale = 1.0
-	get_tree().change_scene_to_file(MATCH_SCENE)
+	_change_scene(MATCH_SCENE)
 
 
 func restart_match() -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
-	get_tree().reload_current_scene()
+	UiFx.wipe(get_tree().reload_current_scene)
 
 
 func go_to_menu() -> void:
-	get_tree().paused = false
-	Engine.time_scale = 1.0
-	get_tree().change_scene_to_file(MENU_SCENE)
+	_change_scene(MENU_SCENE)
 
 
 ## The kite shop. From a match, choosing a kite starts a new match at the same place.
 func open_kite_select(from_match: bool) -> void:
 	kite_select_from_match = from_match
+	_change_scene(KITE_SELECT_SCENE)
+
+
+## Every scene change goes through the wipe (UiFx), with the game unpaused at normal speed.
+func _change_scene(path: String) -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
-	get_tree().change_scene_to_file(KITE_SELECT_SCENE)
+	UiFx.wipe(get_tree().change_scene_to_file.bind(path))
 
 
 func _save_screenshot(file_name: String) -> void:

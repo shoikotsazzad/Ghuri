@@ -71,6 +71,36 @@ static func thud() -> AudioStreamWAV:
 	return _cache["thud"]
 
 
+## Soft wooden tick when a button is hovered or focused.
+static func ui_tick() -> AudioStreamWAV:
+	if not _cache.has("ui_tick"):
+		var n := int(RATE * 0.05)
+		var samples := PackedFloat32Array()
+		samples.resize(n)
+		for i in n:
+			var t := float(i) / RATE
+			samples[i] = sin(TAU * 1750.0 * t) * exp(-t * 120.0) * 0.35 + sin(TAU * 880.0 * t) * exp(-t * 90.0) * 0.2
+		_cache["ui_tick"] = _to_wav(samples, false)
+	return _cache["ui_tick"]
+
+
+## Rounder "tock" when a button is pressed.
+static func ui_click() -> AudioStreamWAV:
+	if not _cache.has("ui_click"):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 3
+		var n := int(RATE * 0.12)
+		var samples := PackedFloat32Array()
+		samples.resize(n)
+		for i in n:
+			var t := float(i) / RATE
+			var body := sin(TAU * (520.0 - 900.0 * t) * t) * exp(-t * 38.0) * 0.55
+			var tap := rng.randf_range(-1.0, 1.0) * exp(-t * 260.0) * 0.25
+			samples[i] = clampf(body + tap, -1.0, 1.0)
+		_cache["ui_click"] = _to_wav(samples, false)
+	return _cache["ui_click"]
+
+
 static func _to_wav(samples: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
 	var data := PackedByteArray()
 	data.resize(samples.size() * 2)

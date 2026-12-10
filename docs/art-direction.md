@@ -150,24 +150,53 @@ The ornate gold and red frames in `UI and HUD` were mood only; the panels stay p
 - Bars are 10 px tall with fully rounded ends on a pale cream track.
 - Icons are Kenney Game Icons (CC0), white, tinted where needed.
 
-**Type:** Bebas Neue for titles, banners, the clock and scores. Roboto for everything else
-(Medium for small captions, Bold for HUD numbers).
+**Type** (Sprint 4). One size scale for every screen (`SIZE` in `tools/ui/make_theme.gd`, px at
+the 1600 x 900 base): caption 13, small 16, body 19, lead 23, card 28, heading 40, score 44,
+title 56, display 80, banner 104, logo 150.
+- Shrikhand (a round, festive display face, OFL): the GHURI logo, screen titles, panel headings
+  and match banners.
+- Bebas Neue: the clock, scores, numbers, card titles and callouts.
+- Roboto: body text. Buttons are Roboto Bold in capitals with wide letter spacing; captions are
+  Roboto SemiBold in capitals.
+
+**Buttons** (Sprint 4): raised faces. A fill with a darker lip along the bottom, a soft top-light
+(`assets/ui/gloss.png`), a thin edge and a drop shadow that turns into a glow on hover. Hover
+lifts the button a little and sweeps a light sheen across it; pressing drops the face onto its
+lip and squashes it. Every menu button has an icon. The `UiFx` autoload adds the motion, the
+capitals and the click sounds to every Button, so no button is styled by hand.
+
+**Logo:** the GHURI title is drawn in layers (`TitleText`): a warm glow, a drop shadow, a dark
+outer outline, a sun-gold inner outline and a cream-to-gold fill with a glint that passes every
+few seconds, plus a small kite on a curling string.
+
+**Shop tiers:** each kite has a rarity frame: Common cream, Rare teal, Epic accent, Legendary sun
+gold. Epic and Legendary glow with slow rays; Legendary has a crest. Unlocked cards catch a
+sheen every few seconds. A locked kite is its own silhouette (its colours darkened) behind a lock
+plate with the XP still needed.
+
+**Screen changes:** a slanted slate wipe with an accent edge covers every scene change
+(`UiFx.wipe`, about a quarter of a second each way).
 
 **HUD layout** (1600 x 900 base):
 - **Top centre:** the scoreboard pill: team chip, YOU, score, clock, score, RIVAL, team chip.
   The clock turns player red in the last 10 seconds.
 - **Top left:** the wind card: a teal arrow in a round dial (relative to the camera), and m/s.
-- **Top right:** the rival card: a kite icon in the rival's colours, their line health and
-  what they're doing ("Coming for your line", accent when lines are crossed).
-- **Bottom left:** your line card: a kite icon in your kite's colours, line out, tension (or
-  reel speed while landing) and your line's health. A kite icon fades while that kite is down.
+- **Top right:** the rival card: a kite icon in the rival's colours, their line health and a
+  status chip with what they're doing ("Coming for your line", glowing when lines are crossed).
+- **Bottom left:** your line card: a kite icon in your kite's colours, line out, a segmented
+  tension bar (teal, then sun gold, then accent near the slip limit, where it pulses; reel speed
+  while landing) and your line's health. Under it, icon status chips: Hooked, Slipping, Ratchet
+  locked, Letting out, Reeling in, Bent spar. A kite icon fades while that kite is down.
 - **Bottom centre:** the crossed-lines and warning callout, then a toast with the next step
   (fades in and out), then the control hints toast (shown at the launch and at FIGHT, fades
   after 7 s, off when hints are off in Settings).
-- **Banners:** large Bebas Neue in the middle with a soft dark halo. Accent for LAUNCH!, FIGHT!
+- **Banners:** large Shrikhand in the middle with a soft dark halo. Accent for LAUNCH!, FIGHT!
   and your cuts, the rival's violet when your kite is cut.
 - **Text tints:** on the dark panels, team text uses lightened tints of the kite colours so it
   stays legible: player `#E15C6D`, rival `#A283DB`.
 
-**Menu backdrop:** the main menu draws its own sunset in code (sky bands, sun, soft clouds,
-far kites, a hazy skyline with water tanks and a palm), with the chosen kite turning in front.
+**Menu backdrop:** the main menu draws its own sunset in code: sky bands, the sun with light
+rays, soft clouds, birds, far kites, and three skyline layers (far, middle, near) in haze, with
+water tanks, wires and a swaying palm. The layers shift a little with the mouse. The chosen kite
+flies large in front: shaded paper (billow, creases, grain), a string down to the bottom of the
+screen, swaying and bobbing in the breeze.

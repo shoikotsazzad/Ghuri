@@ -14,6 +14,8 @@ extends Resource
 @export var kite_settings: KiteSettings
 ## Total XP needed to unlock it. 0 = unlocked from the start.
 @export_range(0, 100000, 10) var xp_required := 0
+## Rarity frame on its shop card (looks only).
+@export_enum("Common", "Rare", "Epic", "Legendary") var tier := 0
 
 @export_group("Paper colours")
 ## Main paper (lower body).
@@ -22,6 +24,13 @@ extends Resource
 @export var top_color := Color("f6c431")
 ## Tail flap.
 @export var tail_color := Color("f6c431")
+
+@export_group("Second colourway")
+## Player 2's colours for this kite in a two-player match, so two kites of the same kind
+## never look alike (the Classic Fighter's second colourway is red with a black flap).
+@export var second_body_color := Color("d7263d")
+@export var second_top_color := Color("d7263d")
+@export var second_tail_color := Color("1b1b22")
 
 @export_group("Card stats")
 ## Shown on the card, 0..1: how heavy it feels. Heavier = steadier, slower to turn.
@@ -34,3 +43,10 @@ extends Resource
 
 func is_unlocked(total_xp: int) -> bool:
 	return total_xp >= xp_required
+
+
+## Paper colours [body, top, tail]: the usual ones, or the second colourway.
+func colours(second := false) -> Array[Color]:
+	if second:
+		return [second_body_color, second_top_color, second_tail_color]
+	return [body_color, top_color, tail_color]

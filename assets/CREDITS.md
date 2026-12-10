@@ -6,6 +6,7 @@ Every third-party asset shipped with the game, with its source and licence.
 |---|---|---|---|---|
 | Bebas Neue (titles) | assets/fonts/BebasNeue-Regular.ttf | Dharma Type / The Bebas Neue Project Authors | SIL OFL 1.1 (assets/fonts/OFL-BebasNeue.txt) | https://github.com/google/fonts/tree/main/ofl/bebasneue |
 | Roboto (body, HUD) | assets/fonts/Roboto-Variable.ttf | The Roboto Project Authors | SIL OFL 1.1 (assets/fonts/OFL-Roboto.txt) | https://github.com/google/fonts/tree/main/ofl/roboto |
+| Shrikhand (logo, headings, banners) | assets/fonts/Shrikhand-Regular.ttf | Jonny Pinhorn | SIL OFL 1.1 (assets/fonts/OFL-Shrikhand.txt) | https://github.com/google/fonts/tree/main/ofl/shrikhand |
 | Bark texture (tree trunks) | assets/textures/bark014_*.jpg | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/a/Bark014 |
 | Dirt texture (field playground) | assets/textures/ground103_*.jpg | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/a/Ground103 |
 | Grass texture (field, paddy) | assets/textures/grass004_*.jpg | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/a/Grass004 |

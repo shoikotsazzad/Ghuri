@@ -1,14 +1,15 @@
 extends Control
-## The kite shop: a card for every kite (picture, name, stats, the XP a locked one needs)
-## and a large turning preview of the selected kite with a Use button. Locked kites show
-## what they need and can't be selected. Opened from a match (pause menu or result screen),
-## choosing a kite starts a new match at the same place.
-## Menu code only: it talks to Game (scene flow) and Profile (XP and the chosen kite).
+## The kite shop: kites and spools, each a card in a rarity frame (picture, name, stats, and
+## the XP a locked one needs), and a large turning preview of the selected one with a Use
+## button. Selecting a card swoops the preview in and fills its stat bars. Locked items say
+## what they need and can't be chosen. Opened from a match (pause menu or result screen),
+## choosing starts a new match at the same place.
+## Menu code only: it talks to Game (scene flow) and Profile (XP, the chosen kite and spool).
 
 const CARD_SCENE := preload("res://src/ui/kite_card.tscn")
 const CHECK_ICON := preload("res://assets/ui/icons/check.png")
 const PLAY_ICON := preload("res://assets/ui/icons/play.png")
-const LOCK_ICON := preload("res://assets/ui/icons/locked.png")
+const TIER_NAMES := ["Common", "Rare", "Epic", "Legendary"]
 
 ## How long the "locked" message stays up, s.
 @export var toast_seconds := 2.6
@@ -16,29 +17,23 @@ const LOCK_ICON := preload("res://assets/ui/icons/locked.png")
 var _cards: Array[KiteCard] = []
 var _selected: KiteCard
 var _toast_tween: Tween
+var _bar_tween: Tween
+var _showing_spools := false
 
 @onready var _grid: GridContainer = %Grid
 @onready var _use: Button = %UseButton
 
 
 func _ready() -> void:
-	var in_use := Profile.selected_kite()
-	for k in Profile.KITES.kites:
-		var card := CARD_SCENE.instantiate() as KiteCard
-		_grid.add_child(card)
-		card.setup(k, k.is_unlocked(Profile.xp), k == in_use)
-		card.picked.connect(_on_picked)
-		_cards.append(card)
 	_use.pressed.connect(_on_use)
 	%BackButton.pressed.connect(Game.go_to_menu)
+	%KitesTab.pressed.connect(_show_tab.bind(false))
+	%SpoolsTab.pressed.connect(_show_tab.bind(true))
 	if Game.kite_select_from_match:
 		%Title.text = "Choose your kite"
-		%BackButton.text = "Main menu"
+		%BackButton.text = "MAIN MENU"
 		%Hint.text = "Pick a kite, then fly at the %s." % Game.location_display_name().to_lower()
-	for card in _cards:
-		if card.kite == in_use:
-			_select(card)
-			card.grab_focus()
+	_show_tab(false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -47,56 +42,137 @@ func _unhandled_input(event: InputEvent) -> void:
 		Game.go_to_menu()
 
 
+func _show_tab(spools: bool) -> void:
+	_showing_spools = spools
+	%KitesTab.set_pressed_no_signal(not spools)
+	%SpoolsTab.set_pressed_no_signal(spools)
+	%TabNote.text = "Spools change how your line behaves. Free ones never cut weaker." if spools \
+		else "New kites unlock as your XP grows."
+	for c in _cards:
+		c.queue_free()
+	_cards.clear()
+	var rec := Profile.player(0)
+	var in_use: Resource = Profile.selected_spool() if spools else Profile.selected_kite()
+	var items: Array = Profile.SPOOLS.spools if spools else Profile.KITES.kites
+	for it: Resource in items:
+		var card := CARD_SCENE.instantiate() as KiteCard
+		_grid.add_child(card)
+		var open: bool = it.is_unlocked(rec.xp)
+		var fresh := open and rec.is_new(it.id)
+		if spools:
+			card.setup_spool(it, open, it == in_use, fresh)
+		else:
+			card.setup(it, open, it == in_use, fresh)
+		card.picked.connect(_on_picked)
+		_cards.append(card)
+	for card in _cards:
+		if card.item() == in_use:
+			_select(card, false)
+			card.grab_focus.call_deferred()
+
+
 func _on_picked(card: KiteCard) -> void:
+	var it := card.item()
 	if not card.unlocked:
 		card.shake()
-		var need := card.kite.xp_required - Profile.xp
+		var need: int = it.xp_required - Profile.xp
 		_show_toast("%s unlocks at %s XP. You need %s more." % [
-			card.kite.display_name, _thousands(card.kite.xp_required), _thousands(need)])
+			it.display_name, _thousands(it.xp_required), _thousands(need)])
 		return
-	_select(card)
+	_select(card, true)
 
 
-func _select(card: KiteCard) -> void:
+func _select(card: KiteCard, animate: bool) -> void:
 	_selected = card
 	for c in _cards:
 		c.set_selected(c == card)
-	var k := card.kite
-	%BigPreview.kite = k
-	%KiteName.text = k.display_name
-	%About.text = k.description
-	%Weight.value = k.weight
-	%Wind.value = k.wind_response
-	%Cut.value = k.cut_strength
-	%WeightWord.text = _word(k.weight, ["Very light", "Light", "Medium", "Heavy", "Very heavy"])
-	%WindWord.text = _word(k.wind_response, ["Very slow", "Slow", "Steady", "Quick", "Very quick"])
-	%CutWord.text = _word(k.cut_strength, ["Mild", "Fair", "Sharp", "Very sharp", "Razor"])
+	if card.unlocked and Profile.player(0).is_new(card.item().id):
+		Profile.mark_seen(card.item().id)
+		card.clear_new()
+	var big: KitePreview = %BigPreview
+	var big_spool: SpoolPreview = %BigSpool
+	big.visible = card.kite != null
+	big_spool.visible = card.spool != null
+	var glow: TierFrame = %StageGlow
+	var frame: TierFrame = %StageFrame
+	var values: Array[float] = []
+	if card.kite:
+		var k := card.kite
+		big.kite = k
+		if animate:
+			big.pop()
+		%KiteName.text = k.display_name
+		%About.text = "%s  ·  %s" % [TIER_NAMES[k.tier].to_upper(), k.description]
+		values = [k.weight, k.wind_response, k.cut_strength]
+		_stat_names(["WEIGHT", "WIND RESPONSE", "CUT STRENGTH"])
+		%WeightWord.text = _word(k.weight, ["Very light", "Light", "Medium", "Heavy", "Very heavy"])
+		%WindWord.text = _word(k.wind_response, ["Very slow", "Slow", "Steady", "Quick", "Very quick"])
+		%CutWord.text = _word(k.cut_strength, ["Mild", "Fair", "Sharp", "Very sharp", "Razor"])
+		glow.tier = k.tier
+		frame.tier = k.tier
+		glow.glow_color = k.body_color
+	else:
+		var s := card.spool
+		big_spool.spool = s
+		%KiteName.text = s.display_name
+		%About.text = "%s  ·  %s" % [TIER_NAMES[s.tier].to_upper(), s.description]
+		var sharp := clampf((s.sharpness_scale - 0.75) / 0.75, 0.0, 1.0)
+		var risk := clampf(s.early_snap_xp / 20.0, 0.0, 1.0)
+		var control := 0.9 if s.ratchet else 0.5
+		values = [sharp, risk, control]
+		_stat_names(["SHARPNESS", "RISK", "CONTROL"])
+		%WeightWord.text = "x%s" % str(s.sharpness_scale).trim_suffix("0")
+		%WindWord.text = "-%d XP if cut early" % s.early_snap_xp if s.early_snap_xp > 0 else "None"
+		%CutWord.text = "Ratchet lock" if s.ratchet else "Free spool"
+		glow.tier = s.tier
+		frame.tier = s.tier
+		glow.glow_color = s.core_color
+	# Stat bars fill up from empty.
+	var bars: Array[ProgressBar] = [%Weight, %Wind, %Cut]
+	if _bar_tween:
+		_bar_tween.kill()
+	_bar_tween = create_tween().set_parallel()
+	for i in 3:
+		if animate:
+			bars[i].value = 0.0
+		_bar_tween.tween_property(bars[i], "value", values[i], 0.5).set_delay(0.06 * i) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_refresh_use()
 
 
+func _stat_names(names: Array) -> void:
+	%WeightLabel.text = names[0]
+	%WindLabel.text = names[1]
+	%CutLabel.text = names[2]
+
+
 func _refresh_use() -> void:
-	var k := _selected.kite
-	var in_use := Profile.selected_kite() == k
+	var it := _selected.item()
+	var in_use: bool = (Profile.selected_spool() if _selected.spool else Profile.selected_kite()) == it
+	var noun := "spool" if _selected.spool else "kite"
 	if Game.kite_select_from_match:
-		_use.text = "Fly with this kite"
-		_use.icon = PLAY_ICON
-		_use.disabled = false
+		_use.text = "FLY WITH THIS KITE" if _selected.kite else ("USE THIS SPOOL" if not in_use else "IN USE")
+		_use.icon = PLAY_ICON if _selected.kite else CHECK_ICON
+		_use.disabled = _selected.spool != null and in_use
 	elif in_use:
-		_use.text = "In use"
+		_use.text = "IN USE"
 		_use.icon = CHECK_ICON
 		_use.disabled = true
 	else:
-		_use.text = "Use this kite"
+		_use.text = "USE THIS %s" % noun.to_upper()
 		_use.icon = CHECK_ICON
 		_use.disabled = false
 
 
 func _on_use() -> void:
-	if _selected == null or not Profile.select_kite(_selected.kite):
+	if _selected == null:
+		return
+	var ok := Profile.select_spool(_selected.spool) if _selected.spool else Profile.select_kite(_selected.kite)
+	if not ok:
 		return
 	for c in _cards:
 		c.set_in_use(c == _selected)
-	if Game.kite_select_from_match:
+	if Game.kite_select_from_match and _selected.kite:
 		Game.start_match(Game.selected_location)
 	else:
 		_refresh_use()

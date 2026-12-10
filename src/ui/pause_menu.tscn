@@ -66,8 +66,7 @@ stretch_mode = 5
 
 [node name="Title" type="Label" parent="Root/Center/Panel/Col/TitleRow"]
 layout_mode = 2
-theme_type_variation = &"HeadingLabel"
-theme_override_font_sizes/font_size = 56
+theme_type_variation = &"TitleLabel"
 text = "Paused"
 
 [node name="Info" type="Label" parent="Root/Center/Panel/Col"]
@@ -84,7 +83,6 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 58)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
-theme_override_font_sizes/font_size = 24
 text = "Resume"
 icon = ExtResource("3_play")
 alignment = 0

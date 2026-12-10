@@ -275,7 +275,7 @@ func _damage(victim: Flyer, other: Flyer, slide_speed: float) -> float:
 	var along := absf(rate) * (settings.payout_spread_weight if rate > 0.0 else settings.pull_spread_weight)
 	var spread := 1.0 / (1.0 + settings.wear_spread * along)
 	var exposure := lerpf(settings.slack_cut_factor, 1.0, clampf(victim.tension / settings.tension_reference, 0.0, 1.0))
-	return (settings.base_cut_rate * other.line_settings.manja_sharpness * slide_speed * spread * exposure
+	return (settings.base_cut_rate * other.line_settings.manja_sharpness * other.sharpness_scale * slide_speed * spread * exposure
 		/ victim.line_settings.line_strength)
 
 

@@ -1,7 +1,8 @@
 class_name Hud
 extends CanvasLayer
-## Match HUD: a scoreboard pill (score and clock), a wind card, your line card
-## (length, tension or reel speed, health), the rival's status card, banners for the
+## Match HUD: a scoreboard pill (score and clock, team colours curling round its ends), a
+## wind card, your line card (length, segmented tension or reel-speed bar, health, and status
+## chips such as HOOKED or SLIPPING), the rival's card with a status chip, banners for the
 ## launch, countdown, cuts and the result, a fading toast with launch and landing
 ## prompts, a control-hints toast, and flight warnings (sinking, diving, reeling too
 ## fast). Styles come from the shared theme. It only reads the match; it never drives
@@ -29,6 +30,17 @@ extends CanvasLayer
 ## How faded a kite icon is while that kite isn't flying (0 = invisible, 1 = solid).
 @export_range(0.0, 1.0) var grounded_icon_alpha := 0.4
 
+const ICONS := {
+	"target": preload("res://assets/ui/icons/target.png"),
+	"warning": preload("res://assets/ui/icons/warning.png"),
+	"restart": preload("res://assets/ui/icons/restart.png"),
+	"play": preload("res://assets/ui/icons/play.png"),
+	"info": preload("res://assets/ui/icons/info.png"),
+	"locked": preload("res://assets/ui/icons/locked.png"),
+	"pause": preload("res://assets/ui/icons/pause.png"),
+	"check": preload("res://assets/ui/icons/check.png"),
+}
+
 var game: Match
 
 var _banner_tween: Tween
@@ -45,11 +57,13 @@ var _nosedived := false
 @onready var sub_banner: Label = %SubBanner
 @onready var banner_box: Control = %BannerBox
 @onready var line_label: Label = %LineLength
-@onready var tension_bar: ProgressBar = %TensionBar
+@onready var tension_bar: SegmentBar = %TensionBar
 @onready var tension_title: Label = %TensionTitle
 @onready var health_bar: ProgressBar = %HealthBar
 @onready var rival_bar: ProgressBar = %RivalHealthBar
-@onready var rival_status: Label = %RivalStatus
+@onready var rival_status: StatusChip = %RivalStatus
+@onready var chip_a: StatusChip = %ChipA
+@onready var chip_b: StatusChip = %ChipB
 @onready var wind_arrow: WindArrow = %WindArrow
 @onready var wind_label: Label = %WindLabel
 @onready var crossed: Label = %Crossed
@@ -117,16 +131,22 @@ func _process(_delta: float) -> void:
 		var limit := p.launch_settings.nosedive_reel_speed
 		tension_title.text = "REEL  %.1f M/S" % crank
 		tension_bar.value = crank / limit
-		tension_bar.modulate = player_color.lightened(0.2) if crank > limit * p.launch_settings.reel_warn_fraction else Color.WHITE
+		tension_bar.warn_at = p.launch_settings.reel_warn_fraction
+		tension_bar.tint = player_color.lightened(0.3) if crank > limit * p.launch_settings.reel_warn_fraction else Color.WHITE
 	else:
 		tension_title.text = "TENSION"
 		tension_bar.value = p.tension / p.line_settings.hand_max_tension if p.has_kite_in_air() else 0.0
-		tension_bar.modulate = Color.WHITE
+		tension_bar.warn_at = 0.9
+		tension_bar.tint = Color.WHITE
 	health_bar.value = CutManager.line_health(p)
 	rival_bar.value = CutManager.line_health(game.rival)
-	rival_status.text = _rival_status()
+	var rs := _rival_status()
+	rival_status.text = rs[0]
+	rival_status.icon = ICONS[rs[1]]
 	var rival_hooked := game.cuts.is_engaged(game.rival) and game.phase == Match.Phase.PLAYING
-	rival_status.add_theme_color_override("font_color", accent_color if rival_hooked else text_color)
+	rival_status.kind = StatusChip.Kind.WARN if rival_hooked else StatusChip.Kind.RIVAL
+	rival_status.alert = rival_hooked
+	_player_chips(p)
 	player_icon.modulate.a = 1.0 if p.has_kite_in_air() else grounded_icon_alpha
 	rival_icon.modulate.a = 1.0 if game.rival.has_kite_in_air() else grounded_icon_alpha
 
@@ -150,8 +170,17 @@ func _process(_delta: float) -> void:
 	crossed.visible = engaged or warning != ""
 	if crossed.visible:
 		crossed.text = "LINES CROSSED - PULL!" if engaged else warning
-		crossed.add_theme_color_override("font_color", accent_color if engaged else player_color.lightened(0.15))
-		crossed.modulate.a = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.012)
+		var c := accent_color if engaged else player_color.lightened(0.15)
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
+		crossed.add_theme_color_override("font_color", c.lightened(0.15 * pulse))
+		# A glow in the warning colour round the letters, breathing.
+		crossed.add_theme_color_override("font_shadow_color", Color(c, 0.25 + 0.35 * pulse))
+		crossed.add_theme_constant_override("shadow_outline_size", roundi(14.0 + 10.0 * pulse))
+		crossed.add_theme_constant_override("shadow_offset_y", 0)
+		crossed.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.06, 0.85))
+		crossed.add_theme_constant_override("outline_size", 6)
+		crossed.pivot_offset = crossed.size * 0.5
+		crossed.scale = Vector2.ONE * (1.0 + 0.03 * pulse)
 	_set_status(_status_text(p))
 
 	# Countdown numbers.
@@ -259,31 +288,60 @@ func _status_text(p: Flyer) -> String:
 	return ""
 
 
-func _rival_status() -> String:
+## The rival's state for its chip: [words, icon name].
+func _rival_status() -> Array:
 	if game.phase == Match.Phase.FINISHED:
-		return "Packed up" if game.rival.kite_state == Flyer.KiteState.PACKED else "Packing up"
+		return ["Packed up", "check"] if game.rival.kite_state == Flyer.KiteState.PACKED else ["Packing up", "restart"]
 	if game.phase == Match.Phase.COUNTDOWN:
-		return "Getting ready"
+		return ["Getting ready", "pause"]
 	if not game.rival.has_kite_in_air():
 		var wait := game.respawn_in(game.rival)
 		if wait > 0.0:
-			return "New kite in %d..." % ceili(wait)
-		return "Launching" if game.rival.has_kite() else "No kite"
+			return ["New kite in %d" % ceili(wait), "restart"]
+		return ["Launching", "play"] if game.rival.has_kite() else ["No kite", "info"]
 	if game.rival.is_launching() or game.phase == Match.Phase.LAUNCH:
-		return "Launching"
+		return ["Launching", "play"]
 	var ai := game.rival.get_node_or_null("AIPilot") as AIPilot
 	if ai == null:
-		return ""
+		return ["", "info"]
 	match ai.state:
 		AIPilot.State.APPROACH:
-			return "Coming for your line"
+			return ["Coming for your line", "target"]
 		AIPilot.State.ENGAGED:
-			return "Lines crossed!"
+			return ["Lines crossed!", "warning"]
 		AIPilot.State.RECOVER:
-			return "Recovering"
+			return ["Recovering", "restart"]
 		AIPilot.State.CLIMB:
-			return "Letting line out"
-	return "Watching"
+			return ["Letting line out", "play"]
+	return ["Watching", "info"]
+
+
+## Up to two chips on your line card: what your line is doing right now.
+func _player_chips(p: Flyer) -> void:
+	var chips: Array = []
+	var playing := game.phase == Match.Phase.PLAYING
+	if game.cuts.is_engaged(p) and playing:
+		chips.append(["Hooked", "target", StatusChip.Kind.WARN, true])
+	if p.has_kite_in_air() and p.pull and p.tension >= p.line_settings.hand_max_tension * 0.97 and p.line_rate > 0.05:
+		chips.append(["Slipping", "warning", StatusChip.Kind.DANGER, true])
+	if p.ratchet_engaged:
+		chips.append(["Ratchet locked", "locked", StatusChip.Kind.INFO, false])
+	if p.has_kite_in_air() and not p.pull and p.line_rate > 0.3 and chips.size() < 2:
+		chips.append(["Letting out", "play", StatusChip.Kind.INFO, false])
+	if p.reel_speed > 0.0 and p.has_kite_in_air() and chips.size() < 2:
+		chips.append(["Reeling in", "restart", StatusChip.Kind.INFO, false])
+	if p.handling < 0.999 and game.phase == Match.Phase.LAUNCH and chips.size() < 2:
+		chips.append(["Bent spar -%d%%" % roundi((1.0 - p.handling) * 100.0), "warning", StatusChip.Kind.DANGER, false])
+	for i in 2:
+		var chip: StatusChip = [chip_a, chip_b][i]
+		if i < chips.size():
+			chip.text = chips[i][0]
+			chip.icon = ICONS[chips[i][1]]
+			chip.kind = chips[i][2]
+			chip.alert = chips[i][3]
+		else:
+			chip.text = ""
+			chip.alert = false
 
 
 ## Put a prompt in the toast: it fades in when there is something to say and out

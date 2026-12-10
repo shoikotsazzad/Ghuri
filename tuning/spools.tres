@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="SpoolCatalog" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/tuning/spool_catalog.gd" id="1_cat"]
+[ext_resource type="Script" path="res://src/core/tuning/spool_type.gd" id="2_type"]
+
+[sub_resource type="Resource" id="spool_plain"]
+script = ExtResource("2_type")
+id = "plain"
+display_name = "Plain Cotton"
+description = "Soft cotton thread on a bamboo spool. Forgiving and steady: no risk, no tricks."
+xp_required = 0
+tier = 0
+sharpness_scale = 1.0
+early_snap_seconds = 0.0
+early_snap_xp = 0
+core_color = Color(0.937, 0.886, 0.769, 1)
+glitter = false
+ratchet = false
+
+[sub_resource type="Resource" id="spool_glass"]
+script = ExtResource("2_type")
+id = "glass"
+display_name = "Glass-Coated Manja"
+description = "Thread coated in glue and powdered glass: it cuts a quarter faster. The risk: if your line is cut within 20 seconds of your kite going up, you lose 10 XP."
+xp_required = 0
+tier = 1
+sharpness_scale = 1.25
+early_snap_seconds = 20.0
+early_snap_xp = 10
+core_color = Color(0.937, 0.886, 0.769, 1)
+glitter = true
+ratchet = false
+
+[sub_resource type="Resource" id="spool_ratchet"]
+script = ExtResource("2_type")
+id = "brass_ratchet"
+display_name = "Brass Ratchet Spool"
+description = "The same glass-coated manja on a spool with a brass ratchet. Press E (gamepad X) to lock it: while locked, line can't slip or be let out. Reeling in still works. Same handling as glass-coated."
+xp_required = 3500
+tier = 3
+sharpness_scale = 1.25
+early_snap_seconds = 20.0
+early_snap_xp = 10
+core_color = Color(0.82, 0.66, 0.33, 1)
+glitter = true
+ratchet = true
+
+[resource]
+script = ExtResource("1_cat")
+spools = Array[ExtResource("2_type")]([SubResource("spool_plain"), SubResource("spool_glass"), SubResource("spool_ratchet")])

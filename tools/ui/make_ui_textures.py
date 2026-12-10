@@ -4,7 +4,8 @@ Original art, drawn from simple shapes (no third-party images). Colours follow t
 Sprint 3B UI palette (see tools/ui/make_theme.gd).
 
 Run from the project root:  python3 tools/ui/make_ui_textures.py
-Writes assets/ui/toggle_on.png, toggle_off.png, knob.png, knob_hover.png.
+Writes assets/ui/toggle_on.png, toggle_off.png, knob.png, knob_hover.png, and gloss.png
+(a white top-light for buttons and cards, used as a 9-patch with 14 px margins).
 """
 from PIL import Image, ImageDraw
 
@@ -63,7 +64,29 @@ def knob(hover):
     finish(img, s, s, "knob_hover.png" if hover else "knob.png")
 
 
+def gloss():
+    """Rounded 64 x 64 white top-light: strong along the top edge, gone by mid-height.
+    The theme tints it and draws it as a 9-patch over button fills (14 px margins)."""
+    s = 64
+    img = canvas(s, s)
+    mask = Image.new("L", (s * SS, s * SS), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, s * SS - 1, s * SS - 1], radius=10 * SS, fill=255)
+    grad = Image.new("L", (s * SS, s * SS), 0)
+    gd = ImageDraw.Draw(grad)
+    for y in range(s * SS):
+        t = y / (s * SS)
+        a = 0.0 if t > 0.56 else (1.0 - t / 0.56) ** 1.6
+        if t < 0.05:  # a brighter rim right at the top edge
+            a = min(1.0, a + (0.05 - t) / 0.05 * 0.6)
+        gd.line([(0, y), (s * SS, y)], fill=int(255 * a))
+    alpha = Image.composite(grad, Image.new("L", grad.size, 0), mask)
+    img.paste((255, 255, 255, 255), (0, 0, s * SS, s * SS))
+    img.putalpha(alpha)
+    finish(img, s, s, "gloss.png")
+
+
 if __name__ == "__main__":
+    gloss()
     toggle(True)
     toggle(False)
     knob(False)

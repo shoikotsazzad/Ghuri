@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://src/ui/kite_icon.gd" id="4_kite_icon"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/info.png" id="5_info"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/gamepad.png" id="6_keys"]
+[ext_resource type="Script" path="res://src/ui/segment_bar.gd" id="7_segments"]
+[ext_resource type="Script" path="res://src/ui/status_chip.gd" id="8_chip"]
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -118,7 +120,6 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HudCaption"
-theme_override_font_sizes/font_size = 20
 text = "Cross their line, then pull to cut"
 horizontal_alignment = 1
 
@@ -173,7 +174,7 @@ offset_right = -16.0
 offset_bottom = 98.0
 grow_horizontal = 0
 mouse_filter = 2
-theme_type_variation = &"HudPanel"
+theme_type_variation = &"RivalCard"
 
 [node name="Row" type="HBoxContainer" parent="Root/RivalPanel"]
 layout_mode = 2
@@ -211,12 +212,15 @@ step = 0.001
 value = 1.0
 show_percentage = false
 
-[node name="RivalStatus" type="Label" parent="Root/RivalPanel/Row/Col"]
+[node name="RivalStatus" type="Control" parent="Root/RivalPanel/Row/Col"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
-theme_type_variation = &"HudLabel"
-theme_override_font_sizes/font_size = 15
+size_flags_horizontal = 0
+mouse_filter = 2
+script = ExtResource("8_chip")
 text = "Watching"
+kind = 3
 
 [node name="PlayerPanel" type="PanelContainer" parent="Root"]
 layout_mode = 1
@@ -224,12 +228,12 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = -170.0
-offset_right = 288.0
+offset_top = -196.0
+offset_right = 300.0
 offset_bottom = -16.0
 grow_vertical = 0
 mouse_filter = 2
-theme_type_variation = &"HudPanel"
+theme_type_variation = &"PlayerCard"
 
 [node name="Col" type="VBoxContainer" parent="Root/PlayerPanel"]
 layout_mode = 2
@@ -271,15 +275,14 @@ layout_mode = 2
 theme_type_variation = &"HudSmall"
 text = "TENSION"
 
-[node name="TensionBar" type="ProgressBar" parent="Root/PlayerPanel/Col"]
+[node name="TensionBar" type="Range" parent="Root/PlayerPanel/Col"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 10)
+custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
 mouse_filter = 2
-theme_type_variation = &"TensionBar"
+script = ExtResource("7_segments")
 max_value = 1.0
 step = 0.001
-show_percentage = false
 
 [node name="HealthTitle" type="Label" parent="Root/PlayerPanel/Col"]
 layout_mode = 2
@@ -296,6 +299,25 @@ max_value = 1.0
 step = 0.001
 value = 1.0
 show_percentage = false
+
+[node name="Chips" type="HBoxContainer" parent="Root/PlayerPanel/Col"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="ChipA" type="Control" parent="Root/PlayerPanel/Col/Chips"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("8_chip")
+
+[node name="ChipB" type="Control" parent="Root/PlayerPanel/Col/Chips"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("8_chip")
 
 [node name="Crossed" type="Label" parent="Root"]
 unique_name_in_owner = true
@@ -401,6 +423,5 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HudLabel"
 theme_override_colors/font_color = Color(0.968627, 0.92549, 0.847059, 0.9)
-theme_override_font_sizes/font_size = 15
 text = "Space: pull"
 vertical_alignment = 1

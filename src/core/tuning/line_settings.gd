@@ -23,6 +23,9 @@ extends Resource
 @export_range(0.5, 30.0, 0.1) var pull_speed := 5.0
 ## Most tension your hand can hold, N. Above this the line slips out.
 @export_range(0.5, 100.0, 0.5) var hand_max_tension := 40.0
+## With a brass ratchet locked the line doesn't slip: it holds up to this many times the hand's
+## limit (the extra strain is taken by the line, which also wears faster under it).
+@export_range(1.0, 4.0, 0.05) var ratchet_strain_factor := 1.6
 ## Tension the spool holds while letting line out (released), N. The kite only takes line above this.
 @export_range(0.0, 20.0, 0.05) var payout_tension := 5.0
 ## Fastest pay-out, m/s. High values let a hard-pulling kite go slack quickly when released.

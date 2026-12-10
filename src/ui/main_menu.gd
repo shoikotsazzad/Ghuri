@@ -25,10 +25,11 @@ func _ready() -> void:
 	%Volume.value_changed.connect(_on_volume)
 	%Fullscreen.toggled.connect(Profile.set_fullscreen)
 	%Hints.toggled.connect(Profile.set_show_hints)
+	%SkipWalk.toggled.connect(Profile.set_skip_walk)
 	%ResetButton.pressed.connect(_ask_reset.bind(true))
 	%ResetNo.pressed.connect(_ask_reset.bind(false))
 	%ResetYes.pressed.connect(_reset)
-	%Version.text = "Phase 1 prototype  ·  v%s" % ProjectSettings.get_setting("application/config/version", "0")
+	%Version.text = "Prototype  ·  v%s" % ProjectSettings.get_setting("application/config/version", "0")
 	Profile.changed.connect(_refresh)
 	_refresh()
 	_start.grab_focus()
@@ -67,6 +68,17 @@ func _open(panel: Control, focus: Control) -> void:
 		p.visible = p == panel
 	%Dim.visible = true
 	focus.grab_focus()
+	# The panel rises in: a short fade and grow.
+	var box := panel.get_child(0) as Control
+	box.pivot_offset = box.size * 0.5
+	box.modulate.a = 0.0
+	box.scale = Vector2(0.95, 0.95)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(box, "modulate:a", 1.0, 0.16)
+	tw.tween_property(box, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var dim := %Dim as Control
+	dim.modulate.a = 0.0
+	create_tween().tween_property(dim, "modulate:a", 1.0, 0.18)
 
 
 func _close() -> void:
@@ -82,34 +94,66 @@ func _close() -> void:
 
 
 func _open_profile() -> void:
-	var lv := Profile.level()
-	var prog := Profile.level_progress()
-	%ProfileLevel.text = str(lv)
+	var rec := Profile.player(0)
+	var lv := rec.level()
+	var prog := rec.level_progress()
+	var ring: LevelRing = %ProfileRing
+	ring.level = lv
+	ring.progress = 0.0
+	ring.fill_to(float(prog.x) / maxf(prog.y, 1.0))
 	%ProfileLevelTitle.text = "Level %d" % lv
-	%ProfileBar.max_value = maxf(prog.y, 1.0)
-	%ProfileBar.value = prog.x
 	if lv >= Profile.PROGRESSION.max_level:
-		%ProfileXp.text = "Top level  ·  %s XP in total" % _thousands(Profile.xp)
+		%ProfileXp.text = "Top level  ·  %s XP in total" % _thousands(rec.xp)
 	else:
-		%ProfileXp.text = "%d XP to level %d  ·  %s XP in total" % [prog.y - prog.x, lv + 1, _thousands(Profile.xp)]
+		%ProfileXp.text = "%s XP to level %d  ·  %s XP in total" % [_thousands(prog.y - prog.x), lv + 1, _thousands(rec.xp)]
+	%ProfileNext.text = _next_unlock(rec.xp)
+	%WinRate.text = "%d%%" % roundi(100.0 * rec.wins / rec.matches) if rec.matches > 0 else "-"
 	var unlocked := 0
 	for k in Profile.KITES.kites:
-		if k.is_unlocked(Profile.xp):
+		if k.is_unlocked(rec.xp):
 			unlocked += 1
 	var grid: GridContainer = %StatsGrid
 	for c in grid.get_children():
 		c.queue_free()
 	for stat in [
-			["Matches", str(Profile.matches)], ["Wins", str(Profile.wins)],
-			["Losses", str(Profile.losses)], ["Draws", str(Profile.draws)],
-			["Kites cut", str(Profile.cuts)], ["Best time up", _clock(Profile.best_survival)],
-			["Time flown", _clock(Profile.total_survival)],
-			["Kites unlocked", "%d / %d" % [unlocked, Profile.KITES.kites.size()]]]:
-		grid.add_child(_stat_tile(stat[0], stat[1]))
+			["Matches", str(rec.matches), "stats"], ["Wins", str(rec.wins), "trophy"],
+			["Losses", str(rec.losses), "close"], ["Draws", str(rec.draws), "medal"],
+			["Kites cut", str(rec.cuts), "target"], ["Best time up", _clock(rec.best_survival), "star"],
+			["Time flown", _clock(rec.total_survival), "restart"],
+			["Kites unlocked", "%d / %d" % [unlocked, Profile.KITES.kites.size()], "unlocked"]]:
+		grid.add_child(_stat_tile(stat[0], stat[1], stat[2]))
+	(%ProfileChart as MatchChart).history = rec.history
+	var badges: GridContainer = %BadgeRow
+	for c in badges.get_children():
+		c.queue_free()
+	for b in PlayerRecord.BADGES:
+		var icon := BadgeIcon.new()
+		icon.custom_minimum_size = Vector2(84, 74)
+		icon.icon = load("res://assets/ui/icons/%s.png" % b["icon"])
+		icon.title = b["name"]
+		icon.earned = rec.has_badge(b["id"])
+		icon.tooltip_text = "%s: %s" % [b["name"], b["about"]] + ("" if icon.earned else " (not yet)")
+		badges.add_child(icon)
 	var p := Profile.PROGRESSION
 	%XpRules.text = "How to earn XP: win +%d, draw +%d, loss +%d, each kite you cut +%d, and +%s for every second your kite stays up in a fight." % [
 		p.xp_win, p.xp_draw, p.xp_loss, p.xp_per_cut, _trim(p.xp_per_survival_second)]
 	_open(%ProfileCenter, %ProfileBack)
+
+
+## The next kite or spool this XP total will unlock.
+static func _next_unlock(total: int) -> String:
+	var best: Resource = null
+	var best_xp := 1 << 30
+	var items: Array = []
+	items.append_array(Profile.KITES.kites)
+	items.append_array(Profile.SPOOLS.spools)
+	for item: Resource in items:
+		if item.xp_required > total and item.xp_required < best_xp:
+			best = item
+			best_xp = item.xp_required
+	if best == null:
+		return "Everything in the shop is unlocked"
+	return "Next unlock: %s at %s XP" % [best.display_name, _thousands(best_xp)]
 
 
 func _open_settings() -> void:
@@ -117,6 +161,7 @@ func _open_settings() -> void:
 	%VolumeValue.text = "%d%%" % roundi(Profile.master_volume * 100.0)
 	%Fullscreen.set_pressed_no_signal(Profile.fullscreen)
 	%Hints.set_pressed_no_signal(Profile.show_hints)
+	%SkipWalk.set_pressed_no_signal(Profile.skip_walk)
 	_open(%SettingsCenter, %Volume)
 
 
@@ -136,12 +181,21 @@ func _reset() -> void:
 	_ask_reset(false)
 
 
-func _stat_tile(title: String, value: String) -> Control:
+func _stat_tile(title: String, value: String, icon_name: String) -> Control:
 	var tile := PanelContainer.new()
-	tile.theme_type_variation = &"InsetPanel"
-	tile.custom_minimum_size = Vector2(178, 0)
+	tile.theme_type_variation = &"TilePanel"
+	tile.custom_minimum_size = Vector2(208, 0)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var icon := TextureRect.new()
+	icon.texture = load("res://assets/ui/icons/%s.png" % icon_name)
+	icon.custom_minimum_size = Vector2(30, 30)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.modulate = get_theme_color(&"ring_color", &"LevelRing")
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 2)
+	col.add_theme_constant_override("separation", 0)
 	var v := Label.new()
 	v.theme_type_variation = &"ValueLabel"
 	v.text = value
@@ -150,7 +204,9 @@ func _stat_tile(title: String, value: String) -> Control:
 	t.text = title.to_upper()
 	col.add_child(v)
 	col.add_child(t)
-	tile.add_child(col)
+	row.add_child(icon)
+	row.add_child(col)
+	tile.add_child(row)
 	return tile
 
 

@@ -8,6 +8,8 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icons/back.png" id="6_back"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/check.png" id="7_check"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/locked.png" id="8_lock"]
+[ext_resource type="Script" path="res://src/ui/tier_frame.gd" id="9_frame"]
+[ext_resource type="Script" path="res://src/ui/spool_preview.gd" id="10_spool"]
 
 [node name="KiteSelect" type="Control"]
 texture_filter = 4
@@ -55,13 +57,11 @@ theme_override_constants/separation = 0
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"TitleLabel"
-theme_override_font_sizes/font_size = 78
 text = "Kite Shop"
 
 [node name="Subtitle" type="Label" parent="Header"]
 layout_mode = 2
 theme_type_variation = &"DimLabel"
-theme_override_font_sizes/font_size = 18
 text = "Win matches and cut kites to earn XP. New kites unlock as your XP grows."
 
 [node name="LevelBadge" parent="." instance=ExtResource("5_badge")]
@@ -92,16 +92,48 @@ theme_override_constants/separation = 28
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="Scroll" type="ScrollContainer" parent="Body/GridPanel"]
+[node name="GridCol" type="VBoxContainer" parent="Body/GridPanel"]
 layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Tabs" type="HBoxContainer" parent="Body/GridPanel/GridCol"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="KitesTab" type="Button" parent="Body/GridPanel/GridCol/Tabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 46)
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+text = "Kites"
+
+[node name="SpoolsTab" type="Button" parent="Body/GridPanel/GridCol/Tabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 46)
+layout_mode = 2
+toggle_mode = true
+text = "Spools"
+
+[node name="TabNote" type="Label" parent="Body/GridPanel/GridCol/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"DimLabel"
+text = ""
+horizontal_alignment = 2
+
+[node name="Scroll" type="ScrollContainer" parent="Body/GridPanel/GridCol"]
+layout_mode = 2
+size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="Center" type="CenterContainer" parent="Body/GridPanel/Scroll"]
+[node name="Center" type="CenterContainer" parent="Body/GridPanel/GridCol/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[node name="Grid" type="GridContainer" parent="Body/GridPanel/Scroll/Center"]
+[node name="Grid" type="GridContainer" parent="Body/GridPanel/GridCol/Scroll/Center"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/h_separation = 18
@@ -122,6 +154,13 @@ layout_mode = 2
 size_flags_vertical = 3
 theme_type_variation = &"InsetPanel"
 
+[node name="StageGlow" type="Control" parent="Body/PreviewPanel/Col/Stage"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("9_frame")
+glow_only = true
+
 [node name="BigPreview" type="SubViewportContainer" parent="Body/PreviewPanel/Col/Stage"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -131,10 +170,25 @@ script = ExtResource("4_preview")
 spin_speed_deg = 30.0
 framing = 1.45
 
+[node name="BigSpool" type="SubViewportContainer" parent="Body/PreviewPanel/Col/Stage"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+stretch = true
+script = ExtResource("10_spool")
+spin_speed_deg = 40.0
+
+[node name="StageFrame" type="Control" parent="Body/PreviewPanel/Col/Stage"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("9_frame")
+
 [node name="KiteName" type="Label" parent="Body/PreviewPanel/Col"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"HeadingLabel"
+theme_type_variation = &"BigCardTitleLabel"
 text = "Classic Fighter"
 
 [node name="About" type="Label" parent="Body/PreviewPanel/Col"]
@@ -142,7 +196,6 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(500, 0)
 layout_mode = 2
 theme_type_variation = &"BodyLabel"
-theme_override_font_sizes/font_size = 17
 text = "About this kite"
 autowrap_mode = 3
 
@@ -153,6 +206,7 @@ theme_override_constants/v_separation = 9
 columns = 3
 
 [node name="WeightLabel" type="Label" parent="Body/PreviewPanel/Col/Stats"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(130, 0)
 layout_mode = 2
 theme_type_variation = &"CaptionLabel"
@@ -178,6 +232,7 @@ text = "Medium"
 horizontal_alignment = 2
 
 [node name="WindLabel" type="Label" parent="Body/PreviewPanel/Col/Stats"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"CaptionLabel"
 text = "WIND RESPONSE"
@@ -201,6 +256,7 @@ text = "Quick"
 horizontal_alignment = 2
 
 [node name="CutLabel" type="Label" parent="Body/PreviewPanel/Col/Stats"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"CaptionLabel"
 text = "CUT STRENGTH"
@@ -228,7 +284,6 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
-theme_override_font_sizes/font_size = 24
 text = "Use this kite"
 icon = ExtResource("7_check")
 
@@ -303,5 +358,4 @@ stretch_mode = 5
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"BodyLabel"
-theme_override_font_sizes/font_size = 17
 text = "Locked"

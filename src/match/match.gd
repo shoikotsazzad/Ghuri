@@ -48,7 +48,14 @@ var all_packed := false
 var player_air_time := 0.0
 ## The kite the player flies this match.
 var player_kite: KiteType
+## Lines the player lost too soon after their kite went up, under their spool's
+## early-snap rule (an XP penalty on the result screen).
+var player_early_snaps := 0
 var _clock := 0.0
+## Flyer -> game time its current kite went up.
+var _up_since: Dictionary = {}
+## Game time the fight began (lines can't be cut before it).
+var _fight_start := 0.0
 
 
 func _ready() -> void:
@@ -71,7 +78,10 @@ func _ready() -> void:
 			f.use_helper = true
 		f.nosedive_crashed.connect(_on_nosedive_crashed)
 		f.kite_packed.connect(_on_kite_packed)
+		f.kite_launched.connect(_on_kite_launched)
 	_apply_kite(player, Game.player_kite())
+	player.spool_type = Game.player_spool()
+	rival.spool_type = Profile.SPOOLS.starter()
 	player.keep_helper_clear_of(rival.global_position)
 	rival.keep_helper_clear_of(player.global_position)
 	if Game.autopilot:
@@ -153,6 +163,8 @@ func respawn_in(flyer: Flyer) -> float:
 func _set_phase(p: Phase) -> void:
 	phase = p
 	phase_time = 0.0
+	if p == Phase.PLAYING:
+		_fight_start = _clock
 	player.controls_enabled = p != Phase.FINISHED
 	rival.controls_enabled = p != Phase.FINISHED
 	cuts.enabled = p == Phase.PLAYING
@@ -167,11 +179,26 @@ func _on_line_cut(victim: Flyer, attacker: Flyer, _point: Vector3) -> void:
 		player_cuts += 1
 	else:
 		rival_cuts += 1
+	if victim == player and _snapped_early(victim):
+		player_early_snaps += 1
 	scored.emit(attacker, victim)
 	if settings.cuts_to_win > 0 and maxi(player_cuts, rival_cuts) >= settings.cuts_to_win:
 		_finish()
 	else:
 		respawn_at[victim] = _clock + settings.respawn_delay
+
+
+func _on_kite_launched(flyer: Flyer) -> void:
+	_up_since[flyer] = _clock
+
+
+## True when this flyer's line went within its spool's early-snap time of the kite
+## going up (counted from the start of the fight for a kite launched before it).
+func _snapped_early(flyer: Flyer) -> bool:
+	var rule := flyer.spool_type.early_snap_seconds if flyer.spool_type else 0.0
+	if rule <= 0.0 or not _up_since.has(flyer):
+		return false
+	return _clock - maxf(float(_up_since[flyer]), _fight_start) < rule
 
 
 func _on_kite_crashed(flyer: Flyer) -> void:

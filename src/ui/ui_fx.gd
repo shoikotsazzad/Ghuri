@@ -1,0 +1,121 @@
+extends Node
+## UI helpers shared by every screen (autoload "UiFx"):
+## - each Button gets a ButtonFx (hover lift, sheen sweep, press squash) and its text in
+##   capitals as it enters the tree, so buttons are never styled one by one (the look itself
+##   is in src/ui/theme.tres). A button with a "no_fx" meta is left alone;
+## - soft hover and click sounds;
+## - the wipe between screens: Game calls wipe() around every scene change.
+
+const WIPE_SHADER := preload("res://src/ui/wipe.gdshader")
+
+## Seconds for the wipe to cover the screen, and to clear it again.
+@export var cover_seconds := 0.26
+@export var reveal_seconds := 0.3
+## UI sound volume, dB.
+@export var sound_db := -15.0
+
+var _layer: CanvasLayer
+var _rect: ColorRect
+var _mat: ShaderMaterial
+var _sound: AudioStreamPlayer
+var _last_tick := 0
+var _busy := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().node_added.connect(_on_node_added)
+	# The first scene is already in the tree by the time autoloads are ready.
+	for n in get_tree().root.find_children("*", "Button", true, false):
+		_on_node_added(n)
+	_layer = CanvasLayer.new()
+	_layer.layer = 120
+	add_child(_layer)
+	_rect = ColorRect.new()
+	_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mat = ShaderMaterial.new()
+	_mat.shader = WIPE_SHADER
+	_rect.material = _mat
+	_rect.visible = false
+	_layer.add_child(_rect)
+	_sound = AudioStreamPlayer.new()
+	_sound.volume_db = sound_db
+	add_child(_sound)
+
+
+func _on_node_added(n: Node) -> void:
+	if n is Button and not (n is CheckButton or n is CheckBox or n is OptionButton
+			or n is MenuButton or n is ColorPickerButton):
+		if not n.has_meta("no_fx"):
+			_decorate.call_deferred(n)
+
+
+func _decorate(b: Button) -> void:
+	if not is_instance_valid(b) or not b.is_inside_tree() or b.has_meta("_fx"):
+		return
+	b.set_meta("_fx", true)
+	b.text = b.text.to_upper()
+	var fx := ButtonFx.new()
+	fx.name = "Fx"
+	b.add_child(fx, false, Node.INTERNAL_MODE_BACK)
+
+
+## The ButtonFx of a button (null before it is decorated).
+func fx_of(b: Button) -> ButtonFx:
+	for c in b.get_children(true):
+		if c is ButtonFx:
+			return c
+	return null
+
+
+func tick() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_tick < 60:
+		return
+	_last_tick = now
+	_play(Sfx.ui_tick())
+
+
+func click() -> void:
+	_play(Sfx.ui_click())
+
+
+func _play(stream: AudioStream) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	_sound.stream = stream
+	_sound.play()
+
+
+## True while a wipe is on screen.
+func is_wiping() -> bool:
+	return _busy
+
+
+## Cover the screen, run `change` (the scene change), then clear it. Headless (tests) or
+## during another wipe, `change` runs at once.
+func wipe(change: Callable) -> void:
+	if _busy or DisplayServer.get_name() == "headless":
+		change.call()
+		return
+	_busy = true
+	_rect.visible = true
+	_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	var tw := create_tween()
+	tw.tween_method(_set_progress, 0.0, 1.0, cover_seconds).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await tw.finished
+	change.call()
+	# Let the new scene draw a frame or two before the wipe moves off.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var out := create_tween()
+	out.tween_method(_set_progress, 1.0, 2.0, reveal_seconds).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await out.finished
+	_rect.visible = false
+	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_busy = false
+
+
+func _set_progress(p: float) -> void:
+	_mat.set_shader_parameter(&"progress", p)

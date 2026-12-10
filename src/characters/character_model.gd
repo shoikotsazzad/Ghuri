@@ -309,6 +309,9 @@ func _flyer_step(delta: float) -> void:
 	if _spool:
 		if _spool.thread_color != f.line_color:
 			_spool.thread_color = f.line_color
+		if f.spool_type:
+			_spool.set_kind(f.spool_type.ratchet, f.spool_type.glitter)
+		_spool.ratchet_engaged = f.ratchet_engaged
 		_spool.pay_out(f.line_rate * delta)
 		_spool.set_line_out(f.line_length)
 	if not busy:
