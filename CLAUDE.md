@@ -179,6 +179,10 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 - **CharacterModel** (`src/characters/character_model.gd`, `@tool`): shows one glTF from
   `assets/characters/` with toon shading (`toon.gdshader`: soft light band, cool shade tint, rim)
   and an inverted-hull outline (`outline.gdshader`).
+  - Clothes multiply in a fold map on the second UV set (`folds_<who>_top/bottom.png`, grey 0.8 =
+    no change, scaled by `fold_gain`), so creases stay put whatever the fabric's tiling.
+  - Outlines are thinner on hands and hair (`hand_outline_scale`, `hair_outline_scale`); nails
+    have none.
 - **Roles:**
   - FLYER, a child of a Flyer: idle, pull, holding poses, launch, cheer and sad, picked from
     the Flyer's kite state and the Match.
@@ -197,7 +201,8 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
     through each closed fist on its object and turns the hand to suit. The left fist goes on
     the spool's handle (`spool_grip`, `spool_axle`), the right fist on the line just above the
     spool (`line_pinch`). `hand_pose.gd` curls the fingers (relaxed, grip, pinch, fist,
-    hold). Hand outlines are thinner (`hand_outline_scale`).
+    hold, spool). The spool shape wraps the left hand round the handle beside the disc, the
+    thumb on the far side toward the drum.
   - **The string** is drawn from the spool, in through the right fist and out between thumb
     and finger (`KiteLine.lead_points`, set after the IK each frame). It then bends over to
     the simulated string within `lead_blend_distance`, and it is thread-thin near the hands
@@ -209,8 +214,21 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 - **Models:**
   - `tools/blender/make_characters.py` builds, rigs, animates and exports all four (main boy,
     helper boy, rival kid, uncle) in Blender 5.
-  - `tools/blender/paint_outfits.py` paints their faces, hair and outfits as flat patterns.
-  - Both are run by hand (see Running), and the outputs are committed.
+  - `tools/blender/paint_outfits.py` paints their textures:
+    - faces at 1024 px: eyes with lids, lashes, irises and catchlights, brows, nose and cheek
+      shading, lips, a hairline, and per-character touches (the helper's smile, the rival's
+      smirk, the uncle's moustache and lines);
+    - a skin texture per character, strand textures for black, brown and grey hair;
+    - the fabrics (plaid, brick shirt, navy denim, jersey, panjabi, lungi, gamcha...) and a fold
+      map for every top and bottom.
+  - Hair is a cap plus clumps grown along the scalp's flow (messy, short, spiky, receding
+    styles). Fingers have nails.
+  - Outfits follow `reference/Characters`: the main boy in a plaid shirt, red gamcha and brown
+    shorts; the helper boy (younger) in a brick shirt, navy denim shorts and sandals; the rival
+    in an orange number-7 jersey, black sport shorts and white sneakers; the uncle in a panjabi
+    and lungi.
+  - Both scripts are run by hand (see Running), and the outputs are committed. Keep the UV order
+    (UVMap first, UV2 second): the fold maps read UV2.
 - **Cost:** each visible skinned character costs about 1.7 ms on macOS OpenGL, so keep the
   count small.
 

@@ -1,12 +1,13 @@
 class_name HandPose
 extends SkeletonModifier3D
-## Curls the fingers of both hands into a shape: relaxed, a grip round a handle,
-## a pinch on a thread, a fist, or holding a thin spar. Runs after the animation
-## (fingers are never keyed). The rig's bone roll makes a positive turn about a
-## finger bone's local X curl it toward the palm; the thumb's base also swings
+## Curls the fingers of both hands into a shape: relaxed, a grip round a handle, the
+## spool grip (fingers round the handle, the thumb laid along it against the drum's
+## disc), a pinch on a thread, a fist, or holding a thin spar. Runs after the
+## animation (fingers are never keyed). The rig's bone roll makes a positive turn
+## about a finger bone's local X curl it toward the palm; the thumb's base also swings
 ## across the palm about its local Z.
 
-enum Shape { RELAXED, GRIP, PINCH, FIST, HOLD }
+enum Shape { RELAXED, GRIP, PINCH, FIST, HOLD, SPOOL }
 
 const FINGERS := ["thumb", "index", "middle", "ring", "pinky"]
 const SIDES := ["R", "L"]
@@ -21,6 +22,9 @@ const SHAPES := {
 	Shape.FIST: [20.0, 32.0, 26.0, 30.0, 82.0, 92.0, 50.0, 84.0, 94.0, 52.0, 86.0, 94.0, 52.0, 88.0, 94.0, 52.0],
 	# Round a thin spar (the kite's spine), a little looser than a fist.
 	Shape.HOLD: [14.0, 22.0, 18.0, 22.0, 64.0, 72.0, 36.0, 68.0, 76.0, 38.0, 70.0, 80.0, 40.0, 72.0, 82.0, 42.0],
+	# The spool's handle: fingers round it as in GRIP, the thumb straight and swung out
+	# along the handle, its pad on the far side, against the drum's disc.
+	Shape.SPOOL: [-4.0, 2.0, 4.0, -38.0, 62.0, 52.0, 26.0, 66.0, 56.0, 28.0, 68.0, 60.0, 30.0, 70.0, 62.0, 32.0],
 }
 
 ## How quickly the fingers move to a new shape, per second.

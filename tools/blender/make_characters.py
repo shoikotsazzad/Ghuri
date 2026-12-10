@@ -25,27 +25,40 @@ FPS = 30
 
 # --- Character specs ---------------------------------------------------------
 
-KID = dict(
-    height=1.5, adult=False, girth=1.0, belly=1.0,
-    skin=(0.45, 0.28, 0.19),
-)
+# Skin tones (sRGB), the same as in paint_outfits.py (which paints the faces and skin).
+SKIN = {
+    "main_boy": (0.53, 0.35, 0.25),
+    "helper_boy": (0.56, 0.37, 0.26),
+    "rival_kid": (0.7, 0.5, 0.37),
+    "uncle": (0.62, 0.43, 0.31),
+}
+# Hairline per hair style, degrees of elevation on the head (front, side, back); the
+# same table is in paint_outfits.py (which paints the scalp under it as hair).
+HAIRLINES = {"messy": (18, -2, -38), "short": (22, 4, -30), "spiky": (20, 0, -34), "receding": (48, -4, -26)}
+# Cloth fold atlases on UV2 (see paint_outfits.py): parts of the texture's height.
+TOP_ATLAS = {"torso": (0.0, 0.7), "sleeve": (0.75, 1.0)}
+PANJABI_ATLAS = {"torso": (0.0, 0.4), "skirt": (0.4, 0.7), "sleeve": (0.75, 1.0)}
+BOTTOM_ATLAS = {"pelvis": (0.0, 0.3), "leg": (0.3, 1.0), "skirt": (0.0, 1.0)}
+
+KID = dict(height=1.5, adult=False, girth=1.0, belly=1.0)
 SPECS = {
-    "main_boy": dict(KID,
+    "main_boy": dict(KID, skin=SKIN["main_boy"],
         face="face_main_boy", hair="messy", hair_tex="hair_black",
         top=dict(kind="shirt", tex="plaid_shirt_main", tile=0.16, sleeve=0.55),
         bottom=dict(kind="shorts", tex="cloth_shorts_brown", tile=0.2, length=0.86),
         gamcha="gamcha_red", feet="bare"),
-    "helper_boy": dict(KID, height=1.46, skin=(0.48, 0.31, 0.21),
+    # The younger boy in the references: muted brick-red shirt, navy denim shorts, sandals.
+    "helper_boy": dict(KID, height=1.46, skin=SKIN["helper_boy"],
         face="face_helper_boy", hair="short", hair_tex="hair_black",
-        top=dict(kind="shirt", tex="shirt_light", tile=0.12, sleeve=0.5),
-        bottom=dict(kind="shorts", tex="cloth_shorts_grey", tile=0.2, length=0.8),
-        gamcha=None, feet="bare"),
-    "rival_kid": dict(KID, height=1.52, girth=1.04, skin=(0.66, 0.45, 0.32),
+        top=dict(kind="shirt", tex="shirt_brick", tile=0.12, sleeve=0.5),
+        bottom=dict(kind="shorts", tex="denim_navy", tile=0.14, length=0.8),
+        gamcha=None, feet="sandals"),
+    "rival_kid": dict(KID, height=1.52, girth=1.04, skin=SKIN["rival_kid"],
         face="face_rival_kid", hair="spiky", hair_tex="hair_brown",
         top=dict(kind="jersey", tex="jersey7_wrap", sleeve_tex="jersey_sleeve", sleeve=0.5),
         bottom=dict(kind="sport_shorts", tex="shorts_sport_wrap", length=0.62),
         gamcha=None, feet="sneakers"),
-    "uncle": dict(KID, height=1.68, adult=True, girth=1.1, belly=1.3, skin=(0.58, 0.39, 0.27),
+    "uncle": dict(KID, height=1.68, adult=True, girth=1.1, belly=1.3, skin=SKIN["uncle"],
         face="face_uncle", hair="receding", hair_tex="hair_grey",
         top=dict(kind="panjabi", tex="panjabi_wrap", cloth_tex="cloth_panjabi", tile=0.15, sleeve=2.0),
         bottom=dict(kind="lungi", tex="lungi_plaid", tile=0.26),
@@ -211,7 +224,7 @@ def build_body(J, G):
 
 def build_head(J, G, spec):
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=1.0)
+    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=22, radius=1.0)
     rx, ry, rz = G["head"]
     c = J["head_c"]
     for v in bm.verts:
@@ -237,42 +250,193 @@ def build_head(J, G, spec):
         v.co = Vector((v.co.x * 0.012, v.co.y * 0.014, v.co.z * 0.02)) * (spec["height"] / 1.5) \
             + c + Vector((0, ry * 0.93, -0.028 * spec["height"] / 1.5))
     parts.append(bm_to_object("nose", bm))
+    for o in parts:
+        for poly in o.data.polygons:
+            poly.use_smooth = True
     return parts
 
 
+def hairline(style, n):
+    """Elevation (degrees) of the hairline in the direction n (from the head centre)."""
+    front, side, back = HAIRLINES[style]
+    fwd = math.cos(math.atan2(n.x, n.y))  # 1 = front
+    return side + (front - side) * max(fwd, 0) ** 1.5 + (back - side) * max(-fwd, 0) ** 1.2
+
+
+# Clumps per style: count, length range (share of the head height), width at the root
+# (share), how far the tips stand off the head (share), random turn (deg), and the lowest
+# elevation (deg) a tip may reach at the front (above the brows), the sides and the back.
+CLUMPS = {
+    "messy": (150, (0.26, 0.46), 0.17, 0.07, 30.0, (11.0, -8.0, -32.0)),
+    "short": (190, (0.12, 0.2), 0.13, 0.02, 20.0, (17.0, 0.0, -26.0)),
+    "spiky": (110, (0.3, 0.5), 0.17, 0.16, 24.0, (14.0, -2.0, -28.0)),
+    "receding": (90, (0.1, 0.18), 0.12, 0.015, 16.0, (40.0, -8.0, -24.0)),
+}
+
+
 def build_hair(J, G, style):
+    """A thin cap over the scalp, then clumps of hair on it: tapered, flattened locks that
+    follow the style's flow (messy: out from the crown, the fringe falling forward; short:
+    close tufts; spiky: up and back; receding: sides and back only). UVs: the cap wraps
+    the head (strands run down it); each clump has u round it and v from root to tip."""
     rx, ry, rz = G["head"]
     c = J["head_c"]
+    rnd = __import__("random").Random(hash(style) % 1000)
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=18, radius=1.0)
-    # Hairline: elevation (degrees) below which there is no hair, by direction.
-    front, side, back = {"messy": (18, -2, -38), "short": (22, 4, -30), "spiky": (20, 0, -34),
-                         "receding": (48, -4, -26)}[style]
+    uvl = bm.loops.layers.uv.new("UVMap")
+    lift = {"messy": 1.05, "short": 1.035, "spiky": 1.045, "receding": 1.03}[style]
+
+    def on_head(n, scale):
+        return Vector((n.x * rx * scale, n.y * ry * scale, n.z * rz * scale)) + c
+
+    def normal_at(n):
+        return Vector((n.x / rx, n.y / ry, n.z / rz)).normalized()
+
+    # Cap.
+    cap = bmesh.new()
+    bmesh.ops.create_uvsphere(cap, u_segments=32, v_segments=20, radius=1.0)
     kill = []
-    for f in bm.faces:
+    for f in cap.faces:
         n = f.calc_center_median().normalized()
-        elev = math.degrees(math.asin(max(-1, min(1, n.z))))
-        az = math.atan2(n.x, n.y)  # 0 = front
-        fwd = math.cos(az)
-        line = side + (front - side) * max(fwd, 0) ** 1.5 + (back - side) * max(-fwd, 0) ** 1.2
-        if elev < line:
+        if math.degrees(math.asin(max(-1, min(1, n.z)))) < hairline(style, n):
             kill.append(f)
-    bmesh.ops.delete(bm, geom=kill, context="FACES")
-    amp = {"messy": 0.022, "short": 0.008, "spiky": 0.03, "receding": 0.006}[style]
-    lift = {"messy": 1.1, "short": 1.05, "spiky": 1.12, "receding": 1.03}[style]
-    for v in bm.verts:
+    bmesh.ops.delete(cap, geom=kill, context="FACES")
+    vmap = {}
+    cap_faces = []
+    clumps = []  # (faces, probe face, probe centre)
+    for v in cap.verts:
         n = v.co.normalized()
-        top = max(n.z, 0.0)
-        r = noise.noise(n * 4.0) * 0.5 + 0.5
-        spikes = max(noise.noise(n * 9.0 + Vector((3, 1, 2))), 0.0)
-        bump = amp * (0.4 * r + (1.4 if style == "spiky" else 0.8) * spikes) * (0.3 + top)
-        off = n * bump
+        bump = 0.004 * (noise.noise(n * 5.0) * 0.5 + 0.5)
+        vmap[v] = bm.verts.new(on_head(n, lift) + n * bump)
+    for f in cap.faces:
+        nf = bm.faces.new([vmap[v] for v in f.verts])
+        cap_faces.append(nf)
+        us = []
+        for v in f.verts:
+            n = v.co.normalized()
+            us.append([(0.5 + math.atan2(n.x, n.y) / math.tau) * 3.0, math.acos(max(-1, min(1, n.z))) / math.pi * 2])
+        if max(u for u, _ in us) - min(u for u, _ in us) > 1.5:
+            us = [(u + 3.0 if u < 1.5 else u, v) for u, v in us]
+        for loop, (u, v) in zip(nf.loops, us):
+            loop[uvl].uv = (u, 1.0 - v)
+    cap.free()
+    # Clumps, rooted on a spread of points over the hair area.
+    count, (len_lo, len_hi), width, stand, jitter, (low_front, low_side, low_back) = CLUMPS[style]
+    height = rz * 2.0
+    # Hair grows away from the crown (for a receding line, from the top of the forehead).
+    crown = Vector((0.0, 0.4, 0.92) if style == "receding" else (0.0, -0.35, 0.94)).normalized()
+
+    def lowest(q):
+        """Lowest elevation (deg) a tip may reach in the direction q."""
+        fwd = math.cos(math.atan2(q.x, q.y))
+        return (low_side + (low_front - low_side) * max(fwd, 0.0) + (low_back - low_side) * max(-fwd, 0.0))
+
+    def elevation(p):
+        q = p - c
+        q = Vector((q.x / rx, q.y / ry, q.z / rz)).normalized()
+        return math.degrees(math.asin(max(-1.0, min(1.0, q.z)))), q
+    total = int(count * 2.3)
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    segs = 6
+    rings = 6
+    made = 0
+    for i in range(total):
+        z = 1.0 - (i + 0.5) / total * 2.0
+        rad = math.sqrt(max(0.0, 1.0 - z * z))
+        n = Vector((math.cos(golden * i) * rad, math.sin(golden * i) * rad, z))
+        elev = math.degrees(math.asin(z))
+        if elev < hairline(style, n) + 3.0:
+            continue
+        made += 1
+        if made > count:
+            break
+        N = normal_at(n)
+        root = on_head(n, lift - 0.012)
+        # Flow along the scalp: away from the crown (spiky: up and back, off the head).
         if style == "spiky":
-            off += Vector((0, -0.4, 0.8)).normalized() * spikes * amp * top
-        if style == "messy":
-            off += Vector((0, 0.5, -0.2)) * amp * 0.6 * max(n.y, 0) * top  # fringe falling forward
-        v.co = Vector((n.x * rx * lift, n.y * ry * lift, n.z * rz * lift)) + off + c + Vector((0, -0.004, 0.004))
-    return bm_to_object("hair", bm)
+            flow = (N * 0.9 + Vector((0.0, -0.45, 0.6))).normalized()
+        else:
+            flow = n * n.dot(crown) - crown
+            if flow.length < 0.05:
+                flow = Vector((0.0, -1.0, 0.0))
+            flow = (flow - N * flow.dot(N)).normalized()
+        flow = Quaternion(N, math.radians(rnd.uniform(-jitter, jitter))) @ flow
+        L = height * rnd.uniform(len_lo, len_hi)
+        w0 = height * width * rnd.uniform(0.75, 1.15)
+        th = w0 * 0.42
+        top = max(n.z, 0.0)
+        tip_stand = height * stand * rnd.uniform(0.5, 1.2) * (0.4 + top)
+
+        def trace(length):
+            pts = [root]
+            d = flow
+            for k in range(1, rings):
+                t = k / (rings - 1)
+                p = pts[-1] + d * (length / (rings - 1))
+                q = p - c
+                nq = Vector((q.x / rx, q.y / ry, q.z / rz))
+                want = lift + (tip_stand / height) * 2.0 * math.sin(t * math.pi * 0.6)
+                if nq.length < want:
+                    p = on_head(nq.normalized(), want)
+                pts.append(p)
+                Nk = normal_at((p - c).normalized())
+                d = (d - Nk * d.dot(Nk) * 0.6).normalized()
+                if style in ("messy", "short") and n.z < 0.55:
+                    d = (d + Vector((0, 0, -0.18 * t))).normalized()
+            return pts
+
+        # Shorten clumps that would hang into the face, over the ears or down the neck.
+        pts = trace(L)
+        for _try in range(4):
+            bad = next((k for k, p in enumerate(pts) if elevation(p)[0] < lowest(elevation(p)[1])), None)
+            if bad is None:
+                break
+            L *= max(0.25, (bad - 0.6) / (rings - 1))
+            pts = trace(L)
+        ring_verts = []
+        for k, p in enumerate(pts):
+            t = k / (rings - 1)
+            tan = (pts[min(k + 1, rings - 1)] - pts[max(k - 1, 0)]).normalized()
+            out = normal_at((p - c).normalized())
+            b = (out - tan * out.dot(tan)).normalized()
+            a = tan.cross(b)
+            wk = w0 * (1.0 + 0.2 * math.sin(min(t * 3.0, 1.0) * math.pi)) * (1.0 - t) ** 0.85
+            hk = th * (1.0 - t) ** 0.7
+            ring = []
+            for j in range(segs + 1):
+                ang = j / segs * math.tau
+                ring.append(bm.verts.new(p + a * math.cos(ang) * wk * 0.5 + b * math.sin(ang) * hk * 0.5))
+            ring_verts.append(ring)
+        tip = bm.verts.new(pts[-1] + (pts[-1] - pts[-2]).normalized() * L * 0.05)
+        faces = []
+        for k in range(rings - 1):
+            for j in range(segs):
+                f = bm.faces.new((ring_verts[k][j], ring_verts[k][j + 1], ring_verts[k + 1][j + 1], ring_verts[k + 1][j]))
+                faces.append(f)
+                for loop, (uu, vv) in zip(f.loops, ((j / segs, k / (rings - 1)), ((j + 1) / segs, k / (rings - 1)),
+                                                     ((j + 1) / segs, (k + 1) / (rings - 1)),
+                                                     (j / segs, (k + 1) / (rings - 1)))):
+                    loop[uvl].uv = (uu, 1.0 - vv * 0.98)
+        last = ring_verts[-1]
+        for j in range(segs):
+            f = bm.faces.new((last[j], last[j + 1], tip))
+            faces.append(f)
+            for loop, (uu, vv) in zip(f.loops, ((j / segs, 0.98), ((j + 1) / segs, 0.98), ((j + 0.5) / segs, 1.0))):
+                loop[uvl].uv = (uu, 1.0 - vv)
+        clumps.append((faces, faces[segs + 1], pts[1]))
+    bm.normal_update()
+    # Normals out: the cap away from the head centre, each clump away from its own axis.
+    for f in cap_faces:
+        if f.normal.dot(f.calc_center_median() - c) < 0.0:
+            f.normal_flip()
+    for faces, probe, centre in clumps:
+        if probe.normal.dot(probe.calc_center_median() - centre) < 0.0:
+            for f in faces:
+                f.normal_flip()
+    obj = bm_to_object("hair", bm)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    return obj
 
 
 def tube(name, rings, segments=16, closed_top=False):
@@ -698,7 +862,32 @@ def build_hand(J, G, layout, sd):
             return r * taper * (1.0 + bump) * base
 
         names = ["hand_" + sd] + ["%s_0%d_%s" % (f, k, sd) for k in (1, 2, 3)]
-        parts.append(_sweep(bm, path, radius_at, side, 8, _chain_weights(names, knuckles, 0.005 * hs), verts))
+        parts.append(_sweep(bm, path, radius_at, side, 10, _chain_weights(names, knuckles, 0.005 * hs), verts))
+        # A nail on the back of the last segment (its own material, no outline in Godot).
+        a_d, b_d = pts[2], pts[3]
+        t_d = (b_d - a_d).normalized()
+        v_d = (side - t_d * side.dot(t_d)).normalized()
+        u_d = t_d.cross(v_d)
+        rows = []
+        for frac in (0.32, 0.5, 0.68, 0.84):
+            rr = radius_at(arcs[3] + (arcs[4] - arcs[3]) * frac) * 1.07
+            ctr = a_d.lerp(b_d, frac)
+            half = 0.6 if frac < 0.8 else 0.5
+            row = []
+            for j in range(5):
+                ang = -math.pi * 0.5 + (j / 4.0 - 0.5) * 2.0 * half
+                q = ctr + u_d * math.cos(ang) * rr * 1.05 + v_d * (math.sin(ang) * rr * 0.93 + rr * 0.03)
+                bv = bm.verts.new(q)
+                verts.append((bv, {names[3]: 1.0}))
+                row.append(bv)
+            rows.append(row)
+        nail_faces = []
+        for i in range(3):
+            for j in range(4):
+                nf = bm.faces.new((rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]))
+                nf.material_index = 1
+                nail_faces.append(nf)
+        parts.append((nail_faces, (nail_faces[5], a_d.lerp(b_d, 0.58))))
     # Normals out, part by part.
     bm.normal_update()
     for faces, (face, centre) in parts:
@@ -870,10 +1059,12 @@ def bone_frame(a, b, ref=Vector((0, 1, 0))):
     return axis, u, w
 
 
-def cyl_uv(obj, face_frames, mode):
+def cyl_uv(obj, face_frames, mode, layer="UVMap"):
     """Set UVs per face corner. face_frames[poly.index] = (origin, axis, u, w,
-    scale_u, scale_v, v0) ; mode 'metric' uses arc length, 'wrap' one turn = 1."""
-    uv = obj.data.uv_layers.get("UVMap") or obj.data.uv_layers.new(name="UVMap")
+    scale_u, scale_v, v0, kind[, v_range, flip]); kind 'metric' uses arc length, 'wrap'
+    one turn = 1. For a wrap, v_range = (a, b) squeezes v (0..1) into a..b of the texture
+    (an atlas) and flip mirrors u (the left arm and leg, so both inner sides match)."""
+    uv = obj.data.uv_layers.get(layer) or obj.data.uv_layers.new(name=layer)
     me = obj.data
     for poly in me.polygons:
         fr = face_frames.get(poly.index)
@@ -881,7 +1072,9 @@ def cyl_uv(obj, face_frames, mode):
             for li in poly.loop_indices:
                 uv.data[li].uv = (0.5, 0.5)
             continue
-        origin, axis, u, w, su, sv, v0, kind = fr
+        origin, axis, u, w, su, sv, v0, kind = fr[:8]
+        v_range = fr[8] if len(fr) > 8 else None
+        flip = fr[9] if len(fr) > 9 else False
         angs, rads, alongs = [], [], []
         for li in poly.loop_indices:
             p = me.vertices[me.loops[li].vertex_index].co - origin
@@ -897,10 +1090,80 @@ def cyl_uv(obj, face_frames, mode):
             if kind == "metric":
                 uv.data[li].uv = (a * max(r, 0.01) * su, 1.0 - (al - v0) * sv)
             else:
-                uv.data[li].uv = (0.5 + a / math.tau, 1.0 - (al - v0) * sv)
+                uu = 0.5 + a / math.tau
+                vv = (al - v0) * sv
+                if v_range:
+                    vv = v_range[0] + (v_range[1] - v_range[0]) * min(max(vv, 0.0), 1.0)
+                uv.data[li].uv = (1.0 - uu if flip else uu, 1.0 - vv)
 
 
 # --- Assembly --------------------------------------------------------------------
+
+def top_atlas(spec):
+    return PANJABI_ATLAS if spec["top"]["kind"] == "panjabi" else TOP_ATLAS
+
+
+def fold_frame(J, spec, part, bone="spine"):
+    """UV2 frame for the cloth folds atlas (paint_outfits.py): torso, sleeve, pelvis or
+    leg. Sleeves and legs mirror u on the left, so the inner side is at u = 0.25 on both."""
+    s = spec["height"] / 1.5
+    top, bottom = spec["top"], spec["bottom"]
+    hem_z = J["pelvis"].z + (0.045 if top["kind"] != "panjabi" else 0.0) * s
+    down = (Vector(), Vector((0, 0, -1)), Vector((0, 1, 0)), Vector((-1, 0, 0)))
+    if part == "torso":
+        sh = J["shoulder_R"].z
+        return (*down, 1.0, 1.0 / (sh - hem_z), -sh, "wrap", top_atlas(spec)["torso"], False)
+    if part == "pelvis":
+        crotch = J["hip_R"].z - 0.06 * s
+        return (*down, 1.0, 1.0 / (hem_z - crotch), -hem_z, "wrap", BOTTOM_ATLAS["pelvis"], False)
+    side = bone[-1]
+    flip = side == "L"
+    if part == "sleeve":
+        sa, el, wr = J["shoulder_" + side], J["elbow_" + side], J["wrist_" + side]
+        sleeve = top["sleeve"]
+        rng = top_atlas(spec)["sleeve"]
+        if not bone.startswith("forearm"):
+            axis, u, w = bone_frame(sa, el)
+            # Short sleeves: v 0..1 over the sleeve. Long: the upper arm is the first half.
+            length = (el - sa).length * (sleeve if sleeve < 1.0 else 2.0)
+            return (sa, axis, u, w, 1.0, 1.0 / length, 0.0, "wrap", rng, flip)
+        axis, u, w = bone_frame(el, wr)
+        fl = (wr - el).length * max(sleeve - 1.0, 0.05)
+        return (el, axis, u, w, 1.0, 0.5 / fl, -fl, "wrap", rng, flip)
+    hip, knee = J["hip_" + side], J["knee_" + side]
+    axis, u, w = bone_frame(hip, knee)
+    return (hip, axis, u, w, 1.0, 1.0 / ((knee - hip).length * bottom.get("length", 1.0)), 0.0, "wrap",
+            BOTTOM_ATLAS["leg"], flip)
+
+
+def skirt_fold_frame(top_z, bot_z, v_range):
+    return (Vector(), Vector((0, 0, -1)), Vector((0, 1, 0)), Vector((-1, 0, 0)), 1.0, 1.0 / (top_z - bot_z),
+            -top_z, "wrap", v_range, False)
+
+
+def body_fold_frames(body, J, spec, slots):
+    """UV2 frames for the body's clothed faces (the rest get a constant UV2)."""
+    segs = segments(J)
+    frames = {}
+    for poly in body.data.polygons:
+        region = slots[poly.index]
+        if region not in ("top", "sleeve", "bottom"):
+            continue
+        bone, _t, _d = nearest_bone(poly.center, segs)
+        if region == "top":
+            frames[poly.index] = fold_frame(J, spec, "torso")
+        elif region == "sleeve":
+            frames[poly.index] = fold_frame(J, spec, "sleeve", bone)
+        elif bone.startswith("thigh"):
+            frames[poly.index] = fold_frame(J, spec, "leg", bone)
+        else:
+            frames[poly.index] = fold_frame(J, spec, "pelvis")
+    return frames
+
+
+def set_uv2(o, frame):
+    cyl_uv(o, {p.index: frame for p in o.data.polygons}, None, layer="UV2")
+
 
 def classify_body(body, J, spec):
     """Material slot per face and UV frames: skin, top, sleeve, bottom, sock."""
@@ -935,7 +1198,11 @@ def classify_body(body, J, spec):
                 region = "sock"
         slots[poly.index] = region
         a, b = segs[bone]
-        if region == "top":
+        if region == "skin":
+            # Bare skin: the skin texture in metres round the nearest bone.
+            axis, u, w = bone_frame(a, b)
+            frames[poly.index] = (a, axis, u, w, 1.0 / 0.3, 1.0 / 0.3, 0.0, "metric")
+        elif region == "top":
             if top["kind"] in ("jersey", "panjabi"):
                 frames[poly.index] = (Vector((0, 0, 0)), Vector((0, 0, -1)), Vector((0, 1, 0)), Vector((-1, 0, 0)),
                                       1.0, 1.0 / (J["shoulder_R"].z - hem_z), -J["shoulder_R"].z - 0.02 * s, "wrap")
@@ -951,6 +1218,8 @@ def classify_body(body, J, spec):
                 tile = top["tile"]
                 frames[poly.index] = (a, axis, u, w, 1.0 / tile, 1.0 / tile, 0.0, "metric")
         elif region == "bottom":
+            if bottom["kind"] == "sport_shorts" and not bone.startswith("thigh"):
+                continue  # plain black round the hips (the stripes belong down the legs)
             if bone.startswith("thigh") and bottom["kind"] == "sport_shorts":
                 out = Vector((1, 0, 0)) if bone.endswith("_R") else Vector((-1, 0, 0))
                 axis, u, w = bone_frame(a, b, out)
@@ -971,7 +1240,8 @@ def build_character(name, spec):
     J, G = joints(spec)
     s = spec["height"] / 1.5
     top, bottom = spec["top"], spec["bottom"]
-    skin_m = material(name + "_skin", spec["skin"])
+    skin_m = material(name + "_skin", tex="skin_" + name)
+    skin_flat_m = material(name + "_skinflat", spec["skin"])
     face_m = material(name + "_face", tex=spec["face"])
     hair_m = material(name + "_hair", tex=spec["hair_tex"])
     if top["kind"] == "jersey":
@@ -996,11 +1266,12 @@ def build_character(name, spec):
     for poly in body.data.polygons:
         poly.material_index = order.index(slots[poly.index])
     cyl_uv(body, frames, None)
+    cyl_uv(body, body_fold_frames(body, J, spec, slots), None, layer="UV2")
     smooth_weights(body, J)
 
     parts = []  # (object, weight function)
     for o in build_head(J, G, spec):
-        set_material(o, face_m if o.name.startswith("head") else skin_m)
+        set_material(o, face_m if o.name.startswith("head") else skin_flat_m)
         parts.append(o)
         if o.name.startswith("head"):
             uv = o.data.uv_layers.new(name="UVMap")
@@ -1017,16 +1288,6 @@ def build_character(name, spec):
         rigid_weights(o, "head")
     hair = build_hair(J, G, spec["hair"])
     set_material(hair, hair_m)
-    uv = hair.data.uv_layers.new(name="UVMap")
-    for poly in hair.data.polygons:
-        us = []
-        for li in poly.loop_indices:
-            n = (hair.data.vertices[hair.data.loops[li].vertex_index].co - J["head_c"]).normalized()
-            us.append([(0.5 + math.atan2(n.x, n.y) / math.tau) * 3.0, math.acos(max(-1, min(1, n.z))) / math.pi * 2])
-        if max(u for u, _ in us) - min(u for u, _ in us) > 1.5:
-            us = [(u + 3.0 if u < 1.5 else u, v) for u, v in us]
-        for li, (u, v) in zip(poly.loop_indices, us):
-            uv.data[li].uv = (u, 1.0 - v)
     rigid_weights(hair, "head")
     parts.append(hair)
 
@@ -1050,6 +1311,7 @@ def build_character(name, spec):
                 else:
                     fr[p.index] = (a, axis, u, w, 1.0 / top["tile"], 1.0 / top["tile"], 0.0, "metric")
             cyl_uv(o, fr, None)
+            set_uv2(o, fold_frame(J, spec, "sleeve", "upper_arm_" + sd))
             rigid_weights(o, "upper_arm_" + sd)
             parts.append(o)
     else:
@@ -1057,6 +1319,7 @@ def build_character(name, spec):
             o = limb_ring(J, "elbow_" + sd, "wrist_" + sd, 0.9, G["wrist"] * 1.45, 0.035 * s, "cuff")
             set_material(o, sleeve_m)
             metric_tube_uv(o, top["tile"], J["elbow_" + sd])
+            set_uv2(o, fold_frame(J, spec, "sleeve", "forearm_" + sd))
             rigid_weights(o, "forearm_" + sd)
             parts.append(o)
     hem_z = J["pelvis"].z + (0.045 if top["kind"] != "panjabi" else 0.0) * s
@@ -1072,6 +1335,7 @@ def build_character(name, spec):
             cyl_uv(o, fr, None)
         else:
             metric_tube_uv(o, top["tile"])
+        set_uv2(o, fold_frame(J, spec, "torso"))
         smooth_weights(o, J, allowed=("hips", "spine"))
         parts.append(o)
     if bottom["kind"] in ("shorts", "sport_shorts"):
@@ -1088,6 +1352,7 @@ def build_character(name, spec):
                 cyl_uv(o, fr, None)
             else:
                 metric_tube_uv(o, bottom["tile"], a)
+            set_uv2(o, fold_frame(J, spec, "leg", "thigh_" + sd))
             rigid_weights(o, "thigh_" + sd)
             parts.append(o)
     if bottom["kind"] == "lungi":
@@ -1097,6 +1362,7 @@ def build_character(name, spec):
                         (0.2 * s, 0.16 * s), 9, "lungi")
         set_material(o, bottom_m)
         metric_tube_uv(o, bottom["tile"])
+        set_uv2(o, skirt_fold_frame(top_z, bot_z, BOTTOM_ATLAS["skirt"]))
         skirt_weights(o, J, top_z, bot_z, 0.55)
         parts.append(o)
     if top["kind"] == "panjabi":
@@ -1106,6 +1372,7 @@ def build_character(name, spec):
                         (G["pelvis"][0] * 1.25, G["pelvis"][1] * 1.2), 6, "panjabi_skirt")
         set_material(o, sleeve_m)
         metric_tube_uv(o, top["tile"])
+        set_uv2(o, skirt_fold_frame(top_z, bot_z, PANJABI_ATLAS["skirt"]))
         skirt_weights(o, J, top_z, bot_z, 0.4)
         parts.append(o)
     if spec.get("gamcha"):
@@ -1149,9 +1416,12 @@ def build_character(name, spec):
             parts.append(o)
     # Hands: same skin colour, their own material (Godot gives them a finer outline).
     hand_m = material(name + "_hand", spec["skin"])
+    nail_m = material(name + "_nail", tuple(a + (b - a) * 0.55 for a, b in zip(spec["skin"], (0.86, 0.68, 0.62))))
     for sd in ("R", "L"):
         o = build_hand(J, G, layout, sd)
-        set_material(o, hand_m)
+        o.data.materials.clear()
+        o.data.materials.append(hand_m)
+        o.data.materials.append(nail_m)
         parts.append(o)
 
     # Join everything into the body (one skinned mesh, one surface per material).
@@ -1160,6 +1430,11 @@ def build_character(name, spec):
     for o in parts:
         if not o.data.uv_layers:
             uv = o.data.uv_layers.new(name="UVMap")
+            for loop_uv in uv.data:
+                loop_uv.uv = (0.5, 0.5)
+    for o in parts:
+        if "UV2" not in o.data.uv_layers:
+            uv = o.data.uv_layers.new(name="UV2")
             for loop_uv in uv.data:
                 loop_uv.uv = (0.5, 0.5)
     bpy.ops.object.select_all(action="DESELECT")

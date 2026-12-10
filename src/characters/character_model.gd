@@ -50,6 +50,11 @@ const POLES := [Vector3(0.45, 0.75, 0.35), Vector3(-0.42, 0.7, 0.3)]
 @export_range(0.0, 0.05, 0.0005) var outline_width := 0.006
 ## Outline width on the hands, as a share of outline_width (fingers are thin).
 @export_range(0.1, 1.0, 0.05) var hand_outline_scale := 0.45
+## Outline width on the hair clumps, as a share of outline_width.
+@export_range(0.1, 1.0, 0.05) var hair_outline_scale := 0.6
+## Strength of the painted cloth folds (assets/characters/textures/folds_*.png): the
+## fold maps' neutral grey (0.8) times this is 1.
+@export_range(0.5, 2.0, 0.01) var fold_gain := 1.25
 ## Wood of the spool, and the red knobs at the ends of its handle.
 @export var spool_color := Color("8a5a3c")
 @export var spool_tip_color := Color("b8322c")
@@ -221,10 +226,15 @@ func _apply_toon(mi: MeshInstance3D) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for i in mi.mesh.get_surface_count():
 		var src := mi.mesh.surface_get_material(i)
+		var src_name := src.resource_name if src else ""
 		var width := outline_width
-		if src and src.resource_name.ends_with("_hand"):
+		if src_name.ends_with("_hand"):
 			width *= hand_outline_scale
-		var key := "%s|%s|%.4f" % [src.get_instance_id() if src else 0, outline_color.to_html(), width]
+		elif src_name.ends_with("_hair"):
+			width *= hair_outline_scale
+		elif src_name.ends_with("_nail"):
+			width = 0.0  # nails sit on the fingertips: no outline of their own
+		var key := "%s|%s|%.4f|%.2f" % [src.get_instance_id() if src else 0, outline_color.to_html(), width, fold_gain]
 		if not _toon_cache.has(key):
 			var toon := ShaderMaterial.new()
 			toon.shader = TOON_SHADER
@@ -234,14 +244,31 @@ func _apply_toon(mi: MeshInstance3D) -> void:
 				if base.albedo_texture:
 					toon.set_shader_parameter("albedo_texture", base.albedo_texture)
 					toon.set_shader_parameter("use_texture", true)
-			var outline := ShaderMaterial.new()
-			outline.shader = OUTLINE_SHADER
-			outline.set_shader_parameter("outline_color", outline_color)
-			outline.set_shader_parameter("width", width)
-			outline.set_shader_parameter("width_per_metre", 0.0005 * width / 0.006)
-			toon.next_pass = outline
+			var folds := _fold_texture(src_name)
+			if folds:
+				toon.set_shader_parameter("fold_texture", folds)
+				toon.set_shader_parameter("fold_gain", fold_gain)
+			if width > 0.0:
+				var outline := ShaderMaterial.new()
+				outline.shader = OUTLINE_SHADER
+				outline.set_shader_parameter("outline_color", outline_color)
+				outline.set_shader_parameter("width", width)
+				outline.set_shader_parameter("width_per_metre", 0.0005 * width / 0.006)
+				toon.next_pass = outline
 			_toon_cache[key] = toon
 		mi.set_surface_override_material(i, _toon_cache[key])
+
+
+## The painted folds for a clothing material ("<character>_top", "_sleeve" or "_bottom"),
+## or null when it has none.
+static func _fold_texture(material_name: String) -> Texture2D:
+	for suffix in ["_top", "_sleeve", "_bottom"]:
+		if material_name.ends_with(suffix):
+			var who := material_name.trim_suffix(suffix)
+			var part := "bottom" if suffix == "_bottom" else "top"
+			var path := "res://assets/characters/textures/folds_%s_%s.png" % [who, part]
+			return load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return null
 
 
 func _process(delta: float) -> void:
@@ -316,7 +343,7 @@ func _flyer_step(delta: float) -> void:
 		_spool.set_line_out(f.line_length)
 	if not busy:
 		# Hands free (between kites, after the match): the spool rides in the left fist.
-		_set_shapes(HandPose.Shape.FIST if _current == "cheer" else HandPose.Shape.RELAXED, HandPose.Shape.GRIP)
+		_set_shapes(HandPose.Shape.FIST if _current == "cheer" else HandPose.Shape.RELAXED, HandPose.Shape.SPOOL)
 		return
 	_weights = [1.0, 1.0]
 	var body := _body_shift()
@@ -338,7 +365,7 @@ func _flyer_step(delta: float) -> void:
 	_ik[RIGHT].grip_hole = LINE_HOLE
 	_ik[RIGHT].grip_axis = axis
 	_ik[RIGHT].grip_twist = _on_kite
-	_set_shapes(HandPose.Shape.HOLD if _on_kite > 0.5 else HandPose.Shape.PINCH, HandPose.Shape.GRIP)
+	_set_shapes(HandPose.Shape.HOLD if _on_kite > 0.5 else HandPose.Shape.PINCH, HandPose.Shape.SPOOL)
 
 
 ## How far the chest has moved from its rest pose in the current animation (skeleton

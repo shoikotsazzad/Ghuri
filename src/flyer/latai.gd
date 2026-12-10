@@ -19,7 +19,7 @@ const CORE_RADIUS := 0.036
 const FULL_RADIUS := 0.066
 const HANDLE_RADIUS := 0.011
 ## From the grip to the near disc, and how far the handle runs past the fist and the far disc.
-const GRIP_TO_DISC := 0.05
+const GRIP_TO_DISC := 0.042
 const NEAR_STUB := 0.045
 const FAR_STUB := 0.075
 ## Turns of the drum for the thread to slide once from one end of the drum to the other.

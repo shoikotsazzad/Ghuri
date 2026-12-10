@@ -7,6 +7,10 @@ shader_type spatial;
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool use_texture = false;
 uniform vec4 albedo_color : source_color = vec4(1.0);
+// Painted cloth folds on the second UV set (a grey multiplier, see
+// tools/blender/paint_outfits.py): fold_gain brings its neutral grey back to 1.
+uniform sampler2D fold_texture : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float fold_gain : hint_range(0.5, 2.0) = 1.0;
 // Width of the soft step between lit and shaded.
 uniform float band_softness : hint_range(0.01, 0.6) = 0.14;
 // Where the step sits: above 0 shades more of the body.
@@ -22,6 +26,7 @@ void fragment() {
 	if (use_texture) {
 		c *= texture(albedo_texture, UV);
 	}
+	c.rgb *= texture(fold_texture, UV2).rgb * fold_gain;
 	ALBEDO = c.rgb;
 	ROUGHNESS = 0.9;
 }
