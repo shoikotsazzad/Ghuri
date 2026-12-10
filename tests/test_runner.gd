@@ -42,6 +42,8 @@ func _ready() -> void:
 			await test_launch_trace()
 		"menus":
 			await test_menus()
+		"prep":
+			await test_prep()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -1100,5 +1102,100 @@ func test_menus() -> void:
 	_check((rs.get_node("%Root") as Control).visible, "menus: the result screen appears after the result banner")
 	m.queue_free()
 	Game.autopilot = false
+	await get_tree().physics_frame
+
+
+# ---------------------------------------------------------------- walk and gear check
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _new_match(location: String, prep: Game.Prep) -> Match:
+	Game.selected_location = location
+	Game.next_prep = prep
+	var m := (load("res://src/match/match.tscn") as PackedScene).instantiate() as Match
+	add_child(m)
+	await get_tree().physics_frame
+	return m
+
+
+func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func test_prep() -> void:
+	Game.autopilot = false
+	var keep_skip := Profile.skip_walk
+	Profile.skip_walk = false
+	for id in ["rooftop", "field"]:
+		var m: Match = await _new_match(id, Game.Prep.FULL)
+		var spot := m.location.player_spot.global_position
+		_check(m.phase == Match.Phase.PREP and m.prep == Match.Prep.WALK,
+			"prep (%s): from the menu the match opens with the walk to the spot" % id)
+		_check(m.player.kite_state == Flyer.KiteState.CARRIED and not m.player.has_line()
+			and not m.player.controls_enabled and not m.cuts.enabled,
+			"prep (%s): kite carried, no line tied yet, controls and cutting off" % id)
+		var start := m.player.global_position
+		var path := 0.0
+		var prev := start
+		var far_kite := 0.0
+		var frames := 0
+		while m.prep == Match.Prep.WALK and frames < 60 * 60:
+			await get_tree().physics_frame
+			frames += 1
+			path += _flat(prev, m.player.global_position)
+			prev = m.player.global_position
+			if m.player.kite_state == Flyer.KiteState.CARRIED:
+				far_kite = maxf(far_kite, m.player.kite.global_position.distance_to(m.player.global_position + Vector3.UP * 0.9))
+		var down := Wind.current.mean_direction()
+		_check(m.prep == Match.Prep.GEAR and _flat(m.player.global_position, spot) < 0.05
+			and absf(m.player.global_position.y - spot.y) < 0.05,
+			"prep (%s): walks %.1f m to the spot in %.1f s" % [id, path, frames / 60.0])
+		_check(far_kite < 0.9, "prep (%s): the kite stays at the side all the way (%.2f m from the hip)" % [id, far_kite])
+		_check((-m.player.global_basis.z).dot(down) > 0.99, "prep (%s): at the spot they face downwind" % id)
+		await _frames(30)
+		_check(m.player.kite_state == Flyer.KiteState.GROUNDED and not m.player.has_line()
+			and _flat(m.player.kite_position(), spot + down * m.player.launch_settings.ground_distance) < 0.15,
+			"prep (%s): the kite is laid on the ground in front for the gear check" % id)
+		# The gear check: each press of pull ticks the next item; no launch until all five are.
+		for i in 4:
+			Game.press_action("pull")
+			await _frames(10)
+		_check(m.phase == Match.Phase.PREP, "prep (%s): with 4 of 5 items ticked the match can't start" % id)
+		Game.press_action("pull")
+		await _frames(10)
+		_check(m.phase == Match.Phase.PREP, "prep (%s): all five ticked, it waits for START" % id)
+		Game.press_action("pull")
+		await _frames(10)
+		_check(m.phase == Match.Phase.LAUNCH and m.player.kite_state == Flyer.KiteState.GROUNDED
+			and m.player.has_line() and m.player.controls_enabled and m.rival.has_line(),
+			"prep (%s): START launches: kites down with lines tied, controls on" % id)
+		_check(m.time_left == m.settings.duration, "prep (%s): the clock didn't run before the launch" % id)
+		m.queue_free()
+		await get_tree().physics_frame
+	# Pull during the walk skips it.
+	var s: Match = await _new_match("field", Game.Prep.FULL)
+	await _frames(40)
+	Game.press_action("pull")
+	await _frames(5)
+	_check(s.prep == Match.Prep.GEAR and _flat(s.player.global_position, s.location.player_spot.global_position) < 0.05,
+		"prep: pull during the walk skips straight to the spot and the gear check")
+	s.queue_free()
+	await get_tree().physics_frame
+	# A restart (or Play Again) goes straight to the launch.
+	var r: Match = await _new_match("rooftop", Game.Prep.NONE)
+	_check(r.phase == Match.Phase.LAUNCH and r.player.kite_state == Flyer.KiteState.GROUNDED,
+		"prep: a restart skips the walk and the gear check")
+	r.queue_free()
+	await get_tree().physics_frame
+	# "Skip the walk" in Settings leaves just the gear check.
+	Profile.skip_walk = true
+	var g: Match = await _new_match("field", Game.Prep.FULL)
+	_check(g.phase == Match.Phase.PREP and g.prep == Match.Prep.GEAR and g.walk == null,
+		"prep: with Skip the walk on, the match opens at the gear check")
+	g.queue_free()
+	Profile.skip_walk = keep_skip
 	await get_tree().physics_frame
 

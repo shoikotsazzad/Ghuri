@@ -62,6 +62,9 @@ func resume() -> void:
 func _info() -> String:
 	var score := "You %d - %d Rival" % [game.player_cuts, game.rival_cuts]
 	match game.phase:
+		Match.Phase.PREP:
+			var doing := "Walking to the spot" if game.prep == Match.Prep.WALK else "Gear check"
+			return "%s  ·  %s" % [doing, Game.location_display_name()]
 		Match.Phase.LAUNCH:
 			return "Launching  ·  %s  ·  %s" % [Game.location_display_name(), score]
 		Match.Phase.COUNTDOWN:

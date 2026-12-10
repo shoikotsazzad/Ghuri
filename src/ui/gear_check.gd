@@ -1,0 +1,455 @@
+class_name GearCheck
+extends CanvasLayer
+## Before the match: a caption while the player walks to the spot (their pull key skips the
+## walk), then the gear check. Each player gets a panel with five items: kite assembled,
+## bridle attached, line tied, tail matched to the wind and spool loaded. Their pull key ticks
+## the next item (or click an item); with every item ticked they are ready, and when every
+## player is ready the match launches (Match.begin_launch). Menu code only: it reads the
+## match it belongs to and calls begin_launch and skip_walk; the match never calls it.
+
+## Seconds between the last player getting ready and the launch (two players).
+@export var launch_delay := 0.7
+## How long the panels take to rise in, s.
+@export var slide_seconds := 0.35
+
+const ITEMS := ["kite", "bridle", "line", "tail", "spool"]
+const TITLES := {
+	"kite": "Kite assembled", "bridle": "Bridle attached", "line": "Line tied",
+	"tail": "Tail matched to the wind", "spool": "Spool loaded",
+}
+
+var game: Match
+## One entry per player: the Match's human_players() entry plus "checks" (item id -> bool),
+## "ticks" (item id -> CheckTick), "rows", "ready_button", "panel", "ready".
+var _players: Array[Dictionary] = []
+var _root: Control
+var _caption: Control
+var _panels: HBoxContainer
+var _launching := false
+
+
+func _ready() -> void:
+	layer = 10
+	game = get_parent() as Match
+	_root = Control.new()
+	_root.name = "Root"
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = load("res://src/ui/theme.tres")
+	add_child(_root)
+	_root.visible = false
+	if game:
+		game.ready.connect(_setup, CONNECT_ONE_SHOT)
+
+
+func _setup() -> void:
+	game.prep_changed.connect(_on_prep_changed)
+	game.phase_changed.connect(_on_phase_changed)
+	if game.phase == Match.Phase.PREP:
+		_on_prep_changed(game.prep)
+
+
+func _on_phase_changed(phase: Match.Phase) -> void:
+	if phase != Match.Phase.PREP and _root.visible:
+		var tw := create_tween()
+		tw.tween_property(_root, "modulate:a", 0.0, 0.25)
+		tw.tween_callback(func() -> void: _root.visible = false)
+
+
+func _on_prep_changed(stage: Match.Prep) -> void:
+	_root.visible = true
+	_root.modulate.a = 1.0
+	if stage == Match.Prep.WALK:
+		_show_caption()
+	else:
+		if _caption:
+			var tw := create_tween()
+			tw.tween_property(_caption, "modulate:a", 0.0, 0.3)
+			tw.tween_callback(_caption.queue_free)
+			_caption = null
+		_show_panels()
+
+
+# --- The walk ---------------------------------------------------------------------
+
+func _show_caption() -> void:
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_END
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_bottom = -48.0
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 6)
+	var place := Label.new()
+	place.theme_type_variation = &"HeadingLabel"
+	place.text = Game.location_title()
+	place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var sub := Label.new()
+	sub.theme_type_variation = &"SubtitleLabel"
+	sub.text = "Off to fly, kite and spool in hand"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var skip := HBoxContainer.new()
+	skip.alignment = BoxContainer.ALIGNMENT_CENTER
+	skip.add_theme_constant_override("separation", 8)
+	skip.add_child(_key_cap(_prefix_of(0) + "pull"))
+	var skip_text := Label.new()
+	skip_text.theme_type_variation = &"CaptionLabel"
+	skip_text.text = "SKIP THE WALK"
+	skip.add_child(skip_text)
+	box.add_child(place)
+	box.add_child(sub)
+	box.add_child(skip)
+	_root.add_child(box)
+	_caption = box
+	box.modulate.a = 0.0
+	create_tween().tween_property(box, "modulate:a", 1.0, 0.6).set_delay(0.3)
+
+
+# --- The gear check -----------------------------------------------------------
+
+func _show_panels() -> void:
+	if _panels:
+		return
+	_players = []
+	for p in game.human_players():
+		var entry: Dictionary = p.duplicate()
+		entry["checks"] = {}
+		entry["ticks"] = {}
+		entry["rows"] = {}
+		entry["ready"] = false
+		_players.append(entry)
+	if _players.is_empty():
+		game.begin_launch()
+		return
+	var two := _players.size() > 1
+	_panels = HBoxContainer.new()
+	_panels.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_panels.offset_left = 40.0
+	_panels.offset_right = -40.0
+	_panels.offset_top = 36.0
+	_panels.offset_bottom = -36.0
+	_panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panels.alignment = BoxContainer.ALIGNMENT_END
+	_panels.add_theme_constant_override("separation", 24)
+	_root.add_child(_panels)
+	for i in _players.size():
+		if two and i == 1:
+			var gap := Control.new()
+			gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_panels.add_child(gap)
+		_panels.add_child(_build_panel(i, two))
+	# Rise in: a short fade and grow from the outer edge.
+	for i in _players.size():
+		var panel: Control = _players[i]["panel"]
+		panel.modulate.a = 0.0
+		panel.scale = Vector2(0.94, 0.94)
+		_grow_from_edge.call_deferred(panel, two and i == 0)
+	if not two:
+		(_players[0]["ready_button"] as Button).disabled = true
+
+
+func _grow_from_edge(panel: Control, left: bool) -> void:
+	panel.pivot_offset = Vector2(0.0 if left else panel.size.x, panel.size.y * 0.5)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(panel, "modulate:a", 1.0, slide_seconds)
+	tw.tween_property(panel, "scale", Vector2.ONE, slide_seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _build_panel(i: int, two: bool) -> Control:
+	var p := _players[i]
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = (&"PlayerOnePanel" if i == 0 else &"PlayerTwoPanel") if two else &""
+	panel.custom_minimum_size = Vector2(500, 0)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	panel.add_child(col)
+	p["panel"] = panel
+	# Header.
+	if two:
+		var who := Label.new()
+		who.theme_type_variation = &"SectionLabel"
+		who.text = "PLAYER %d" % (i + 1)
+		who.add_theme_color_override("font_color", get_team_color(i))
+		col.add_child(who)
+	var title := Label.new()
+	title.theme_type_variation = &"HeadingLabel"
+	title.text = "Gear check"
+	col.add_child(title)
+	var sub := Label.new()
+	sub.theme_type_variation = &"DimLabel"
+	sub.text = "%s  ·  wind %s m/s" % [Game.location_title(), _wind_text()]
+	col.add_child(sub)
+	# The kite and spool going up.
+	var inset := PanelContainer.new()
+	inset.theme_type_variation = &"InsetPanel"
+	var gear := HBoxContainer.new()
+	gear.add_theme_constant_override("separation", 14)
+	inset.add_child(gear)
+	var kite: KiteType = p.get("kite")
+	var spool: SpoolType = p.get("spool")
+	var kp := KitePreview.new()
+	kp.custom_minimum_size = Vector2(92, 92)
+	kp.second_colours = bool(p.get("second_colours", false))
+	kp.kite = kite
+	gear.add_child(kp)
+	gear.add_child(_name_block("KITE", kite.display_name if kite else "Classic"))
+	var sp := SpoolPreview.new()
+	sp.custom_minimum_size = Vector2(80, 80)
+	sp.spool = spool
+	var flyer: Flyer = p["flyer"]
+	sp.thread_color = flyer.line_color
+	gear.add_child(sp)
+	gear.add_child(_name_block("SPOOL", spool.display_name if spool else "Plain Cotton"))
+	col.add_child(inset)
+	# The checklist.
+	var items := VBoxContainer.new()
+	items.add_theme_constant_override("separation", 6)
+	for id: String in ITEMS:
+		items.add_child(_build_row(i, id))
+	col.add_child(items)
+	# How to tick, and the way out.
+	var hint := HBoxContainer.new()
+	hint.add_theme_constant_override("separation", 8)
+	hint.add_child(_key_cap(String(p["prefix"]) + "pull"))
+	var hint_text := Label.new()
+	hint_text.theme_type_variation = &"CaptionLabel"
+	hint_text.text = "TICK THE NEXT ITEM" if not two else "TICK THE NEXT ITEM, THEN AGAIN WHEN READY"
+	hint_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hint.add_child(hint_text)
+	col.add_child(hint)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 12)
+	if i == 0:
+		var back := Button.new()
+		back.theme_type_variation = &"QuietButton"
+		back.text = "Main menu"
+		back.focus_mode = Control.FOCUS_NONE
+		back.pressed.connect(Game.go_to_menu)
+		buttons.add_child(back)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buttons.add_child(spacer)
+	var go := Button.new()
+	go.theme_type_variation = &"TealButton"
+	go.text = "Ready" if two else "Start"
+	go.custom_minimum_size = Vector2(170, 0)
+	go.focus_mode = Control.FOCUS_NONE if two else Control.FOCUS_ALL
+	go.pressed.connect(_on_ready_pressed.bind(i))
+	buttons.add_child(go)
+	p["ready_button"] = go
+	col.add_child(buttons)
+	_refresh(i)
+	return panel
+
+
+func _name_block(caption: String, value: String) -> Control:
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	var c := Label.new()
+	c.theme_type_variation = &"CaptionLabel"
+	c.text = caption
+	var n := Label.new()
+	n.theme_type_variation = &"CardTitleLabel"
+	n.text = value
+	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(c)
+	v.add_child(n)
+	return v
+
+
+func _build_row(i: int, id: String) -> Control:
+	var p := _players[i]
+	var row := Button.new()
+	row.theme_type_variation = &"CardButton"
+	row.focus_mode = Control.FOCUS_NONE
+	row.custom_minimum_size = Vector2(0, 62)
+	row.pressed.connect(_toggle.bind(i, id))
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 14)
+	for side in ["top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 6)
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 14)
+	var tick := CheckTick.new()
+	tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(tick)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", -2)
+	var t := Label.new()
+	t.theme_type_variation = &"CardTitleLabel"
+	t.text = TITLES[id]
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var d := Label.new()
+	d.theme_type_variation = &"DimLabel"
+	d.text = _detail(p, id)
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	v.add_child(t)
+	v.add_child(d)
+	h.add_child(v)
+	margin.add_child(h)
+	row.add_child(margin)
+	p["checks"][id] = false
+	p["ticks"][id] = tick
+	p["rows"][id] = row
+	return row
+
+
+## What each item checks, for this player's kite, line, spool and today's wind.
+func _detail(p: Dictionary, id: String) -> String:
+	var flyer: Flyer = p["flyer"]
+	var kite: KiteType = p.get("kite")
+	var spool: SpoolType = p.get("spool")
+	match id:
+		"kite":
+			return "%s: spine and bow tied in, paper tight" % (kite.display_name if kite else "Kite")
+		"bridle":
+			var b := flyer.kite_settings.bridle_height
+			var mark := "the middle mark" if absf(b - 0.5) < 0.04 else ("high on the spine" if b > 0.5 else "low on the spine")
+			return "Two strings knotted at %s" % mark
+		"line":
+			return "Knotted to the bridle, %d m out to start" % roundi(flyer.line_settings.start_length)
+		"tail":
+			var speed := _wind_speed()
+			var steps := game.prep_settings.tail_wind_steps if game.prep_settings else Vector2(3.5, 6.0)
+			var advice := "a short tail" if speed < steps.x else ("a medium tail" if speed < steps.y else "a long tail to keep it steady")
+			return "Wind %s m/s: %s" % [_wind_text(), advice]
+		"spool":
+			var name := spool.display_name if spool else "Plain Cotton"
+			if spool and spool.ratchet:
+				return "%s, wound full, ratchet free" % name
+			if spool and spool.sharpness_scale > 1.0:
+				return "%s, wound full (sharp manja)" % name
+			return "%s, wound full" % name
+	return ""
+
+
+func _wind_speed() -> float:
+	return Wind.current.settings.base_speed if Wind.current and Wind.current.settings else 0.0
+
+
+func _wind_text() -> String:
+	return "%.1f" % _wind_speed()
+
+
+func _toggle(i: int, id: String) -> void:
+	var p := _players[i]
+	if bool(p["ready"]) or _launching:
+		return
+	_set_check(i, id, not bool(p["checks"][id]))
+
+
+func _set_check(i: int, id: String, on: bool) -> void:
+	var p := _players[i]
+	p["checks"][id] = on
+	(p["ticks"][id] as CheckTick).checked = on
+	if on:
+		UiFx.tick()
+		var row: Control = p["rows"][id]
+		row.pivot_offset = row.size * 0.5
+		var tw := create_tween()
+		tw.tween_property(row, "scale", Vector2(1.025, 1.025), 0.08)
+		tw.tween_property(row, "scale", Vector2.ONE, 0.16)
+	_refresh(i)
+
+
+func _all_checked(i: int) -> bool:
+	for id: String in ITEMS:
+		if not bool(_players[i]["checks"][id]):
+			return false
+	return true
+
+
+func _refresh(i: int) -> void:
+	var p := _players[i]
+	var go: Button = p.get("ready_button")
+	if go == null:
+		return
+	var done := _all_checked(i)
+	var two := _players.size() > 1
+	if two:
+		go.disabled = not done
+		go.text = "Ready!" if bool(p["ready"]) else "Ready"
+	else:
+		var was_disabled := go.disabled
+		go.disabled = not done
+		if done and was_disabled:
+			go.grab_focus()
+			go.pivot_offset = go.size * 0.5
+			var tw := create_tween()
+			tw.tween_property(go, "scale", Vector2(1.08, 1.08), 0.12)
+			tw.tween_property(go, "scale", Vector2.ONE, 0.2)
+
+
+func _on_ready_pressed(i: int) -> void:
+	if not _all_checked(i) or _launching:
+		return
+	var p := _players[i]
+	if _players.size() > 1:
+		p["ready"] = not bool(p["ready"])
+		_refresh(i)
+	else:
+		p["ready"] = true
+	for q in _players:
+		if not bool(q["ready"]):
+			return
+	_launching = true
+	if _players.size() > 1:
+		get_tree().create_timer(launch_delay).timeout.connect(game.begin_launch)
+	else:
+		game.begin_launch()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if game == null or game.phase != Match.Phase.PREP or get_tree().paused:
+		return
+	if game.prep == Match.Prep.WALK:
+		for i in maxi(_count_players(), 1):
+			if event.is_action_pressed(_prefix_of(i) + "pull"):
+				game.skip_walk()
+				get_viewport().set_input_as_handled()
+				return
+		return
+	for i in _players.size():
+		if not event.is_action_pressed(String(_players[i]["prefix"]) + "pull"):
+			continue
+		get_viewport().set_input_as_handled()
+		if _launching:
+			return
+		for id: String in ITEMS:
+			if not bool(_players[i]["checks"][id]):
+				_set_check(i, id, true)
+				return
+		_on_ready_pressed(i)
+		return
+
+
+func _count_players() -> int:
+	return game.human_players().size() if game else 0
+
+
+func _prefix_of(i: int) -> String:
+	var hp := game.human_players() if game else []
+	return String(hp[i]["prefix"]) if i < hp.size() else ""
+
+
+func _key_cap(action: String) -> KeyCap:
+	var cap := KeyCap.new()
+	cap.key = Hud._keys(action, 1)
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return cap
+
+
+func get_team_color(i: int) -> Color:
+	return _root.get_theme_color(&"player_one_text" if i == 0 else &"player_two_text", &"Team")

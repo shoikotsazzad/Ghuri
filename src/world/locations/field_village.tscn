@@ -9,12 +9,13 @@
 [ext_resource type="Resource" path="res://tuning/look_field.tres" id="7_look"]
 [ext_resource type="Script" path="res://src/world/props/scatter_prop.gd" id="9_scatter"]
 
-[node name="FieldVillage" type="Node3D" node_paths=PackedStringArray("player_spot", "rival_spot")]
+[node name="FieldVillage" type="Node3D" node_paths=PackedStringArray("player_spot", "rival_spot", "walk_path")]
 script = ExtResource("1_loc")
 display_name = "Field"
 wind_settings = ExtResource("4_wind")
 player_spot = NodePath("PlayerSpot")
 rival_spot = NodePath("RivalSpot")
+walk_path = NodePath("WalkPath")
 
 [node name="Atmosphere" type="Node3D" parent="."]
 script = ExtResource("5_atmo")
@@ -2665,6 +2666,41 @@ trunk_color = Color(0.420, 0.264, 0.226, 1)
 
 [node name="PlayerSpot" type="Marker3D" parent="."]
 position = Vector3(-9.000, 0.000, 6.000)
+
+[node name="WalkPath" type="Node3D" parent="."]
+
+[node name="Home" type="Marker3D" parent="WalkPath"]
+position = Vector3(-45.4, 0.0, 22.0)
+
+[node name="Doorstep" type="Marker3D" parent="WalkPath"]
+position = Vector3(-43.0, 0.0, 21.9)
+
+[node name="LaneEnd" type="Marker3D" parent="WalkPath"]
+position = Vector3(-30.0, 0.0, 20.5)
+
+[node name="AcrossGround" type="Marker3D" parent="WalkPath"]
+position = Vector3(-17.0, 0.0, 11.2)
+
+[node name="Hut4Doorway" type="StaticBody3D" parent="Props"]
+position = Vector3(-43.99, 0, 22)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(0.020, 1.850, 0.950)
+color = Color(0.13, 0.105, 0.12, 1)
+has_collision = false
+cast_shadow = false
+contact_shadow = false
+
+[node name="Lane1" type="StaticBody3D" parent="Ground"]
+transform = Transform3D(0.99436, 0, 0.10610, 0, 1, 0, -0.10610, 0, 0.99436, -36.5, -0.06, 21.2)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(15.400, 0.045, 2.200)
+color = Color(0.702, 0.6, 0.471, 1)
+surface = 1
+has_collision = false
+cast_shadow = false
+contact_shadow = false
 
 [node name="RivalSpot" type="Marker3D" parent="."]
 position = Vector3(9.000, 0.000, 6.000)

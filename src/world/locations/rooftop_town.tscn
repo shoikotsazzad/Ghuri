@@ -11,12 +11,14 @@
 [ext_resource type="Script" path="res://src/characters/character_model.gd" id="10_character"]
 [ext_resource type="PackedScene" path="res://assets/characters/uncle.gltf" id="11_uncle"]
 
-[node name="RooftopTown" type="Node3D" node_paths=PackedStringArray("player_spot", "rival_spot")]
+[node name="RooftopTown" type="Node3D" node_paths=PackedStringArray("player_spot", "rival_spot", "walk_path", "walk_door")]
 script = ExtResource("1_loc")
 display_name = "Rooftop"
 wind_settings = ExtResource("4_wind")
 player_spot = NodePath("PlayerSpot")
 rival_spot = NodePath("RivalSpot")
+walk_path = NodePath("WalkPath")
+walk_door = NodePath("Props/StairDoor1")
 
 [node name="Atmosphere" type="Node3D" parent="."]
 script = ExtResource("5_atmo")
@@ -112,12 +114,22 @@ surface = 6
 contact_spread = 0.80
 
 [node name="StairDoor1" type="StaticBody3D" parent="Props"]
-position = Vector3(-4.200, 12.000, 2.370)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -2.37, 12, 4.2)
 script = ExtResource("2_block")
 kind = 0
 size = Vector3(1.000, 2.000, 0.060)
 color = Color(0.399, 0.256, 0.224, 1)
 has_collision = false
+contact_shadow = false
+
+[node name="StairDoorway1" type="StaticBody3D" parent="Props"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -2.385, 12, 4.2)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(1.000, 2.000, 0.020)
+color = Color(0.13, 0.105, 0.12, 1)
+has_collision = false
+cast_shadow = false
 contact_shadow = false
 
 [node name="TankStand1" type="StaticBody3D" parent="Props"]
@@ -225,6 +237,20 @@ has_collision = false
 
 [node name="PlayerSpot" type="Marker3D" parent="."]
 position = Vector3(0.000, 12.000, -4.600)
+
+[node name="WalkPath" type="Node3D" parent="."]
+
+[node name="Stairs" type="Marker3D" parent="WalkPath"]
+position = Vector3(-3.4, 11.6, 4.2)
+
+[node name="TopStep" type="Marker3D" parent="WalkPath"]
+position = Vector3(-2.9, 12.0, 4.2)
+
+[node name="OutOfDoor" type="Marker3D" parent="WalkPath"]
+position = Vector3(-1.6, 12.0, 4.0)
+
+[node name="PastLine" type="Marker3D" parent="WalkPath"]
+position = Vector3(0.2, 12.0, 1.4)
 
 [node name="RivalHouse1" type="StaticBody3D" parent="Buildings"]
 position = Vector3(26.000, 0.000, -2.000)

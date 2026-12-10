@@ -21,6 +21,19 @@ extends Resource
 ## Seconds a kite takes to move smoothly into a new pose (picked up, caught, landed).
 @export_range(0.01, 2.0, 0.01) var pose_blend_time := 0.3
 
+@export_group("Carrying")
+## Where the right fist carries the kite on the walk to the spot and through the gear check
+## (flyer frame: x right, y up, -z forward), m. The kite hangs at the side by its spine.
+@export var carry_hand := Vector3(0.29, 0.74, -0.04)
+## How far the carried kite's nose leans forward from upright, degrees.
+@export_range(-45.0, 45.0, 1.0) var carry_lean_deg := 10.0
+## How far the carried kite's face turns from straight out to the side toward the front,
+## degrees (0 = the sail flat beside the body).
+@export_range(-60.0, 60.0, 1.0) var carry_turn_deg := 12.0
+## A carried kite is drawn this much smaller than on the ground (the flying size reads well
+## in the sky but swamps a child carrying it). It grows back as it is put down.
+@export_range(0.3, 1.0, 0.01) var carry_scale := 0.78
+
 @export_group("Climb")
 ## Wind at the kite below this cannot lift it: it drops back down, m/s.
 @export_range(0.0, 15.0, 0.1) var min_launch_wind := 3.5

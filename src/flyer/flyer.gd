@@ -16,6 +16,9 @@ extends Node3D
 ##             in gently with the bridle eased off, to land. Reeling plus pulling
 ##             cranks too fast: the kite nosedives and crashes.
 ##   PACKED    the line is wound in and the kite stowed (after the match).
+##   CARRIED   before the match: carried at the flyer's side on the walk to the spot, with
+##             no line tied yet. lay_kite_down() puts it on the ground for the gear check
+##             (GROUNDED with no line); ground_kite() ties the line on.
 ## Line tension is a spring-damper on path length vs. paid-out length.
 
 signal kite_launched(flyer: Flyer)
@@ -31,7 +34,7 @@ signal kite_landed(flyer: Flyer)
 ## The line is wound in and the kite is stowed.
 signal kite_packed(flyer: Flyer)
 
-enum KiteState { NONE, GROUNDED, HELD, HELPER, FLYING, PACKED }
+enum KiteState { NONE, GROUNDED, HELD, HELPER, FLYING, PACKED, CARRIED }
 enum Warning { NONE, SINKING, DIVING, WEAK_WIND, REEL_TOO_FAST }
 
 const KITE_SCENE := preload("res://src/kite/kite.tscn")
@@ -41,6 +44,10 @@ const LIE_HEIGHT := 0.06
 const REEL_MIN_LENGTH := 0.3
 ## Radius of the spool mesh, m (for spinning it at the line speed).
 const SPOOL_RADIUS := 0.07
+## A carried kite is held by the spine this far below its middle, as a share of its height
+## (the CharacterModel's spine grip), and this far off the sail on the flyer's side, m.
+const CARRY_GRIP := -0.22
+const CARRY_GRIP_DEPTH := 0.035
 
 @export var display_name := "YOU"
 @export var kite_settings: KiteSettings
@@ -257,22 +264,53 @@ func launch_kite() -> void:
 	kite_launched.emit(self)
 
 
-## Put a fresh kite on the ground in front of the flyer's feet, ready to launch.
-## With use_helper the helper picks it up and walks it out downwind.
+## Put a fresh kite on the ground in front of the flyer's feet, ready to launch, and tie the
+## line on. A carried kite is put down from the hand. With use_helper the helper picks it
+## up and walks it out downwind.
 func ground_kite() -> void:
 	ratchet_engaged = false
-	_spawn_kite()
+	# A kite from the walk (carried, or laid down for the gear check) is the one that goes up.
+	var from_hand := has_kite() and not is_instance_valid(line) and (
+		kite_state == KiteState.CARRIED or kite_state == KiteState.GROUNDED)
+	if not from_hand:
+		_spawn_kite()
 	kite.set_held(true)
 	_rest_nose = _downwind()
 	_rest_point = _ground_spot()
-	kite.global_transform = _lying_pose()
+	if from_hand:
+		_begin_blend()
+	else:
+		kite.global_transform = _lying_pose()
+		_pose_blend = 1.0
 	kite_state = KiteState.GROUNDED
-	_pose_blend = 1.0
 	line_length = hand_position().distance_to(kite.bridle_position()) + launch_settings.ground_line_slack
 	_make_line()
 	_prev_path = line_length
 	# The helper needs the physics world to find the floor: start on the next physics frame.
 	_helper_pending = use_helper
+
+
+## Before the match: a fresh kite in the flyer's hand, carried at their side (no line yet).
+func carry_kite() -> void:
+	ratchet_engaged = false
+	_spawn_kite()
+	kite.set_held(true)
+	kite.pack_shrink = launch_settings.carry_scale
+	kite.global_transform = _carry_pose()
+	kite_state = KiteState.CARRIED
+	_pose_blend = 1.0
+	line_length = 0.0
+
+
+## At the spot before the match: put the carried kite on the ground in front of the feet,
+## downwind, for the gear check (no line yet; controls are off until the launch).
+func lay_kite_down() -> void:
+	if kite_state != KiteState.CARRIED or not has_kite():
+		return
+	_rest_nose = _downwind()
+	_rest_point = _ground_spot()
+	_begin_blend()
+	kite_state = KiteState.GROUNDED
 
 
 ## Keep the helper on the side away from `point` (the other flyer), so they stay out of the fight.
@@ -382,6 +420,11 @@ func _physics_process(delta: float) -> void:
 			_helper_step(delta, pressed, in_reel)
 		KiteState.FLYING:
 			_flying_step(delta, in_pull, pressed, in_reel, in_steer)
+		KiteState.CARRIED:
+			tension = 0.0
+			line_rate = 0.0
+			reel_speed = 0.0
+			_place_kite(_carry_pose(), delta)
 		_:
 			tension = 0.0
 			line_rate = 0.0
@@ -431,7 +474,12 @@ func _ground_step(delta: float, pressed: bool, in_reel: bool) -> void:
 		return
 	if in_reel and not near:
 		_rest_point = _move_along_floor(_rest_point, _ground_spot(), ls.haul_speed * handling, delta)
+	# A kite put down from the walk grows back to its full size.
+	kite.pack_shrink = move_toward(kite.pack_shrink, 1.0, delta / ls.pose_blend_time)
 	_place_kite(_lying_pose(), delta)
+	if not is_instance_valid(line):
+		line_rate = 0.0  # no line tied yet (the gear check)
+		return
 	line_length = hand_position().distance_to(kite.bridle_position()) + ls.ground_line_slack
 	line_rate = (line_length - previous) / delta
 
@@ -959,6 +1007,23 @@ func _lift_pose(t: float) -> Transform3D:
 	var chest := Transform3D(_kite_basis(-down),
 		global_position + down * ls.hold_distance + Vector3.UP * ls.chest_height)
 	return _lying_pose().interpolate_with(chest, smoothstep(0.0, 1.0, t))
+
+
+## Carried at the flyer's side by the spine, nose up, the sail facing out; the right fist
+## (launch_settings.carry_hand) holds the spine below the middle, where the CharacterModel
+## puts it.
+func _carry_pose() -> Transform3D:
+	var ls := launch_settings
+	var frame := global_transform.orthonormalized()
+	var turn := deg_to_rad(ls.carry_turn_deg)
+	var lean := deg_to_rad(ls.carry_lean_deg)
+	var face := frame.basis * Vector3(cos(turn), 0.0, -sin(turn))
+	var nose := frame.basis * Vector3(0.0, cos(lean), -sin(lean))
+	nose = (nose - face * nose.dot(face)).normalized()
+	var drawn := kite_settings.near_visual_scale * ls.carry_scale
+	var spine := frame * ls.carry_hand + face * CARRY_GRIP_DEPTH
+	return Transform3D(Basis(nose.cross(face), nose, face),
+		spine - nose * (CARRY_GRIP * kite_settings.height * drawn))
 
 
 ## Stood up on its tail where it lies, face to the flyer, ready for a tug.

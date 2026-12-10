@@ -16,10 +16,13 @@
 [ext_resource type="PackedScene" path="res://assets/characters/rival_kid.gltf" id="20_rival_model"]
 [ext_resource type="PackedScene" path="res://src/ui/pause_menu.tscn" id="21_pause"]
 [ext_resource type="PackedScene" path="res://src/ui/result_screen.tscn" id="22_result"]
+[ext_resource type="Resource" path="res://tuning/prep.tres" id="23_prep"]
+[ext_resource type="PackedScene" path="res://src/ui/gear_check.tscn" id="24_gear"]
 
 [node name="Match" type="Node3D"]
 script = ExtResource("1_match")
 settings = ExtResource("11_matchset")
+prep_settings = ExtResource("23_prep")
 
 [node name="Wind" type="Node" parent="."]
 script = ExtResource("2_wind")
@@ -60,6 +63,8 @@ script = ExtResource("9_cut")
 settings = ExtResource("10_cutset")
 
 [node name="HUD" parent="." instance=ExtResource("12_hud")]
+
+[node name="GearCheck" parent="." instance=ExtResource("24_gear")]
 
 [node name="PauseMenu" parent="." instance=ExtResource("21_pause")]
 

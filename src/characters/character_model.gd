@@ -6,7 +6,9 @@ extends Node3D
 ##   FLYER      a child of a Flyer. The left fist holds the spool (latai) the whole
 ##              match; the right fist pinches the line just above it, so the string
 ##              runs from the spool, through the right hand, up to the kite. The right
-##              hand also lifts the kite for a hand launch. Cheers and sulks.
+##              hand also lifts the kite for a hand launch, and carries it at the side by
+##              its spine on the walk to the spot (walking or jogging with the flyer's
+##              speed). Cheers and sulks.
 ##   HELPER     a child of a Flyer's Helper: walks, carries and holds up the kite.
 ##   SPECTATOR  anywhere under a Match: idles, cheers the player's cuts.
 ## Hands: ArmIK (grip mode) closes each fist on its object, HandPose curls the fingers.
@@ -306,10 +308,13 @@ func _flyer_step(delta: float) -> void:
 	var lines := f.hand_lines()
 	var flying := state == Flyer.KiteState.FLYING
 	var held := state == Flyer.KiteState.HELD and is_instance_valid(f.kite)
-	var busy := held or not lines.is_empty()
+	var carried := state == Flyer.KiteState.CARRIED and is_instance_valid(f.kite)
+	var busy := held or carried or not lines.is_empty()
 	# Animation of the body; the arms follow it only while the hands are free.
 	if _launch_time > 0.0:
 		play("launch")
+	elif carried:
+		_play_moving("idle")
 	elif held:
 		play("hold_kite")
 	elif busy and state != Flyer.KiteState.NONE:
@@ -320,7 +325,7 @@ func _flyer_step(delta: float) -> void:
 	var reach := smoothstep(0.15, 0.9, f.lift_amount()) if held else 0.0
 	_step = move_toward(_step, held_step * reach, delta * 0.8)
 	position = _rest_position + Vector3(0.0, 0.0, -_step)
-	_on_kite = reach
+	_on_kite = 1.0 if carried else reach
 	# Small moves of the right fist that follow the action (drawing only).
 	var want := Vector3.ZERO
 	if flying and f.controls_enabled or flying and f.packing:
@@ -427,18 +432,23 @@ func _on_skeleton_updated() -> void:
 		line.refresh()
 
 
+## Walk or run to match how fast the character moves, else `still`.
+func _play_moving(still: String) -> void:
+	if _speed > run_threshold:
+		play("run", _speed / (walk_speed * 2.4))
+	elif _speed > 0.25:
+		play("walk", clampf(_speed / walk_speed, 0.5, 1.8))
+	else:
+		play(still)
+
+
 func _helper_step() -> void:
 	var f := _flyer
 	if f == null or not f.helper.visible:
 		return
 	var carrying := (f.kite_state == Flyer.KiteState.HELPER and is_instance_valid(f.kite)
 		and f.kite.global_position.distance_to(global_position + Vector3.UP * 1.5) < 1.2)
-	if _speed > run_threshold:
-		play("run", _speed / (walk_speed * 2.4))
-	elif _speed > 0.25:
-		play("walk", clampf(_speed / walk_speed, 0.5, 1.8))
-	else:
-		play("hold_high" if carrying else "idle")
+	_play_moving("hold_high" if carrying else "idle")
 	var holding := carrying and _set_kite_targets(f.kite)
 	var shape := HandPose.Shape.HOLD if holding else HandPose.Shape.RELAXED
 	_set_shapes(shape, shape)

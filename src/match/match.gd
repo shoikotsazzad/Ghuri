@@ -2,6 +2,9 @@ class_name Match
 extends Node3D
 ## One kite fight. Loads the selected location, places both flyers, wires up
 ## wind, cutting, the AI rival and the camera, and runs the match:
+##   PREP       before the match (from the menu): the walk to the spot carrying the kite and
+##              spool, then the gear check (controls off). The gear check screen calls
+##              begin_launch() once every item is checked. Restarts skip it.
 ##   LAUNCH     kites start on the ground; both flyers launch (clock stopped, no cutting)
 ##   COUNTDOWN  both kites are up; 3, 2, 1 (no cutting)
 ##   PLAYING    a timed fight (the clock keeps running through cuts and respawns)
@@ -17,13 +20,19 @@ signal kite_crashed(flyer: Flyer)
 signal kite_relaunched(flyer: Flyer)
 ## Both flyers have packed their kites away after the match.
 signal packed_up
+## PREP moved on from the walk to the gear check.
+signal prep_changed(stage: Prep)
 
-enum Phase { LAUNCH, COUNTDOWN, PLAYING, FINISHED }
+enum Phase { PREP, LAUNCH, COUNTDOWN, PLAYING, FINISHED }
+## The two parts of PREP.
+enum Prep { WALK, GEAR }
 enum Result { NONE, PLAYER_WIN, RIVAL_WIN, DRAW }
 
 const AI_RIVAL := preload("res://tuning/ai_rival.tres")
 
 @export var settings: MatchSettings
+## The walk to the spot and the gear check.
+@export var prep_settings: PrepSettings
 
 @onready var wind: Wind = $Wind
 @onready var camera: CameraRig = $CameraRig
@@ -33,6 +42,10 @@ const AI_RIVAL := preload("res://tuning/ai_rival.tres")
 
 var location: Location
 var phase := Phase.LAUNCH
+## During PREP: walking to the spot, or the gear check.
+var prep := Prep.GEAR
+## The walk to the spot (during PREP's walk; null without one).
+var walk: IntroWalk
 ## Seconds spent in the current phase (game time).
 var phase_time := 0.0
 ## Match clock, s.
@@ -99,10 +112,13 @@ func _ready() -> void:
 	cuts.register(rival)
 	cuts.line_cut.connect(_on_line_cut)
 	time_left = settings.duration
-	player.ground_kite()
-	rival.ground_kite()
-	camera.setup(player, rival)
-	_set_phase(Phase.LAUNCH)
+	camera.setup(player, rival, self)
+	var before := Game.take_prep()
+	if before == Game.Prep.NONE:
+		_ground_kites()
+		_set_phase(Phase.LAUNCH)
+	else:
+		_begin_prep(before == Game.Prep.FULL)
 	if Game.flags.has("debug-cut"):
 		get_tree().create_timer(float(Game.flags["debug-cut"])).timeout.connect(
 			func() -> void: cuts.debug_cut(rival, player))
@@ -118,6 +134,83 @@ func _apply_kite(flyer: Flyer, k: KiteType) -> void:
 	flyer.kite_body_color = k.body_color
 	flyer.kite_top_color = k.top_color
 	flyer.kite_tail_color = k.tail_color
+
+
+## Every flyer in this match.
+func flyers() -> Array[Flyer]:
+	return [player, rival]
+
+
+## The people playing (for the gear check and the result screen): one entry per human flyer,
+## with "flyer", "slot" (their profile record, 0 or 1), "prefix" (their input actions: "" in
+## single player), "kite" (KiteType), "spool" (SpoolType) and "second_colours" (bool).
+## Autopilot runs have nobody.
+func human_players() -> Array[Dictionary]:
+	if Game.autopilot:
+		return []
+	return [{"flyer": player, "slot": 0, "prefix": "", "kite": player_kite, "spool": player.spool_type,
+		"second_colours": false}]
+
+
+## PREP: everyone holds a kite with no line tied yet; the player walks to the spot first
+## when the location has a walk (and `walk_in`), else the gear check starts at once.
+func _begin_prep(walk_in: bool) -> void:
+	for f in flyers():
+		f.carry_kite()
+	_set_phase(Phase.PREP)
+	var path := location.walk_points()
+	if not walk_in or path.size() < 2:
+		_set_prep(Prep.GEAR)
+		return
+	walk = IntroWalk.new()
+	walk.name = "IntroWalk"
+	walk.flyer = player
+	walk.settings = prep_settings
+	walk.points = path
+	walk.door = location.walk_door
+	add_child(walk)
+	_set_prep(Prep.WALK)
+	walk.finished.connect(_set_prep.bind(Prep.GEAR), CONNECT_ONE_SHOT)
+	walk.begin()
+
+
+func _set_prep(stage: Prep) -> void:
+	prep = stage
+	if stage == Prep.GEAR:
+		# At the spot: kites go down on the ground for the check.
+		for f in flyers():
+			f.lay_kite_down()
+	prep_changed.emit(stage)
+
+
+## The player skipped the walk: jump to the spot and the gear check.
+func skip_walk() -> void:
+	if phase == Phase.PREP and walk and not walk.done:
+		walk.skip()
+
+
+## Flat distance the player still has to walk to the spot, m (0 when not walking).
+func walk_remaining() -> float:
+	if phase != Phase.PREP or walk == null or walk.done:
+		return 0.0
+	var spot := location.player_spot.global_position
+	return Vector2(player.global_position.x - spot.x, player.global_position.z - spot.z).length()
+
+
+## The gear check is done: every kite goes down at its flyer's feet with the line tied on,
+## and the launch begins. (Called by the gear check screen; only during PREP.)
+func begin_launch() -> void:
+	if phase != Phase.PREP:
+		return
+	if walk and not walk.done:
+		walk.skip()
+	_ground_kites()
+	_set_phase(Phase.LAUNCH)
+
+
+func _ground_kites() -> void:
+	for f in flyers():
+		f.ground_kite()
 
 
 func _add_ai(flyer: Flyer, opponent: Flyer) -> AIPilot:
@@ -165,8 +258,8 @@ func _set_phase(p: Phase) -> void:
 	phase_time = 0.0
 	if p == Phase.PLAYING:
 		_fight_start = _clock
-	player.controls_enabled = p != Phase.FINISHED
-	rival.controls_enabled = p != Phase.FINISHED
+	for f in flyers():
+		f.controls_enabled = p != Phase.FINISHED and p != Phase.PREP
 	cuts.enabled = p == Phase.PLAYING
 	phase_changed.emit(p)
 

@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 TESTS=("$@")
-[ ${#TESTS[@]} -eq 0 ] && TESTS=(flight line cut ai launch match menus)
+[ ${#TESTS[@]} -eq 0 ] && TESTS=(flight line cut ai launch match menus prep)
 OUT="$(mktemp -d)"
 status=0
 # Refresh imports and the global class cache (new class_name scripts).

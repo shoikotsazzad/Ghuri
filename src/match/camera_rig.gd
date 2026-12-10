@@ -1,22 +1,28 @@
 class_name CameraRig
 extends Camera3D
 ## Over-the-shoulder camera. Sits upwind of the player's hand and turns to frame
-## the player's kite, leaning toward the rival's kite. It only reads game state.
+## the player's kite, leaning toward the rival's kite. Before the match it walks ahead of the
+## player on their way to the spot, then looks at them from the front for the gear check.
+## It only reads game state.
 
 @export var settings: CameraSettings
 
 ## The player's flyer (required) and the rival's (optional).
 var player: Flyer
 var rival: Flyer
+## The match (optional): its phase picks the walk and gear check views.
+var game: Match
 
 var _look_target := Vector3.ZERO
+var _prep_started := false
 var _shake := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
-func setup(player_flyer: Flyer, rival_flyer: Flyer) -> void:
+func setup(player_flyer: Flyer, rival_flyer: Flyer, match_node: Match = null) -> void:
 	player = player_flyer
 	rival = rival_flyer
+	game = match_node
 	global_position = _desired_position()
 	_look_target = _desired_look_target()
 	look_at(_look_target, Vector3.UP)
@@ -33,6 +39,9 @@ func _process(delta: float) -> void:
 	if Game.flags.has("camera"):
 		_fixed_camera()
 		return
+	if _preparing():
+		_prep_view(delta)
+		return
 	var pos_t := 1.0 - exp(-settings.position_smoothing * delta)
 	var look_t := 1.0 - exp(-settings.look_smoothing * delta)
 	global_position = global_position.lerp(_desired_position(), pos_t)
@@ -43,6 +52,48 @@ func _process(delta: float) -> void:
 		_shake *= exp(-settings.shake_decay * delta)
 	var fov_t := 1.0 - exp(-settings.fov_smoothing * delta)
 	fov = lerpf(fov, _desired_fov(), fov_t)
+
+
+func _preparing() -> bool:
+	return game != null and game.phase == Match.Phase.PREP
+
+
+## Before the match: walk ahead of the player looking back at them, and ease into the gear
+## check view (in front of them, to their right) over the last few metres.
+func _prep_view(delta: float) -> void:
+	var view := _prep_target()
+	# The first frame starts in place (no swoop from the fight camera).
+	var t := 1.0 - exp(-settings.walk_smoothing * delta) if _prep_started else 1.0
+	_prep_started = true
+	global_position = global_position.lerp(view[0], t)
+	_look_target = _look_target.lerp(view[1], t)
+	look_at(_look_target, Vector3.UP)
+	fov = lerpf(fov, view[2], t)
+
+
+## [position, look target, fov] for the walk or the gear check right now.
+func _prep_target() -> Array:
+	var frame := player.global_transform.orthonormalized()
+	var gear := [frame * settings.gear_offset, frame * settings.gear_target, settings.gear_fov]
+	if game.prep != Match.Prep.WALK:
+		return gear
+	var feet := player.global_position
+	var fwd := -frame.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var right := fwd.cross(Vector3.UP).normalized()
+	var walk := [feet + fwd * settings.walk_lead + right * settings.walk_side + Vector3.UP * settings.walk_height,
+		feet + Vector3.UP * settings.walk_look_height, settings.walk_fov]
+	var settle := 1.0 - clampf(game.walk_remaining() / settings.walk_settle_distance, 0.0, 1.0)
+	if settle <= 0.0:
+		return walk
+	# The gear view with the player turned to face downwind, where they will stand.
+	var down := Basis.looking_at(_downwind(), Vector3.UP)
+	var spot := Transform3D(down, feet)
+	gear = [spot * settings.gear_offset, spot * settings.gear_target, settings.gear_fov]
+	var w := smoothstep(0.0, 1.0, settle)
+	return [(walk[0] as Vector3).lerp(gear[0], w), (walk[1] as Vector3).lerp(gear[1], w), lerpf(walk[2], gear[2], w)]
+
 
 
 func _downwind() -> Vector3:

@@ -85,8 +85,9 @@ func _ready() -> void:
 
 func setup(m: Match) -> void:
 	game = m
-	if Game.flags.has("hide-hud"):  # dev: clean screenshots
-		visible = false
+	# Hidden while the player walks to the spot and checks their gear (and with --hide-hud,
+	# for clean screenshots).
+	visible = _wanted()
 	m.phase_changed.connect(_on_phase_changed)
 	m.scored.connect(_on_scored)
 	m.kite_crashed.connect(_on_kite_crashed)
@@ -191,7 +192,12 @@ func _process(_delta: float) -> void:
 			_show_banner(str(n), "Kites up - get ready", text_color, 0.85)
 
 
+func _wanted() -> bool:
+	return not Game.flags.has("hide-hud") and game.phase != Match.Phase.PREP
+
+
 func _on_phase_changed(phase: Match.Phase) -> void:
+	visible = _wanted()
 	match phase:
 		Match.Phase.LAUNCH:
 			_show_banner("LAUNCH!", "Wind at your back: hold %s to lift the kite, release to let it go" % _keys("pull", 1),

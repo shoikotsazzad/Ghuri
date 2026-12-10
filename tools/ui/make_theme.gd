@@ -568,6 +568,11 @@ func _widgets(t: Theme) -> void:
 	t.set_color(&"text_color", &"KeyCap", SLATE_DARK)
 	t.set_font(&"font", &"KeyCap", roboto_bold)
 	t.set_font_size(&"font_size", &"KeyCap", SIZE.caption)
+	# CheckTick: the gear check's round check boxes.
+	t.set_color(&"ring_color", &"CheckTick", Color(CREAM, 0.45))
+	t.set_color(&"fill_color", &"CheckTick", TEAL)
+	t.set_color(&"tick_color", &"CheckTick", SLATE_DARK)
+	t.set_color(&"glow_color", &"CheckTick", Color(TEAL_LIGHT, 0.5))
 	# Team colours, for code that needs them (HUD, two-player panels).
 	t.set_color(&"player_one", &"Team", PLAYER)
 	t.set_color(&"player_two", &"Team", RIVAL)

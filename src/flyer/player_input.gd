@@ -8,6 +8,9 @@ extends Node
 @export var prefix := ""
 
 var flyer: Flyer
+var _was_enabled := true
+## The press that started the launch (the gear check's START) is still held: not a pull.
+var _hold_off := false
 
 
 func _ready() -> void:
@@ -17,7 +20,13 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	flyer.pull = Input.is_action_pressed(prefix + "pull")
+	var held := Input.is_action_pressed(prefix + "pull")
+	if flyer.controls_enabled and not _was_enabled and held:
+		_hold_off = true
+	_was_enabled = flyer.controls_enabled
+	if not held:
+		_hold_off = false
+	flyer.pull = held and not _hold_off
 	flyer.reel = Input.is_action_pressed(prefix + "reel")
 	flyer.steer = Input.get_axis(prefix + "steer_left", prefix + "steer_right")
 	if Input.is_action_just_pressed(prefix + "helper_launch") and flyer.controls_enabled:

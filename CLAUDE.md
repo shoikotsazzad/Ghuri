@@ -62,8 +62,8 @@ src/
                        pack-up; player input; the latai (spool) the person holds
   ai/                  AIPilot: drives a Flyer's pull/steer like a player would
   combat/              CutManager: line contact, hooking, sawing damage, cuts, sparks
-  match/               Match scene: timer, score, respawns, camera rig
-  ui/                  Main menu, kite shop, pause menu, result screen, HUD, the theme, the
+  match/               Match scene: timer, score, respawns, camera rig, the walk to the spot
+  ui/                  Main menu, kite shop, gear check, pause menu, result screen, HUD, the theme, the
                        UiFx autoload (button motion, sounds, screen wipes) and widgets drawn
                        in code (title, level ring, tier frame, segment bar, status chip...)
 tests/                 Headless simulation tests (run_tests.sh)
@@ -105,15 +105,16 @@ final art, music.
   the owner's approval: no new kite models (Twin Eyes and the rest keep the Classic shape) until
   then.
 
-## Sprint 4 (current)
+## Sprint 4
 
 - **A, audit (done).**
 - **B, modern UI (done):** display font, one size scale, raised buttons with hover, press and
   sheen, the layered logo and sunset, shop tiers and silhouettes, profile ring, tiles, chart and
   badges, HUD segment bar and status chips, screen wipes.
-- **C, characters:** painted, semi-realistic faces and clothes; hands right in idle and pull.
-- **D, Sprint 4 play:** walk to the spot carrying the kite and spool, a gear check before the
-  match, progression extended (spools, badges, two player slots).
+- **C, characters (done):** painted, semi-realistic faces and clothes; hands right in idle and
+  pull.
+- **D, Sprint 4 play (done):** walk to the spot carrying the kite and spool, a gear check before
+  the match, progression extended (spools, badges, two player slots).
 - Don't build props (fence, water tank, dish, clothesline).
 
 ## Look (art direction)
@@ -235,10 +236,32 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 ## Menus and progression
 
 - **Flow:** the main menu (`src/ui/main_menu.tscn`, the main scene) → Start Game (pick the
-  rooftop or the field) → match → result screen → Play Again (one click), or Change Kite →
-  "Fly with this kite" (two clicks). Kite Shop, Profile and Settings open from the main menu.
-  `Game` does every scene change (`start_match`, `restart_match`, `go_to_menu`,
-  `open_kite_select`).
+  rooftop or the field) → the walk to the spot → the gear check → match → result screen → Play
+  Again (one click), or Change Kite → "Fly with this kite" (two clicks). Kite Shop, Profile and
+  Settings open from the main menu. `Game` does every scene change (`start_match`,
+  `restart_match`, `go_to_menu`, `open_kite_select`).
+- **Before the match** (`Game.next_prep`, taken by the match with `Game.take_prep()`):
+  - From the menu: the walk, then the gear check (FULL). "Skip the walk" in Settings leaves
+    just the gear check.
+  - A new kite chosen from a match: the gear check only (GEAR).
+  - Restart and Play Again: neither (NONE), nor do autopilot runs or a match scene run
+    straight from the editor or a test (use `--prep` for those).
+- **The walk** (`src/match/intro_walk.gd`, `tuning/prep.tres` `PrepSettings`): the boy carries
+  the kite at his side by its spine and the spool in his left fist, along the location's
+  `walk_path` markers to its `player_spot`, then turns with the wind at his back.
+  - Rooftop: up the stairwell and out of the stair room's door (`walk_door`, on the room's east
+    wall). The door swings open first and shuts behind him; a dark doorway sits behind it.
+  - Field: out of his home (Hut4's doorway) along a dirt lane past the fence, jogging the long
+    stretch (`jog_speed`) and walking the last few metres.
+  - The camera walks ahead of him on his left, looking back, and eases into the gear check view
+    (`tuning/camera.tres`, Walk and Gear check groups). His pull key skips the walk.
+- **Gear check** (`src/ui/gear_check.tscn`, a CanvasLayer in `match.tscn`): at the spot the kite
+  goes down on the ground (no line yet). A panel lists kite assembled, bridle attached, line
+  tied, tail matched to the wind (advice from the wind speed, `tail_wind_steps`; display only
+  until the tail table is approved) and spool loaded, with the kite and spool previews. Pull
+  (or a click) ticks the next item; START (teal) stays disabled until all five are ticked. Then
+  `Match.begin_launch()` ties the lines on and the launch starts. The press that hits START
+  isn't taken as a pull (PlayerInput waits for it to be let go). The HUD is hidden until then.
 - **Menu code stays out of the match.** The pause menu and the result screen are CanvasLayers
   in `match.tscn` that only read the Match and call `Game`. Nothing in the match calls them.
 - **Profile** (`src/core/profile.gd`, autoload): two `PlayerRecord`s (`src/core/player_record.gd`),
@@ -279,7 +302,8 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   need.
 - **Pause menu** (`src/ui/pause_menu.tscn`): Esc pauses the tree, so the clock and physics
   stop. The menu runs with process mode Always: Resume, Restart Match, Kite Select, Main Menu,
-  Quit. Not available once the match is FINISHED.
+  Quit. It works during the walk and the gear check too. Not available once the match is
+  FINISHED.
 - **Result screen** (`src/ui/result_screen.tscn`): on FINISHED it records the match in Profile,
   then after `show_delay` shows the winner, score, time survived, an XP breakdown (with any
   early-snap penalty), level-ups, unlocked kites and spools, and badges earned. Play Again,
@@ -314,8 +338,10 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   limit, past which the line slips). Releasing lets the kite draw line out at a rate that
   rises with tension.
 - **Launch, landing and pack-up** (Flyer, tuning in `tuning/launch.tres`, `LaunchSettings`):
-  - The kite has states: NONE, GROUNDED, HELD, HELPER, FLYING, PACKED. It is kinematic
-    (frozen) in every state but FLYING. Poses blend smoothly, and on release the kite
+  - The kite has states: NONE, GROUNDED, HELD, HELPER, FLYING, PACKED, CARRIED (before the
+    match: at the side on the walk, `carry_hand`, drawn `carry_scale` smaller; `lay_kite_down()`
+    puts it on the ground for the gear check). It is kinematic (frozen) in every state but
+    FLYING. Poses blend smoothly, and on release the kite
     keeps its hand speed (capped), so it never jumps.
   - **Hand launch:** the kite lies at the flyer's feet, downwind. Hold pull to lift it to
     chest height; release to let the wind fill it.
@@ -368,7 +394,9 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   - Launching uses the same inputs: lift and release, tap to tug from the helper, let a young
     kite take line, and only swing through the power zone above `swing_floor`.
 - **Match** (`src/match/match.gd`, rules in `tuning/match.tres`):
-  - It runs in four phases:
+  - It runs in five phases:
+    - PREP: the walk to the spot (`prep` WALK), then the gear check (GEAR). Controls and
+      cutting off, clock stopped; skipped by restarts (see Before the match).
     - LAUNCH: kites start on the ground. Controls on, cutting off, clock stopped. It ends when
       both kites are up (`launch_ready_line`, `launch_ready_height`) or after `launch_time_limit`.
     - COUNTDOWN: controls on, cutting off.
@@ -380,7 +408,7 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
     equal is a draw.
   - A new kite is put on the ground and relaunched (`ground_kite()`). By default it also renews
     the survivor's worn line, so every duel starts even.
-  - It emits `phase_changed`, `scored`, `kite_crashed` and `kite_relaunched`.
+  - It emits `phase_changed`, `prep_changed`, `scored`, `kite_crashed` and `kite_relaunched`.
 - **HUD** (`src/ui/hud.tscn`, layout and colours in `docs/art-direction.md`):
   - A scoreboard pill with team accents (score and clock), a wind card (dial relative to the
     camera, m/s), your line card (kite icon, line out, a segmented tension bar, health, and
@@ -435,6 +463,9 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=field --autopilot --dev-input=idle@15-16.4,pull@18-21 --camera=0.5,1.5,-1.0,0.04,1.12,-0.3,38 --screenshot=15.4,19.2 --screenshot-dir=/tmp/shots --quit-at=20
 # Main menu with a panel open (start|profile|settings) and a pretend XP total (never saved)
 /Applications/Godot.app/Contents/MacOS/Godot --path . -- --menu-panel=profile --dev-xp=1200
+# The walk to the spot and the gear check from a scene run (=gear: the gear check only), with
+# input actions pressed at set times (real input events: here five ticks, then START)
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=rooftop --prep --dev-press=pull@11,pull@11.5,pull@12,pull@12.5,pull@13,pull@14
 # A match with a given shop kite (id from tuning/kites.tres), the pause menu opened after N s,
 # and the HUD hidden for clean shots
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --kite=night_hawk --pause-at=20 --hide-hud
@@ -444,7 +475,8 @@ python3 tools/ui/make_ui_textures.py
 # Rebuild the characters (textures first, then models; Blender 5, Python 3 with Pillow + NumPy)
 python3 tools/blender/paint_outfits.py
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/blender/make_characters.py -- [main_boy helper_boy rival_kid uncle] [--preview DIR]
-# Headless tests (physics sims, faster than real time): flight, line, cut, ai, launch, match, menus
+# Headless tests (physics sims, faster than real time): flight, line, cut, ai, launch, match, menus,
+# prep
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test
 # One test with options (--verbose, --seed=N, --ai-debug):

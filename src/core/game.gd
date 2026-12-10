@@ -19,17 +19,28 @@ extends Node
 ##   --menu-panel=start|profile|settings  dev: open this main-menu panel at once
 ##   --pause-at=SECONDS         dev: open the pause menu at this time (screenshots)
 ##   --dev-xp=N                 dev: pretend the profile has N XP (nothing is saved)
+##   --prep[=gear]              dev: start a match run straight from the scene with the walk to
+##                              the spot and the gear check (=gear: the gear check only)
+##   --dev-press=pull@12,p2_pull@12.5  dev: press (and let go of) input actions at these times
+##                              (seconds since start), as real input events: drives menus and
+##                              the gear check for screenshots and tests
 
 const MENU_SCENE := "res://src/ui/main_menu.tscn"
 const KITE_SELECT_SCENE := "res://src/ui/kite_select.tscn"
 const MATCH_SCENE := "res://src/match/match.tscn"
 const KITES: KiteCatalog = preload("res://tuning/kites.tres")
 const LOCATIONS := {
-	"rooftop": {"name": "Rooftop", "scene": "res://src/world/locations/rooftop_town.tscn"},
-	"field": {"name": "Field", "scene": "res://src/world/locations/field_village.tscn"},
+	"rooftop": {"name": "Rooftop", "title": "Town Rooftop", "scene": "res://src/world/locations/rooftop_town.tscn"},
+	"field": {"name": "Field", "title": "Village Field", "scene": "res://src/world/locations/field_village.tscn"},
 }
 
+## What comes before a match: nothing (a restart or Play Again), the gear check (a new kite
+## chosen from a match), or the walk to the spot and then the gear check (from the menu).
+enum Prep { NONE, GEAR, FULL }
+
 var selected_location := "rooftop"
+## What comes before the next match (taken by the match as it starts).
+var next_prep := Prep.NONE
 var autopilot := false
 ## True when the kite shop was opened from a match (pause menu or result screen): choosing a
 ## kite then starts a new match.
@@ -42,6 +53,8 @@ var _clock := 0.0
 var _screenshot_times: Array[float] = []
 var _screenshot_dir := "user://screenshots"
 var _quit_at := -1.0
+## --dev-press: [{"t": seconds, "action": name}], soonest first.
+var _presses: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -100,6 +113,12 @@ func _parse_args() -> void:
 		_screenshot_dir = flags["screenshot-dir"]
 	if flags.has("quit-at"):
 		_quit_at = String(flags["quit-at"]).to_float()
+	if flags.has("dev-press"):
+		for item in String(flags["dev-press"]).split(",", false):
+			var parts := item.split("@")
+			if parts.size() == 2:
+				_presses.append({"t": parts[1].to_float(), "action": parts[0]})
+		_presses.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["t"] < b["t"])
 
 
 func _process(delta: float) -> void:
@@ -107,6 +126,8 @@ func _process(delta: float) -> void:
 	if not _screenshot_times.is_empty() and _clock >= _screenshot_times[0]:
 		var t: float = _screenshot_times.pop_front()
 		_save_screenshot("shot_%05.1fs.png" % t)
+	while not _presses.is_empty() and _clock >= float(_presses[0]["t"]):
+		press_action(String(_presses.pop_front()["action"]))
 	if _quit_at > 0.0 and _clock >= _quit_at:
 		_quit_at = -1.0
 		get_tree().quit()
@@ -131,6 +152,21 @@ func player_spool() -> SpoolType:
 	return Profile.selected_spool()
 
 
+## What comes before the match starting now (cleared once taken). Autopilot runs, and scenes
+## run straight from the editor or a test, start at the launch; "Skip the walk" in Settings
+## leaves just the gear check.
+func take_prep() -> Prep:
+	var p := next_prep
+	next_prep = Prep.NONE
+	if flags.has("prep"):
+		p = Prep.GEAR if flags["prep"] == "gear" else Prep.FULL
+	if autopilot:
+		return Prep.NONE
+	if p == Prep.FULL and Profile.skip_walk:
+		p = Prep.GEAR
+	return p
+
+
 func location_scene_path() -> String:
 	return LOCATIONS[selected_location]["scene"]
 
@@ -139,13 +175,23 @@ func location_display_name() -> String:
 	return LOCATIONS[selected_location]["name"]
 
 
-func start_match(location_id: String) -> void:
+## The location's full name ("Town Rooftop"), for titles.
+func location_title() -> String:
+	return LOCATIONS[selected_location]["title"]
+
+
+## A new match at this location. From the menu the player walks to the spot and checks
+## their gear first; `prep` says otherwise (GEAR after choosing a new kite in a match).
+func start_match(location_id: String, prep := Prep.FULL) -> void:
 	if LOCATIONS.has(location_id):
 		selected_location = location_id
+	next_prep = prep
 	_change_scene(MATCH_SCENE)
 
 
+## The same match again, straight to the launch (no walk, no gear check).
 func restart_match() -> void:
+	next_prep = Prep.NONE
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	UiFx.wipe(get_tree().reload_current_scene)
@@ -166,6 +212,21 @@ func _change_scene(path: String) -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	UiFx.wipe(get_tree().change_scene_to_file.bind(path))
+
+
+## Dev and tests: press an input action and let go a moment later, as real input events.
+func press_action(action: String, hold := 0.08) -> void:
+	if not InputMap.has_action(action):
+		push_warning("[Game] no input action '%s'" % action)
+		return
+	var down := InputEventAction.new()
+	down.action = action
+	down.pressed = true
+	Input.parse_input_event(down)
+	var up := InputEventAction.new()
+	up.action = action
+	up.pressed = false
+	get_tree().create_timer(hold, true, false, true).timeout.connect(Input.parse_input_event.bind(up))
 
 
 func _save_screenshot(file_name: String) -> void:

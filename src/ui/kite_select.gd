@@ -173,7 +173,7 @@ func _on_use() -> void:
 	for c in _cards:
 		c.set_in_use(c == _selected)
 	if Game.kite_select_from_match and _selected.kite:
-		Game.start_match(Game.selected_location)
+		Game.start_match(Game.selected_location, Game.Prep.GEAR)
 	else:
 		_refresh_use()
 
