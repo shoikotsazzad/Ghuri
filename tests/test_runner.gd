@@ -1526,10 +1526,34 @@ func test_local() -> void:
 			"local (%s): at time-up player 1 wins 1-0 and the controls lock" % id)
 		_check(m.player_air_time > 1.0 and m.rival_air_time > 1.0,
 			"local (%s): time up counted for both players (%.1f s, %.1f s)" % [id, m.player_air_time, m.rival_air_time])
+		# The result screen records both players' XP (never saved in tests).
+		var rs := m.get_node("ResultScreen") as ResultScreen
+		var want: Array[Dictionary] = [
+			Profile.player(0).xp_for_match(PlayerRecord.Outcome.WIN, 1, m.player_air_time,
+				m.player_early_snaps, Profile.player(0).selected_spool()),
+			Profile.player(1).xp_for_match(PlayerRecord.Outcome.LOSS, 0, m.rival_air_time,
+				m.rival_early_snaps, Profile.player(1).selected_spool())]
+		var got: Array[int] = []
+		for r: Dictionary in rs.reports:
+			got.append(int(r["total"]) if not bool(r["saved"]) else -1)
+		_check(got == [int(want[0]["total"]), int(want[1]["total"])],
+			"local (%s): the result records XP for both players, unsaved in tests (%s, expected +%d, +%d)" % [
+				id, str(got), int(want[0]["total"]), int(want[1]["total"])])
 		var t_end := t
 		while not m.all_packed and t - t_end < 60.0:
 			await get_tree().physics_frame
 			t += dt
 		_check(m.all_packed, "local (%s): both players pack their kites away (%.1f s)" % [id, t - t_end])
+		var root := rs.get_node("%Root") as Control
+		while not root.visible and t - t_end < rs.show_delay + 1.0:
+			await get_tree().physics_frame
+			t += dt
+		var columns := rs.find_child("Players", true, false)
+		_check(root.visible and columns != null and columns.get_child_count() == 2,
+			"local (%s): the result screen shows a column for each player" % id)
+		var to_setup := false
+		for c: Dictionary in (rs.get_node("%ChangeKiteButton") as Button).pressed.get_connections():
+			to_setup = to_setup or (c["callable"] as Callable).get_method() == &"open_local_setup"
+		_check(to_setup, "local (%s): Change Kite on the result screen goes back to the two-player setup" % id)
 		m.queue_free()
 		await get_tree().physics_frame

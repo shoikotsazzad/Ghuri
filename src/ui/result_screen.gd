@@ -3,7 +3,8 @@ extends CanvasLayer
 ## Result screen: when the match ends it records the XP in the Profile at once (so leaving
 ## early still counts), then after a short delay shows the winner, the final score, the
 ## time your kite survived, the XP earned and the level bar filling up, with Play Again,
-## Change Kite, Main Menu and Quit. Menu code only: it finds its match and only reads it.
+## Change Kite, Main Menu and Quit. In a local two-player match it records both players and
+## shows a column for each. Menu code only: it finds its match and only reads it.
 
 ## Seconds after the result before this screen appears (the result banner shows first).
 @export var show_delay := 2.2
@@ -18,12 +19,20 @@ extends CanvasLayer
 @export var draw_color := Color("f7ecd8")
 @export var player_color := Color("e15c6d")
 @export var rival_color := Color("a283db")
+## XP figures (teal, as on the single-player XP tile).
+@export var xp_color := Color("36c2b0")
+## Two-player: the panel is at least this wide, so both players' columns fit side by side.
+@export var two_player_width := 980.0
 
 var game: Match
-## What Profile.record_match returned for this match.
+## What Profile.record_match returned for this match (Player 1's in two-player).
 var report: Dictionary = {}
+## Two-player: what Profile.record_for returned for Player 1 and Player 2.
+var reports: Array[Dictionary] = []
 
 var _shown := false
+## Two-player columns: {"bar", "level", "xp_text"} for each player.
+var _columns: Array[Dictionary] = []
 
 @onready var _root: Control = %Root
 @onready var _play_again: Button = %PlayAgainButton
@@ -35,7 +44,11 @@ func _ready() -> void:
 	if game:
 		game.phase_changed.connect(_on_phase_changed)
 	_play_again.pressed.connect(Game.restart_match)
-	%ChangeKiteButton.pressed.connect(Game.open_kite_select.bind(true))
+	if game and game.is_two_player():
+		# Both players pick again, at the same place.
+		%ChangeKiteButton.pressed.connect(Game.open_local_setup.bind(""))
+	else:
+		%ChangeKiteButton.pressed.connect(Game.open_kite_select.bind(true))
 	%MenuButton.pressed.connect(Game.go_to_menu)
 	%QuitButton.pressed.connect(get_tree().quit)
 
@@ -53,8 +66,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_phase_changed(phase: Match.Phase) -> void:
 	if phase != Match.Phase.FINISHED:
 		return
-	report = Profile.record_match(game.result, game.player_cuts, game.player_air_time,
-		game.player_early_snaps, game.rival_cuts)
+	if game.is_two_player():
+		reports = [
+			Profile.record_for(0, Profile.outcome_for(game.result, 0), game.player_cuts,
+				game.rival_cuts, game.player_air_time, game.player_early_snaps),
+			Profile.record_for(1, Profile.outcome_for(game.result, 1), game.rival_cuts,
+				game.player_cuts, game.rival_air_time, game.rival_early_snaps)]
+		report = reports[0]
+	else:
+		report = Profile.record_match(game.result, game.player_cuts, game.player_air_time,
+			game.player_early_snaps, game.rival_cuts)
 	get_tree().create_timer(show_delay).timeout.connect(show_result)
 
 
@@ -62,30 +83,38 @@ func show_result() -> void:
 	if _shown or report.is_empty():
 		return
 	_shown = true
-	_fill()
+	if reports.is_empty():
+		_fill()
+	else:
+		_fill_two_players()
 	_root.visible = true
 	_root.modulate.a = 0.0
-	var tw := create_tween()
-	tw.tween_property(_root, "modulate:a", 1.0, 0.35)
-	# The level bar fills from the old XP to the new.
-	var bar := %XpBar as ProgressBar
+	create_tween().tween_property(_root, "modulate:a", 1.0, 0.35)
+	if reports.is_empty():
+		_fill_xp(%XpBar, %LevelLabel, %XpText, report)
+	else:
+		for i in reports.size():
+			_fill_xp(_columns[i]["bar"], _columns[i]["level"], _columns[i]["xp_text"], reports[i])
+	_focus_later(_play_again)
+
+
+## The level bar fills from the report's old XP to the new, after the screen has faded in.
+func _fill_xp(bar: ProgressBar, level_label: Label, xp_text: Label, r: Dictionary) -> void:
 	var p := Profile.PROGRESSION
-	var old_xp := int(report["old_xp"])
-	var new_xp := int(report["new_xp"])
-	var lv := int(report["old_level"])
-	_set_bar_level(lv)
-	bar.value = old_xp
+	var old_xp := int(r["old_xp"])
+	var new_xp := int(r["new_xp"])
+	_set_bar_level(bar, level_label, int(r["old_level"]))
 	var fill := func(x: float) -> void:
 		var now := p.level_for_xp(int(x))
 		if now != int(bar.get_meta("level", 0)):
-			_set_bar_level(now)
+			_set_bar_level(bar, level_label, now)
 		bar.value = x
-		%XpText.text = _xp_line(int(x))
+		xp_text.text = _xp_line(int(x))
 	fill.call(float(old_xp))
-	tw.tween_interval(0.2)
+	var tw := create_tween()
+	tw.tween_interval(0.55)
 	tw.tween_method(fill, float(old_xp), float(new_xp), xp_fill_seconds) \
 		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	_focus_later(_play_again)
 
 
 func _fill() -> void:
@@ -114,23 +143,158 @@ func _fill() -> void:
 	%Survived.text = _clock(survived)
 	%SurvivedNote.text = "Your kite was up for %s of the fight." % _clock(survived)
 	%XpTotal.text = "+%d XP" % int(report["total"])
-	var lines: Array[String] = []
-	match game.result:
-		Match.Result.PLAYER_WIN:
-			lines.append("Win  +%d" % int(report["result"]))
-		Match.Result.RIVAL_WIN:
-			lines.append("Played  +%d" % int(report["result"]))
-		_:
-			lines.append("Draw  +%d" % int(report["result"]))
-	lines.append("%s  +%d" % [_count(pc, "cut"), int(report["cuts"])])
-	lines.append("Time up  +%d" % int(report["survival"]))
-	if int(report["snaps"]) < 0:
-		lines.append("%s too soon (glass manja)  %d" % [_count(game.player_early_snaps, "line"),
-			int(report["snaps"])])
-	%XpBreakdown.text = "\n".join(lines)
+	%XpBreakdown.text = "\n".join(breakdown_lines(report, Profile.outcome_for(game.result, 0), pc,
+		game.player_early_snaps))
 	%News.text = "   ".join(news_lines(report))
 	%News.visible = not %News.text.is_empty()
 	%NotSaved.visible = not bool(report["saved"])
+
+
+## Two-player: the winner in their team colour, the score as Player 1 - Player 2, and a column
+## for each player (time up, XP earned and how, the level bar, news).
+func _fill_two_players() -> void:
+	var pc := game.player_cuts
+	var rc := game.rival_cuts
+	var title := %Title as Label
+	%Trophy.visible = game.result != Match.Result.DRAW
+	match game.result:
+		Match.Result.PLAYER_WIN:
+			title.text = "Player 1 wins!"
+			title.add_theme_color_override("font_color", player_color)
+			%Winner.text = "Player 1 cut Player 2's kite %s." % _times(pc) if rc == 0 \
+				else "Player 1 won the fight %d - %d." % [pc, rc]
+		Match.Result.RIVAL_WIN:
+			title.text = "Player 2 wins!"
+			title.add_theme_color_override("font_color", rival_color)
+			%Winner.text = "Player 2 cut Player 1's kite %s." % _times(rc) if pc == 0 \
+				else "Player 2 won the fight %d - %d." % [rc, pc]
+		_:
+			title.text = "Draw"
+			title.add_theme_color_override("font_color", draw_color)
+			%Winner.text = "Level at the final whistle: %d - %d." % [pc, rc]
+	%PlayerScore.text = str(pc)
+	%RivalScore.text = str(rc)
+	%PlayerScore.add_theme_color_override("font_color", player_color)
+	%RivalScore.add_theme_color_override("font_color", rival_color)
+	(%PlayerScore.get_parent().get_node("You") as Label).text = "PLAYER 1"
+	(%RivalScore.get_parent().get_node("Rival") as Label).text = "PLAYER 2"
+	var tiles := $Root/Center/Panel/Col/Tiles as Control
+	for n: Control in [tiles, $Root/Center/Panel/Col/LevelRow, %XpText, %News]:
+		n.visible = false
+	var panel := $Root/Center/Panel as Control
+	panel.custom_minimum_size.x = maxf(panel.custom_minimum_size.x, two_player_width)
+	var row := HBoxContainer.new()
+	row.name = "Players"
+	row.add_theme_constant_override("separation", 16)
+	var col := tiles.get_parent() as Container
+	col.add_child(row)
+	col.move_child(row, tiles.get_index())
+	var flyers: Array[Flyer] = [game.player, game.rival]
+	var cuts: Array[int] = [pc, rc]
+	var air: Array[float] = [game.player_air_time, game.rival_air_time]
+	var snaps: Array[int] = [game.player_early_snaps, game.rival_early_snaps]
+	for i in 2:
+		row.add_child(_player_column(i, flyers[i], reports[i], cuts[i], air[i], snaps[i]))
+	%NotSaved.visible = not bool(report["saved"])
+
+
+## One player's column: their name and kite, time up, XP earned (and how), the level bar
+## and any news.
+func _player_column(i: int, flyer: Flyer, r: Dictionary, my_cuts: int, air: float, snaps: int) -> Control:
+	var team := player_color if i == 0 else rival_color
+	var box := PanelContainer.new()
+	box.name = "PlayerColumn%d" % (i + 1)
+	box.theme_type_variation = &"PlayerOnePanel" if i == 0 else &"PlayerTwoPanel"
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	box.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	v.add_child(head)
+	var icon := KiteIcon.new()
+	icon.custom_minimum_size = Vector2(30, 30)
+	icon.body_color = flyer.kite_body_color
+	icon.top_color = flyer.kite_top_color
+	head.add_child(icon)
+	var name_label := _label("PLAYER %d" % (i + 1), &"BigCardTitleLabel")
+	name_label.add_theme_color_override("font_color", team)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name_label)
+	var outcome := Profile.outcome_for(game.result, i)
+	var verdict := "DRAW"
+	match outcome:
+		PlayerRecord.Outcome.WIN:
+			verdict = "WINNER"
+		PlayerRecord.Outcome.LOSS:
+			verdict = "LOST"
+	head.add_child(_label(verdict, &"CaptionLabel"))
+	var stats := HBoxContainer.new()
+	stats.add_theme_constant_override("separation", 12)
+	v.add_child(stats)
+	for pair in [["TIME SURVIVED", _clock(air), false], ["XP EARNED", "+%d XP" % int(r["total"]), true]]:
+		var tile := PanelContainer.new()
+		tile.theme_type_variation = &"InsetPanel"
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tv := VBoxContainer.new()
+		tv.add_theme_constant_override("separation", 2)
+		tile.add_child(tv)
+		tv.add_child(_label(pair[0], &"CaptionLabel"))
+		var value := _label(pair[1], &"BigCardTitleLabel")
+		if pair[2]:
+			value.add_theme_color_override("font_color", xp_color)
+		tv.add_child(value)
+		stats.add_child(tile)
+	v.add_child(_label("\n".join(breakdown_lines(r, outcome, my_cuts, snaps)), &"DimLabel"))
+	var level_row := HBoxContainer.new()
+	level_row.add_theme_constant_override("separation", 10)
+	v.add_child(level_row)
+	var level := _label("LEVEL 1", &"CaptionLabel")
+	level.custom_minimum_size.x = 80.0
+	level_row.add_child(level)
+	var bar := ProgressBar.new()
+	bar.theme_type_variation = &"XpBar"
+	bar.custom_minimum_size = Vector2(0, 12)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.step = 1.0
+	bar.show_percentage = false
+	level_row.add_child(bar)
+	var xp_text := _label("", &"DimLabel")
+	xp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	v.add_child(xp_text)
+	var news := news_lines(r)
+	if not news.is_empty():
+		var n := _label("\n".join(news), &"TealLabel")
+		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(n)
+	_columns.append({"bar": bar, "level": level, "xp_text": xp_text})
+	return box
+
+
+func _label(text: String, variation: StringName) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.theme_type_variation = variation
+	return l
+
+
+## How a player's XP was made up, one line each: the result, cuts, time up and any glass
+## manja penalty.
+static func breakdown_lines(r: Dictionary, outcome: PlayerRecord.Outcome, my_cuts: int, snaps: int) -> Array[String]:
+	var lines: Array[String] = []
+	match outcome:
+		PlayerRecord.Outcome.WIN:
+			lines.append("Win  +%d" % int(r["result"]))
+		PlayerRecord.Outcome.LOSS:
+			lines.append("Played  +%d" % int(r["result"]))
+		_:
+			lines.append("Draw  +%d" % int(r["result"]))
+	lines.append("%s  +%d" % [_count(my_cuts, "cut"), int(r["cuts"])])
+	lines.append("Time up  +%d" % int(r["survival"]))
+	if int(r["snaps"]) < 0:
+		lines.append("%s too soon (glass manja)  %d" % [_count(snaps, "line"), int(r["snaps"])])
+	return lines
 
 
 ## Level-ups, unlocked kites and spools, and badges earned, from a match report.
@@ -148,13 +312,12 @@ static func news_lines(r: Dictionary) -> Array[String]:
 	return news
 
 
-func _set_bar_level(lv: int) -> void:
+func _set_bar_level(bar: ProgressBar, level_label: Label, lv: int) -> void:
 	var p := Profile.PROGRESSION
-	var bar := %XpBar as ProgressBar
 	bar.set_meta("level", lv)
 	bar.min_value = p.xp_for_level(lv)
 	bar.max_value = maxf(p.xp_for_level(lv + 1), bar.min_value + 1.0)
-	%LevelLabel.text = "LEVEL %d" % lv
+	level_label.text = "LEVEL %d" % lv
 
 
 func _xp_line(xp: int) -> String:

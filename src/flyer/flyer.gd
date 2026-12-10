@@ -847,7 +847,8 @@ func _update_warning(delta: float, in_reel: bool, crank: float) -> void:
 	_vy = lerpf(_vy, kite.linear_velocity.y, 1.0 - exp(-6.0 * delta))
 	var nose_y := kite.nose_direction().y
 	var w := Warning.NONE
-	if in_reel and crank > ls.nosedive_reel_speed * ls.reel_warn_fraction:
+	# The automatic pack-up winds in at auto_reel_speed on its own: nothing to warn about.
+	if in_reel and not packing and crank > ls.nosedive_reel_speed * ls.reel_warn_fraction:
 		w = Warning.REEL_TOO_FAST
 	elif kite.nosedive or (_vy < -ls.dive_warn_speed and nose_y < -0.2):
 		w = Warning.DIVING

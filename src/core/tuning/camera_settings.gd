@@ -62,3 +62,41 @@ extends Resource
 @export var gear_target := Vector3(-0.2, 0.55, -1.15)
 ## Vertical field of view for the gear check, degrees.
 @export_range(20.0, 90.0, 1.0) var gear_fov := 46.0
+
+@export_group("Two players")
+## Local two-player: one camera for both. Distance upwind of the point between the two
+## flyers' hands, m (it pulls further back when the kites spread wider than max_fov).
+@export_range(2.0, 60.0, 0.5) var shared_back_distance := 15.0
+## Height above the flyers' hands, m.
+@export_range(0.0, 30.0, 0.5) var shared_height := 4.5
+## How far it may pull back beyond shared_back_distance, m.
+@export_range(0.0, 80.0, 1.0) var shared_max_pull_back := 30.0
+## Vertical field of view range, degrees: it widens to keep both flyers and both kites in
+## view, then pulls back.
+@export_range(20.0, 120.0, 1.0) var shared_min_fov := 50.0
+@export_range(20.0, 120.0, 1.0) var shared_max_fov := 74.0
+## Room around the flyers and kites (1 = touching the frame edge).
+@export_range(1.0, 2.0, 0.01) var shared_margin := 1.15
+## Smoothing of the position, the aim and the zoom (higher follows faster).
+@export_range(0.1, 20.0, 0.1) var shared_smoothing := 1.6
+## How quickly it widens when a kite heads out of frame (per second; it narrows at
+## shared_smoothing).
+@export_range(0.1, 30.0, 0.1) var shared_widen_smoothing := 6.0
+## Kept this far in front of a wall or roof the camera would otherwise be inside, m.
+@export_range(0.0, 5.0, 0.05) var shared_wall_margin := 0.6
+## Part of the screen kept clear at the bottom where the players' line cards sit (the outer
+## columns, see shared_card_columns), 0..1: a flyer standing over a card keeps their feet above it.
+@export_range(0.0, 0.5, 0.01) var shared_bottom_pad := 0.26
+## Part of the screen kept clear below a flyer who isn't over a card, 0..1: the toasts sit
+## beside the cards along the bottom edge.
+@export_range(0.0, 0.5, 0.01) var shared_low_pad := 0.17
+## Part of the screen kept clear below the hands and the kites, 0..1.
+@export_range(0.0, 0.5, 0.01) var shared_kite_pad := 0.04
+## How far in from each side the line cards reach, as a fraction of the half-width (0..1).
+## The card is 300 px of a 1600 px screen: 0.375, plus a little for the flyer's body.
+@export_range(0.0, 1.0, 0.01) var shared_card_columns := 0.45
+## Half the width (in half-widths) over which a flyer's foot room eases in across a card's
+## inner edge, so the view doesn't jump as a flyer crosses it.
+@export_range(0.0, 0.5, 0.01) var shared_card_ease := 0.08
+## Part of the screen kept clear above the highest kite, 0..1 (the scoreboard is about 0.1).
+@export_range(0.0, 0.5, 0.01) var shared_top_pad := 0.1
