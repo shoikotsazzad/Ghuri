@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/match/match.tscn" id="1_base"]
+[ext_resource type="Script" path="res://src/match/local_match.gd" id="2_local"]
+[ext_resource type="Resource" path="res://tuning/line_player.tres" id="3_line"]
+
+[node name="Match" instance=ExtResource("1_base")]
+script = ExtResource("2_local")
+
+[node name="Rival" parent="."]
+line_settings = ExtResource("3_line")

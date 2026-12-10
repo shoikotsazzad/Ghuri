@@ -9,7 +9,9 @@ extends Node3D
 ##   COUNTDOWN  both kites are up; 3, 2, 1 (no cutting)
 ##   PLAYING    a timed fight (the clock keeps running through cuts and respawns)
 ##   FINISHED   the result; both flyers land their kites and pack up
-## The HUD only reads this; it never drives it.
+## The HUD only reads this; it never drives it. A local two-player match (LocalMatch)
+## extends this and overrides the hooks below: who flies each kite (_setup_pilots), which
+## kites and spools they fly (_setup_gear) and the people playing (human_players).
 
 signal phase_changed(phase: Phase)
 ## A line was cut: `attacker` scores.
@@ -59,11 +61,17 @@ var respawn_at: Dictionary = {}
 var all_packed := false
 ## Seconds the player's kite was up during the fight (for the result screen and XP).
 var player_air_time := 0.0
+## Seconds the rival's kite was up during the fight (player 2's XP in a local match).
+var rival_air_time := 0.0
 ## The kite the player flies this match.
 var player_kite: KiteType
+## The kite the rival flies (player 2's in a local match).
+var rival_kite: KiteType
 ## Lines the player lost too soon after their kite went up, under their spool's
 ## early-snap rule (an XP penalty on the result screen).
 var player_early_snaps := 0
+## The same for the rival (player 2 in a local match).
+var rival_early_snaps := 0
 var _clock := 0.0
 ## Flyer -> game time its current kite went up.
 var _up_since: Dictionary = {}
@@ -86,26 +94,19 @@ func _ready() -> void:
 	for f: Flyer in [player, rival]:
 		f.face_downwind()
 		# A nosedive crash last match leaves the kite handling worse this match.
-		f.handling = 1.0 - Game.take_penalty(f.name)
+		f.handling = 1.0 - Game.take_penalty(penalty_key(f))
 		if Game.flags.has("helper-launch"):
 			f.use_helper = true
 		f.nosedive_crashed.connect(_on_nosedive_crashed)
 		f.kite_packed.connect(_on_kite_packed)
 		f.kite_launched.connect(_on_kite_launched)
-	_apply_kite(player, Game.player_kite())
-	player.spool_type = Game.player_spool()
-	rival.spool_type = Profile.SPOOLS.starter()
+	_setup_gear()
+	# Each helper walks out on the side away from the other flyer.
 	player.keep_helper_clear_of(rival.global_position)
 	rival.keep_helper_clear_of(player.global_position)
-	if Game.autopilot:
-		_add_ai(player, rival)  # --autopilot: the AI flies the player's kite too
-	else:
-		var input := PlayerInput.new()
-		input.name = "PlayerInput"
-		player.add_child(input)
+	_setup_pilots()
 	if Game.flags.has("dev-input"):
 		player.add_child(DevInput.new())  # dev: hold actions at set times (screenshots)
-	_add_ai(rival, player)
 	player.kite_crashed.connect(_on_kite_crashed)
 	rival.kite_crashed.connect(_on_kite_crashed)
 	cuts.register(player)
@@ -118,22 +119,65 @@ func _ready() -> void:
 		_ground_kites()
 		_set_phase(Phase.LAUNCH)
 	else:
-		_begin_prep(before == Game.Prep.FULL)
+		_begin_prep(before == Game.Prep.FULL and can_walk_in())
 	if Game.flags.has("debug-cut"):
 		get_tree().create_timer(float(Game.flags["debug-cut"])).timeout.connect(
 			func() -> void: cuts.debug_cut(rival, player))
 
 
-## The chosen kite's physics and paper colours (the line keeps the team colour).
-func _apply_kite(flyer: Flyer, k: KiteType) -> void:
+## Which kites and spools are flown: the player's chosen kite and spool, and the rival's
+## starter spool (the rival keeps its own kite colours from the scene).
+func _setup_gear() -> void:
+	_apply_kite(player, Game.player_kite())
+	player.spool_type = Game.player_spool()
+	rival.spool_type = Profile.SPOOLS.starter()
+
+
+## Who flies each kite: the player's own keys (or the AI with --autopilot), and the AI rival.
+func _setup_pilots() -> void:
+	if Game.autopilot:
+		_add_ai(player, rival)  # --autopilot: the AI flies the player's kite too
+	else:
+		_add_input(player, "")
+	_add_ai(rival, player)
+
+
+## True for a local two-player match.
+func is_two_player() -> bool:
+	return false
+
+
+## Whether a match started from the menu walks to the spot first (when the location has a walk).
+func can_walk_in() -> bool:
+	return true
+
+
+## The name a flyer's nosedive penalty is kept under (Game.add_penalty / take_penalty):
+## a player's goes in their profile record.
+func penalty_key(flyer: Flyer) -> String:
+	return String(flyer.name)
+
+
+## The chosen kite's physics and paper colours (the line keeps the team colour). `second`
+## picks the kite's second colourway (player 2 in a local match).
+func _apply_kite(flyer: Flyer, k: KiteType, second := false) -> void:
 	if k == null:
 		return
-	player_kite = k
+	if flyer == player:
+		player_kite = k
+	else:
+		rival_kite = k
 	if k.kite_settings:
 		flyer.kite_settings = k.kite_settings
-	flyer.kite_body_color = k.body_color
-	flyer.kite_top_color = k.top_color
-	flyer.kite_tail_color = k.tail_color
+	var c := k.colours(second)
+	flyer.kite_body_color = c[0]
+	flyer.kite_top_color = c[1]
+	flyer.kite_tail_color = c[2]
+
+
+## The kite a flyer flies this match (null for the single-player rival's own kite).
+func kite_of(flyer: Flyer) -> KiteType:
+	return player_kite if flyer == player else rival_kite
 
 
 ## Every flyer in this match.
@@ -213,6 +257,15 @@ func _ground_kites() -> void:
 		f.ground_kite()
 
 
+## The flyer reads its own input actions (`prefix`: "" in single player, "p1_" / "p2_").
+func _add_input(flyer: Flyer, prefix: String) -> PlayerInput:
+	var input := PlayerInput.new()
+	input.name = "PlayerInput"
+	input.prefix = prefix
+	flyer.add_child(input)
+	return input
+
+
 func _add_ai(flyer: Flyer, opponent: Flyer) -> AIPilot:
 	var ai := AIPilot.new()
 	ai.name = "AIPilot"
@@ -239,6 +292,8 @@ func _physics_process(delta: float) -> void:
 			time_left = maxf(time_left - delta, 0.0)
 			if player.has_kite_in_air():
 				player_air_time += delta
+			if rival.has_kite_in_air():
+				rival_air_time += delta
 			if time_left <= 0.0:
 				_finish()
 	# New kites for flyers whose wait is over (also during the countdown).
@@ -272,8 +327,11 @@ func _on_line_cut(victim: Flyer, attacker: Flyer, _point: Vector3) -> void:
 		player_cuts += 1
 	else:
 		rival_cuts += 1
-	if victim == player and _snapped_early(victim):
-		player_early_snaps += 1
+	if _snapped_early(victim):
+		if victim == player:
+			player_early_snaps += 1
+		else:
+			rival_early_snaps += 1
 	scored.emit(attacker, victim)
 	if settings.cuts_to_win > 0 and maxi(player_cuts, rival_cuts) >= settings.cuts_to_win:
 		_finish()
@@ -296,7 +354,7 @@ func _snapped_early(flyer: Flyer) -> bool:
 
 func _on_kite_crashed(flyer: Flyer) -> void:
 	kite_crashed.emit(flyer)
-	if flyer == player:
+	if flyer == player or is_two_player():
 		camera.shake(camera.settings.crash_shake)
 	if phase != Phase.FINISHED and not respawn_at.has(flyer):
 		respawn_at[flyer] = _clock + settings.crash_respawn_delay
@@ -304,7 +362,7 @@ func _on_kite_crashed(flyer: Flyer) -> void:
 
 ## Reeled in too fast and crashed: this flyer handles worse next match.
 func _on_nosedive_crashed(flyer: Flyer) -> void:
-	Game.add_penalty(flyer.name, flyer.launch_settings.nosedive_handling_penalty)
+	Game.add_penalty(penalty_key(flyer), flyer.launch_settings.nosedive_handling_penalty)
 
 
 func _on_kite_packed(_flyer: Flyer) -> void:

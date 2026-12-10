@@ -401,6 +401,11 @@ static func _keys(action: String, count := 2) -> String:
 		if e is InputEventKey:
 			var k := e as InputEventKey
 			n = OS.get_keycode_string(k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode)
+			# Player 2's right Shift is not player 1's left one.
+			if k.location == KEY_LOCATION_RIGHT:
+				n = "Right " + n
+			elif k.location == KEY_LOCATION_LEFT:
+				n = "Left " + n
 		elif e is InputEventMouseButton:
 			n = "Left mouse" if (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT else "Mouse"
 		if n != "" and not names.has(n):

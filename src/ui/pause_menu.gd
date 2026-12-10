@@ -17,7 +17,7 @@ func _ready() -> void:
 	game = get_parent() as Match
 	_resume.pressed.connect(resume)
 	%RestartButton.pressed.connect(Game.restart_match)
-	%KiteButton.pressed.connect(Game.open_kite_select.bind(true))
+	%KiteButton.pressed.connect(_change_kite)
 	%MenuButton.pressed.connect(Game.go_to_menu)
 	%QuitButton.pressed.connect(get_tree().quit)
 	%Hint.text = "%s TO RESUME" % Hud._keys("menu", 1).to_upper()
@@ -35,6 +35,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+## The kite shop, or in a local two-player match the setup screen where both players pick.
+func _change_kite() -> void:
+	if game and game.is_two_player():
+		Game.open_local_setup()
+	else:
+		Game.open_kite_select(true)
 
 
 func is_open() -> bool:
@@ -61,6 +69,8 @@ func resume() -> void:
 
 func _info() -> String:
 	var score := "You %d - %d Rival" % [game.player_cuts, game.rival_cuts]
+	if game.is_two_player():
+		score = "Player 1  %d - %d  Player 2" % [game.player_cuts, game.rival_cuts]
 	match game.phase:
 		Match.Phase.PREP:
 			var doing := "Walking to the spot" if game.prep == Match.Prep.WALK else "Gear check"

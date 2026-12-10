@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://src/ui/title_text.gd" id="14_title"]
 [ext_resource type="Script" path="res://src/ui/level_ring.gd" id="15_ring"]
 [ext_resource type="Script" path="res://src/ui/match_chart.gd" id="16_chart"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/gamepad.png" id="17_gamepad"]
 
 [node name="MainMenu" type="Control"]
 texture_filter = 4
@@ -124,6 +125,15 @@ text = "Start Game"
 icon = ExtResource("6_play")
 alignment = 0
 
+[node name="TwoPlayerButton" type="Button" parent="Menu"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 60)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Two Players"
+icon = ExtResource("17_gamepad")
+alignment = 0
+
 [node name="ShopButton" type="Button" parent="Menu"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(420, 60)
@@ -214,7 +224,8 @@ layout_mode = 2
 layout_mode = 2
 theme_override_constants/separation = 18
 
-[node name="Heading" type="Label" parent="StartCenter/StartPanel/Col"]
+[node name="StartHeading" type="Label" parent="StartCenter/StartPanel/Col"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 text = "Where do you want to fly?"
@@ -324,7 +335,8 @@ icon = ExtResource("11_back")
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="Caption" type="Label" parent="StartCenter/StartPanel/Col/KiteRow"]
+[node name="KiteCaption" type="Label" parent="StartCenter/StartPanel/Col/KiteRow"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"CaptionLabel"
 text = "YOUR KITE"
@@ -341,6 +353,190 @@ layout_mode = 2
 theme_type_variation = &"QuietButton"
 text = "Change kite"
 icon = ExtResource("7_shop")
+
+[node name="ModeCenter" type="CenterContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ModePanel" type="PanelContainer" parent="ModeCenter"]
+layout_mode = 2
+
+[node name="Col" type="VBoxContainer" parent="ModeCenter/ModePanel"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Heading" type="Label" parent="ModeCenter/ModePanel/Col"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "How do you want to play?"
+
+[node name="Cards" type="HBoxContainer" parent="ModeCenter/ModePanel/Col"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="SingleCard" type="Button" parent="ModeCenter/ModePanel/Col/Cards"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 330)
+layout_mode = 2
+theme_type_variation = &"CardButton"
+
+[node name="Margin" type="MarginContainer" parent="ModeCenter/ModePanel/Col/Cards/SingleCard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="Col" type="VBoxContainer" parent="ModeCenter/ModePanel/Col/Cards/SingleCard/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Art" type="PanelContainer" parent="ModeCenter/ModePanel/Col/Cards/SingleCard/Margin/Col"]
+custom_minimum_size = Vector2(0, 180)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"InsetPanel"
+
+[node name="Row" type="HBoxContainer" parent="ModeCenter/ModePanel/Col/Cards/SingleCard/Margin/Col/Art"]
+layout_mode = 2
+mouse_filter = 2
+alignment = 1
+theme_override_constants/separation = 10
+
+[node name="SinglePreview" type="SubViewportContainer" parent="ModeCenter/ModePanel/Col/Cards/SingleCard/Margin/Col/Art/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 150)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+stretch = true
+script = ExtResource("4_preview")
+second_colours = false
+bob = false
+
+[node name="Name" type="Label" parent="ModeCenter/ModePanel/Col/Cards/SingleCard/Margin/Col"]
+layout_mode = 2
+theme_type_variation = &"CardTitleLabel"
+text = "Single Player"
+
+[node name="About" type="Label" parent="ModeCenter/ModePanel/Col/Cards/SingleCard/Margin/Col"]
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Fly against the rival kid on the next roof. Win XP and unlock kites and spools."
+autowrap_mode = 3
+
+[node name="TwoCard" type="Button" parent="ModeCenter/ModePanel/Col/Cards"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 330)
+layout_mode = 2
+theme_type_variation = &"CardButton"
+
+[node name="Margin" type="MarginContainer" parent="ModeCenter/ModePanel/Col/Cards/TwoCard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="Col" type="VBoxContainer" parent="ModeCenter/ModePanel/Col/Cards/TwoCard/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Art" type="PanelContainer" parent="ModeCenter/ModePanel/Col/Cards/TwoCard/Margin/Col"]
+custom_minimum_size = Vector2(0, 180)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"InsetPanel"
+
+[node name="Row" type="HBoxContainer" parent="ModeCenter/ModePanel/Col/Cards/TwoCard/Margin/Col/Art"]
+layout_mode = 2
+mouse_filter = 2
+alignment = 1
+theme_override_constants/separation = 10
+
+[node name="TwoPreviewOne" type="SubViewportContainer" parent="ModeCenter/ModePanel/Col/Cards/TwoCard/Margin/Col/Art/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 150)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+stretch = true
+script = ExtResource("4_preview")
+second_colours = false
+bob = false
+
+[node name="Vs" type="Label" parent="ModeCenter/ModePanel/Col/Cards/TwoCard/Margin/Col/Art/Row"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"BigCardTitleLabel"
+text = "VS"
+
+[node name="TwoPreviewTwo" type="SubViewportContainer" parent="ModeCenter/ModePanel/Col/Cards/TwoCard/Margin/Col/Art/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 150)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+stretch = true
+script = ExtResource("4_preview")
+second_colours = true
+bob = false
+
+[node name="Name" type="Label" parent="ModeCenter/ModePanel/Col/Cards/TwoCard/Margin/Col"]
+layout_mode = 2
+theme_type_variation = &"CardTitleLabel"
+text = "Two Players (local)"
+
+[node name="About" type="Label" parent="ModeCenter/ModePanel/Col/Cards/TwoCard/Margin/Col"]
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Two flyers on one screen: one keyboard between you, or two gamepads. Each player earns their own XP."
+autowrap_mode = 3
+
+[node name="BackRow" type="HBoxContainer" parent="ModeCenter/ModePanel/Col"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ModeBack" type="Button" parent="ModeCenter/ModePanel/Col/BackRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"QuietButton"
+text = "Back"
+icon = ExtResource("11_back")
+
+[node name="Spacer" type="Control" parent="ModeCenter/ModePanel/Col/BackRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ModeKeys" type="Label" parent="ModeCenter/ModePanel/Col/BackRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"CaptionLabel"
+text = "PLAYER 1: SPACE · A / D · S     PLAYER 2: ENTER · ARROWS"
 
 [node name="ProfileCenter" type="CenterContainer" parent="."]
 unique_name_in_owner = true

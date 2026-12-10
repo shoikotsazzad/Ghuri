@@ -14,9 +14,12 @@ extends Node
 ##   --camera=px,py,pz,tx,ty,tz[,fov]  dev: fixed camera in the player's frame
 ##                              (x right, y up, -z downwind), for close-up screenshots
 ##   --kite=ID                  fly this kite (an id from tuning/kites.tres), even if locked
+##                              (--kite2=ID: player 2's kite in a local two-player match)
 ##   --spool=ID                 fly with this spool (an id from tuning/spools.tres), even if locked
+##                              (--spool2=ID: player 2's spool)
 ##   --hide-hud                 dev: no HUD (clean screenshots)
-##   --menu-panel=start|profile|settings  dev: open this main-menu panel at once
+##   --menu-panel=start|mode|two|profile|settings  dev: open this main-menu panel at once
+##                              (mode: single or two players; two: where two players fly)
 ##   --pause-at=SECONDS         dev: open the pause menu at this time (screenshots)
 ##   --dev-xp=N                 dev: pretend the profile has N XP (nothing is saved)
 ##   --prep[=gear]              dev: start a match run straight from the scene with the walk to
@@ -28,6 +31,9 @@ extends Node
 const MENU_SCENE := "res://src/ui/main_menu.tscn"
 const KITE_SELECT_SCENE := "res://src/ui/kite_select.tscn"
 const MATCH_SCENE := "res://src/match/match.tscn"
+## Local two-player: the setup screen (both players pick kites) and the match.
+const LOCAL_SETUP_SCENE := "res://src/ui/local_setup.tscn"
+const LOCAL_MATCH_SCENE := "res://src/match/local_match.tscn"
 const KITES: KiteCatalog = preload("res://tuning/kites.tres")
 const LOCATIONS := {
 	"rooftop": {"name": "Rooftop", "title": "Town Rooftop", "scene": "res://src/world/locations/rooftop_town.tscn"},
@@ -133,23 +139,27 @@ func _process(delta: float) -> void:
 		get_tree().quit()
 
 
-## The kite the player flies: --kite overrides; autopilot runs (demos, tests) use the starter
-## kite so they stay repeatable; otherwise the kite chosen in the profile.
-func player_kite() -> KiteType:
-	if flags.has("kite"):
-		return KITES.find(flags["kite"])
+## The kite a player flies (index 0 = player 1, 1 = player 2): --kite (--kite2) overrides;
+## autopilot runs (demos, tests) use the starter kite so they stay repeatable; otherwise the
+## kite chosen in that player's profile record.
+func player_kite(index := 0) -> KiteType:
+	var flag := "kite" if index == 0 else "kite2"
+	if flags.has(flag):
+		return KITES.find(flags[flag])
 	if autopilot:
 		return KITES.starter()
-	return Profile.selected_kite()
+	return Profile.player(index).selected_kite()
 
 
-## The spool the player flies: --spool overrides; autopilot runs use the plain starter spool.
-func player_spool() -> SpoolType:
-	if flags.has("spool"):
-		return Profile.SPOOLS.find(flags["spool"])
+## The spool a player flies: --spool (--spool2) overrides; autopilot runs use the plain
+## starter spool.
+func player_spool(index := 0) -> SpoolType:
+	var flag := "spool" if index == 0 else "spool2"
+	if flags.has(flag):
+		return Profile.SPOOLS.find(flags[flag])
 	if autopilot:
 		return Profile.SPOOLS.starter()
-	return Profile.selected_spool()
+	return Profile.player(index).selected_spool()
 
 
 ## What comes before the match starting now (cleared once taken). Autopilot runs, and scenes
@@ -187,6 +197,22 @@ func start_match(location_id: String, prep := Prep.FULL) -> void:
 		selected_location = location_id
 	next_prep = prep
 	_change_scene(MATCH_SCENE)
+
+
+## Local two-player: both players pick their kites and spools for this location.
+func open_local_setup(location_id := "") -> void:
+	if LOCATIONS.has(location_id):
+		selected_location = location_id
+	_change_scene(LOCAL_SETUP_SCENE)
+
+
+## A local two-player match at this location. Both players check their gear at the spot first
+## (there is no walk in two-player); `prep` NONE goes straight to the launch.
+func start_local_match(location_id: String, prep := Prep.GEAR) -> void:
+	if LOCATIONS.has(location_id):
+		selected_location = location_id
+	next_prep = prep
+	_change_scene(LOCAL_MATCH_SCENE)
 
 
 ## The same match again, straight to the launch (no walk, no gear check).

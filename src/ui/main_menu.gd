@@ -1,26 +1,37 @@
 extends Control
-## Main menu: start a match (pick where to fly), open the kite shop, see your profile,
-## change settings, quit. Menu code only: it talks to Game (scene flow) and Profile
-## (progress and settings), never to the match.
+## Main menu: start a match (single player or two players on one PC, then where to fly), open
+## the kite shop, see your profile, change settings, quit. Menu code only: it talks to Game
+## (scene flow) and Profile (progress and settings), never to the match.
 
 @onready var _start: Button = %StartButton
-@onready var _panels: Array[Control] = [%StartCenter, %ProfileCenter, %SettingsCenter]
+@onready var _panels: Array[Control] = [%ModeCenter, %StartCenter, %ProfileCenter, %SettingsCenter]
 
 ## The button that opened the current panel (focus goes back to it on close).
 var _opener: Control
+## The location panel is choosing for a two-player match (else single player).
+var _two_players := false
+## The location panel was opened from the mode select (Back returns there).
+var _from_mode := false
 
 
 func _ready() -> void:
-	_start.pressed.connect(_open.bind(%StartCenter, %RooftopCard))
+	_start.pressed.connect(_open_mode)
+	%TwoPlayerButton.pressed.connect(_open_locations.bind(true, false))
+	%SingleCard.pressed.connect(_open_locations.bind(false, true))
+	%TwoCard.pressed.connect(_open_locations.bind(true, true))
 	%ShopButton.pressed.connect(Game.open_kite_select.bind(false))
 	%ProfileButton.pressed.connect(_open_profile)
 	%SettingsButton.pressed.connect(_open_settings)
 	%QuitButton.pressed.connect(get_tree().quit)
-	%RooftopCard.pressed.connect(Game.start_match.bind("rooftop"))
-	%FieldCard.pressed.connect(Game.start_match.bind("field"))
+	%RooftopCard.pressed.connect(_pick_location.bind("rooftop"))
+	%FieldCard.pressed.connect(_pick_location.bind("field"))
 	%ChangeKite.pressed.connect(Game.open_kite_select.bind(false))
-	for back: Button in [%Back, %ProfileBack, %SettingsBack]:
-		back.pressed.connect(_close)
+	for back: Button in [%Back, %ModeBack, %ProfileBack, %SettingsBack]:
+		back.pressed.connect(_back)
+	%ModeKeys.text = "PLAYER 1: %s, %s / %s, %s     PLAYER 2: %s, %s / %s, %s" % [
+		Hud._keys("p1_pull", 1), Hud._keys("p1_steer_left", 1), Hud._keys("p1_steer_right", 1),
+		Hud._keys("p1_reel", 1), Hud._keys("p2_pull", 1), Hud._keys("p2_steer_left", 1),
+		Hud._keys("p2_steer_right", 1), Hud._keys("p2_reel", 1)]
 	# Settings.
 	%Volume.value_changed.connect(_on_volume)
 	%Fullscreen.toggled.connect(Profile.set_fullscreen)
@@ -35,7 +46,11 @@ func _ready() -> void:
 	_start.grab_focus()
 	match String(Game.flags.get("menu-panel", "")):  # dev: screenshots of each panel
 		"start":
-			_open(%StartCenter, %RooftopCard)
+			_open_locations(false, false)
+		"mode":
+			_open_mode()
+		"two":
+			_open_locations(true, false)
 		"profile":
 			_open_profile()
 		"settings":
@@ -44,7 +59,7 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("menu") and _open_panel() != null:
-		_close()
+		_back()
 		get_viewport().set_input_as_handled()
 
 
@@ -53,6 +68,43 @@ func _refresh() -> void:
 	%Preview.kite = k
 	%KiteName.text = k.display_name
 	%StartKiteName.text = k.display_name
+	%SinglePreview.kite = k
+	%TwoPreviewOne.kite = k
+	%TwoPreviewTwo.kite = Profile.player(1).selected_kite()
+
+
+## Single player or two players (local).
+func _open_mode() -> void:
+	_open(%ModeCenter, %SingleCard)
+
+
+## Where to fly. Two players go on to the setup screen (both pick kites); single player
+## starts the match.
+func _open_locations(two: bool, from_mode: bool) -> void:
+	_two_players = two
+	_from_mode = from_mode
+	%StartHeading.text = "Two players: where do you fly?" if two else "Where do you want to fly?"
+	%KiteCaption.text = "EACH PLAYER PICKS A KITE NEXT" if two else "YOUR KITE"
+	%StartKiteName.visible = not two
+	%ChangeKite.visible = not two
+	_open(%StartCenter, %RooftopCard, not from_mode)
+
+
+func _pick_location(location_id: String) -> void:
+	if _two_players:
+		Game.open_local_setup(location_id)
+	else:
+		Game.start_match(location_id)
+
+
+## Back from a panel: the location panel returns to the mode select it came from, the rest
+## close.
+func _back() -> void:
+	if %StartCenter.visible and _from_mode:
+		_from_mode = false
+		_open(%ModeCenter, %TwoCard if _two_players else %SingleCard, false)
+		return
+	_close()
 
 
 func _open_panel() -> Control:
@@ -62,11 +114,18 @@ func _open_panel() -> Control:
 	return null
 
 
-func _open(panel: Control, focus: Control) -> void:
-	_opener = get_viewport().gui_get_focus_owner()
+## Show a panel and focus `focus` in it. `remember` keeps the focused button to return to on
+## close (moving between the mode select and the location panel keeps the first one).
+func _open(panel: Control, focus: Control, remember := true) -> void:
+	if remember:
+		_opener = get_viewport().gui_get_focus_owner()
 	for p in _panels:
 		p.visible = p == panel
-	%Dim.visible = true
+	var dim := %Dim as Control
+	if not dim.visible:
+		dim.visible = true
+		dim.modulate.a = 0.0
+		create_tween().tween_property(dim, "modulate:a", 1.0, 0.18)
 	focus.grab_focus()
 	# The panel rises in: a short fade and grow.
 	var box := panel.get_child(0) as Control
@@ -76,9 +135,6 @@ func _open(panel: Control, focus: Control) -> void:
 	var tw := create_tween().set_parallel()
 	tw.tween_property(box, "modulate:a", 1.0, 0.16)
 	tw.tween_property(box, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var dim := %Dim as Control
-	dim.modulate.a = 0.0
-	create_tween().tween_property(dim, "modulate:a", 1.0, 0.18)
 
 
 func _close() -> void:

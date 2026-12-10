@@ -3,6 +3,9 @@ extends SceneTree
 ## remapped) in Project Settings > Input Map. Safe to re-run.
 ##   Godot --headless --path . -s res://tools/setup_input_map.gd
 
+## A gamepad event with this device answers every gamepad.
+const ALL_PADS := -1
+
 
 func _initialize() -> void:
 	_set_action("pull", [
@@ -21,8 +24,9 @@ func _initialize() -> void:
 		_key(KEY_S), _key(KEY_DOWN), _joy_axis(JOY_AXIS_TRIGGER_LEFT, 1.0),
 	])
 	_set_action("helper_launch", [_key(KEY_H), _joy_button(JOY_BUTTON_Y)])
-	_set_action("restart", [_key(KEY_R), _joy_button(JOY_BUTTON_BACK)])
-	_set_action("menu", [_key(KEY_ESCAPE), _joy_button(JOY_BUTTON_START)])
+	# Restart and pause answer every gamepad, so either player can use them in a local match.
+	_set_action("restart", [_key(KEY_R), _joy_button(JOY_BUTTON_BACK, ALL_PADS)])
+	_set_action("menu", [_key(KEY_ESCAPE), _joy_button(JOY_BUTTON_START, ALL_PADS)])
 	# The brass ratchet spool: lock or free the drum.
 	_set_action("ratchet", [_key(KEY_E), _joy_button(JOY_BUTTON_X)])
 	# Local two-player: each player has their own actions. Player 1 is on the left of the
@@ -36,11 +40,14 @@ func _initialize() -> void:
 	_set_action("p1_ratchet", [_key(KEY_E), _joy_button(JOY_BUTTON_X, 0)])
 	_set_action("p2_pull", [_key(KEY_ENTER), _key(KEY_KP_ENTER), _joy_button(JOY_BUTTON_A, 1),
 		_joy_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, 1)])
-	_set_action("p2_steer_left", [_key(KEY_LEFT), _joy_axis(JOY_AXIS_LEFT_X, -1.0, 1), _joy_button(JOY_BUTTON_DPAD_LEFT, 1)])
-	_set_action("p2_steer_right", [_key(KEY_RIGHT), _joy_axis(JOY_AXIS_LEFT_X, 1.0, 1), _joy_button(JOY_BUTTON_DPAD_RIGHT, 1)])
-	_set_action("p2_reel", [_key(KEY_DOWN), _joy_axis(JOY_AXIS_TRIGGER_LEFT, 1.0, 1)])
+	# Player 2 also has keypad keys, for keyboards that drop chords on the arrows.
+	_set_action("p2_steer_left", [_key(KEY_LEFT), _key(KEY_KP_4), _joy_axis(JOY_AXIS_LEFT_X, -1.0, 1), _joy_button(JOY_BUTTON_DPAD_LEFT, 1)])
+	_set_action("p2_steer_right", [_key(KEY_RIGHT), _key(KEY_KP_6), _joy_axis(JOY_AXIS_LEFT_X, 1.0, 1), _joy_button(JOY_BUTTON_DPAD_RIGHT, 1)])
+	_set_action("p2_reel", [_key(KEY_DOWN), _key(KEY_KP_2), _joy_axis(JOY_AXIS_TRIGGER_LEFT, 1.0, 1)])
 	_set_action("p2_helper_launch", [_key(KEY_SHIFT, KEY_LOCATION_RIGHT), _joy_button(JOY_BUTTON_Y, 1)])
-	_set_action("p2_ratchet", [_key(KEY_CTRL, KEY_LOCATION_RIGHT), _key(KEY_KP_0), _joy_button(JOY_BUTTON_X, 1)])
+	# Mac keyboards have no right Ctrl: right Alt (Option) works too.
+	_set_action("p2_ratchet", [_key(KEY_CTRL, KEY_LOCATION_RIGHT), _key(KEY_ALT, KEY_LOCATION_RIGHT),
+		_key(KEY_KP_0), _joy_button(JOY_BUTTON_X, 1)])
 	var err := ProjectSettings.save()
 	print("Input map saved: ", error_string(err))
 	quit(0 if err == OK else 1)
@@ -63,7 +70,8 @@ func _mouse(button: MouseButton) -> InputEventMouseButton:
 	return e
 
 
-## A gamepad button; `pad` picks one gamepad (0 = the first), the default is the first.
+## A gamepad button; `pad` picks one gamepad (0 = the first, ALL_PADS = any), the default is
+## the first.
 func _joy_button(button: JoyButton, pad := 0) -> InputEventJoypadButton:
 	var e := InputEventJoypadButton.new()
 	e.button_index = button
