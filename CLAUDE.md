@@ -62,9 +62,10 @@ src/
                        pack-up; player input; the latai (spool) the person holds
   ai/                  AIPilot: drives a Flyer's pull/steer like a player would
   combat/              CutManager: line contact, hooking, sawing damage, cuts, sparks
-  match/               Match scene: timer, score, respawns, camera rig, the walk to the spot
-  ui/                  Main menu, kite shop, gear check, pause menu, result screen, HUD, the theme, the
-                       UiFx autoload (button motion, sounds, screen wipes) and widgets drawn
+  match/               Match scene: timer, score, respawns, camera rig, the walk to the spot;
+                       LocalMatch (two players on one PC)
+  ui/                  Main menu, kite shop, two-player setup, gear check, pause menu, result screen,
+                       HUD, the theme, the UiFx autoload (button motion, sounds, screen wipes) and widgets drawn
                        in code (title, level ring, tier frame, segment bar, status chip...)
 tests/                 Headless simulation tests (run_tests.sh)
 tools/                 One-off editor scripts (e.g. writing the Input Map)
@@ -116,6 +117,14 @@ final art, music.
 - **D, Sprint 4 play (done):** walk to the spot carrying the kite and spool, a gear check before
   the match, progression extended (spools, badges, two player slots).
 - Don't build props (fence, water tank, dish, clothesline).
+
+## Sprint 5
+
+- **Local two-player on one PC (done):** see Local two-player below. The audit, input layouts,
+  decisions and the conflict log (with repro steps and fixes) are in
+  `docs/sprint5-local-multiplayer.md`.
+- No networking or Nakama yet. The local match code stays separate from the single-player
+  match, so online play (Sprint 6) can add its own controller the same way.
 
 ## Look (art direction)
 
@@ -239,7 +248,10 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   rooftop or the field) → the walk to the spot → the gear check → match → result screen → Play
   Again (one click), or Change Kite → "Fly with this kite" (two clicks). Kite Shop, Profile and
   Settings open from the main menu. `Game` does every scene change (`start_match`,
-  `restart_match`, `go_to_menu`, `open_kite_select`).
+  `restart_match`, `go_to_menu`, `open_kite_select`, `open_local_setup`, `start_local_match`).
+- **Two players:** Start Game opens a mode select (Single Player, Two Players (local), Back).
+  The Two Players button under Start Game skips it. Then pick the place → the two-player setup →
+  both gear checks → match → result screen.
 - **Before the match** (`Game.next_prep`, taken by the match with `Game.take_prep()`):
   - From the menu: the walk, then the gear check (FULL). "Skip the walk" in Settings leaves
     just the gear check.
@@ -308,6 +320,9 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   then after `show_delay` shows the winner, score, time survived, an XP breakdown (with any
   early-snap penalty), level-ups, unlocked kites and spools, and badges earned. Play Again,
   Change Kite, Main Menu, Quit.
+- **Focus after a pull:** a pull (Space, Enter, pad A) is also `ui_accept`. So the pause
+  menu and the result screen give a button keyboard focus only after `focus_delay` (0.5 s and
+  1.0 s). Otherwise a pull pressed as they open would take Resume or Play Again.
 - **Widgets:** `LayeredStyleBox` (fill, inner shadow and border in one style box),
   `SunsetBackdrop` (the menu sunset, drawn in code), `TitleText` (the layered logo),
   `KitePreview`, `SpoolPreview`, `LevelBadge`, `LevelRing`, `TierFrame`, `SegmentBar`,
@@ -317,6 +332,59 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   squash on press, a sheen sweep), capital letters and tick/click sounds, with no code in the
   screens. `UiFx.wipe(callable)` covers a scene change with a slanted wipe; `Game` uses it for
   every change.
+
+## Local two-player
+
+- **LocalMatch** (`src/match/local_match.gd`; `local_match.tscn` inherits `match.tscn`). It
+  overrides the Match hooks `is_two_player()`, `can_walk_in()`, `penalty_key()`,
+  `_setup_gear()`, `_setup_pilots()` and `human_players()`:
+  - Player 1 is the Player flyer (the boy, red). Player 2 is the Rival flyer (the rival kid,
+    violet).
+  - Each has a `PlayerInput` reading their own actions (`p1_*`, `p2_*`), plus their own
+    helper, spool and hands.
+  - Kites and spools come from each player's profile slot. Player 2's kite wears the kite's
+    second colourway.
+  - Both lines use `tuning/line_player.tres`.
+  - Same rules, timer, respawns, cutting and restart as single player.
+  - No AI; under `--autopilot` the AI flies both.
+  - No walk: both players start at the gear check, one panel each. Each ticks theirs with
+    their own pull. Either player's crash shakes the camera.
+- **Setup** (`src/ui/local_setup.tscn`, `LocalSetup`): a PLAYER 1 and a PLAYER 2 panel
+  (level ring, kite, spool, the controls as key caps from the Input Map, Ready).
+  - Each player drives their own panel: steer changes the item, reel moves between kite and
+    spool, and pull says ready (again to change).
+  - Both ready → after `start_delay` the match starts. Esc goes back.
+  - No button takes keyboard focus (Enter and the arrows are also `ui_*`).
+- **Camera** (`CameraRig._shared_view`, Two players group in `tuning/camera.tres`): one shared
+  camera upwind of both flyers keeps both flyers and both kites in view, also during the gear
+  check.
+  - It widens the view (`shared_min_fov` to `shared_max_fov`), then pulls back
+    (`shared_max_pull_back`).
+  - A ray from the flyers stops it short of walls. A wall close beside either edge of the view
+    makes it rise (`shared_clear_distance`, `shared_max_rise`).
+  - A flyer over their line card keeps their feet above it (`shared_bottom_pad`). Elsewhere
+    they stay above the toasts (`shared_low_pad`). The room eases in across the card's edge
+    (`shared_card_columns`, `shared_card_ease`), and the narrowest view that fits is found by
+    bisection.
+  - It widens fast (`shared_widen_smoothing`) and narrows slowly (`shared_smoothing`).
+- **HUD** (`hud.gd`, `_setup_two_players()`):
+  - The scoreboard reads PLAYER 1 / PLAYER 2 with kite icons.
+  - Player 1's line card is bottom-left and Player 2's (a copy of it) bottom-right; there is
+    no rival card.
+  - Each card has its own chips (warnings first). Each player's status toast and control
+    hints sit beside their own card; the hints show only at their own launch.
+  - "LINES CROSSED - PULL!" sits under the scoreboard. The banners name the players.
+- **Results:** the result screen records both players (`Profile.record_for`, outcome from
+  `Profile.outcome_for`). It shows the winner in their team colour, the score as Player 1 -
+  Player 2, and a column per player (`PlayerOnePanel` / `PlayerTwoPanel`): time survived, XP
+  and its breakdown, the level bar filling, and news.
+  - Change Kite on the result screen and Kite Select in the pause menu go back to the
+    two-player setup. Play Again reloads the local match.
+- **Inputs:** gamepad 1 (device 0) is Player 1's and gamepad 2 is Player 2's. One pad is
+  always Player 1's. `menu` and `restart` answer every pad.
+  - Right Shift, Right Ctrl and Right Alt check the key's location, so the left keys don't
+    trigger Player 2's actions.
+  - The mouse pulls only in single player.
 
 ## How the simulation works
 
@@ -439,8 +507,18 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 | `reel` (wind in to land; with pull = too fast) | S, down arrow, gamepad left trigger |
 | `helper_launch` (toggle helper) | H, gamepad Y |
 | `ratchet` (lock the brass ratchet spool) | E, gamepad X |
-| `restart` | R |
-| `menu` (pause in a match, back in menus) | Esc |
+| `restart` | R, gamepad Back (any pad) |
+| `menu` (pause in a match, back in menus) | Esc, gamepad Start (any pad) |
+
+Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never apply):
+
+| Action | Player 1 | Player 2 |
+|---|---|---|
+| pull | Space, gamepad 1 A / right trigger | Enter, keypad Enter, gamepad 2 A / right trigger |
+| steer_left / steer_right | A / D, gamepad 1 stick / d-pad | Left / Right, keypad 4 / 6, gamepad 2 stick / d-pad |
+| reel | S, gamepad 1 left trigger | Down, keypad 2, gamepad 2 left trigger |
+| helper_launch | H, gamepad 1 Y | Right Shift, gamepad 2 Y |
+| ratchet | E, gamepad 1 X | Right Ctrl, Right Alt / Option, keypad 0, gamepad 2 X |
 
 ## Running
 
@@ -469,6 +547,12 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 # A match with a given shop kite (id from tuning/kites.tres), the pause menu opened after N s,
 # and the HUD hidden for clean shots
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --kite=night_hawk --pause-at=20 --hide-hud
+# Local two-player: the mode select, the setup screen driven by both players' keys (both ready,
+# then five and three gear ticks), and a two-player match flown by the AI on both sides
+# (--kite2 / --spool2 set player 2's kite and spool; --match-seconds reaches the result quickly)
+/Applications/Godot.app/Contents/MacOS/Godot --path . -- --menu-panel=mode
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/local_setup.tscn -- --location=field --dev-press=p1_pull@2.2,p2_pull@2.6,p1_pull@7.5,p1_pull@7.9,p2_pull@8.1,p1_pull@8.3,p2_pull@8.5,p1_pull@8.7,p2_pull@8.9,p1_pull@9.1
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/local_match.tscn -- --location=rooftop --autopilot --match-seconds=30
 # Rebuild the UI theme after changing tools/ui/make_theme.gd (and the toggle/slider textures)
 python3 tools/ui/make_ui_textures.py
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script tools/ui/make_theme.gd
@@ -476,7 +560,8 @@ python3 tools/ui/make_ui_textures.py
 python3 tools/blender/paint_outfits.py
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/blender/make_characters.py -- [main_boy helper_boy rival_kid uncle] [--preview DIR]
 # Headless tests (physics sims, faster than real time): flight, line, cut, ai, launch, match, menus,
-# prep
+# prep, local (two players: input routing, both gear checks, launch, helpers, pause, fight, cut,
+# result for both, pack-up)
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test
 # One test with options (--verbose, --seed=N, --ai-debug):

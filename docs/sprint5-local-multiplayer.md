@@ -97,15 +97,23 @@ and the left mouse button. A two-player match never reads them.
 
 ## Part D: camera, HUD and results
 
-- **Camera:** upwind of the two flyers. It frames both flyers and both kites, and pulls back
-  and widens smoothly as the kites spread. A ray from the flyers to the camera keeps it out
-  of walls and roofs.
+- **Camera** (`CameraRig`, the Two players group in `tuning/camera.tres`):
+  - It sits upwind of the two flyers and keeps both flyers and both kites in view.
+  - First it widens the view (50° to 74°), then it pulls back (up to 30 m) as the kites
+    spread.
+  - A ray from the flyers to the camera keeps it out of walls and roofs. A wall close beside
+    either edge of the view makes it rise until both edges see past it.
+  - A flyer standing over their line card keeps their feet above it (0.26 of the screen).
+    Anywhere else they stay above the toasts (0.17). The room eases in across the card's
+    edge, so the view doesn't jump.
+  - It widens quickly when a kite heads out of frame and narrows slowly.
 - **HUD:**
   - The scoreboard shows PLAYER 1 and PLAYER 2, each with a colour dot and a kite icon.
   - Player 1's line card is at the bottom left and player 2's at the bottom right; there is
     no rival card.
-  - Each player's prompts and warnings sit above their own card. Their control hints show
-    only at their own launch.
+  - Each player's prompts sit beside their own card, along the bottom edge. Their warnings
+    and states are chips on the card, and their control hints show only at their own launch.
+  - "LINES CROSSED - PULL!" shows under the scoreboard, clear of the players.
   - The banners name the players.
 - **Results:** the winner, the score, and for each player the time their kite survived, the XP
   earned with a level bar, and any level-ups, unlocks and badges. The buttons are Play Again,
@@ -127,4 +135,103 @@ steps and fixes below.
 
 ### Conflict log
 
-Filled in during Part E.
+Each entry gives how to reproduce it, what was done and what checks it.
+
+1. **A pull clicks the focused button** (Space and Enter are also `ui_accept`).
+   - **Repro:** in a match, press Esc and press Space at the same moment: the pause menu
+     opens with Resume focused, and the Space press resumes at once. At the end of a match,
+     press Space or Enter just as the result screen appears: Play Again restarts the match.
+     The local test found it: a scripted pull restarted the scene under it and the test
+     stopped with `SCRIPT ERROR: Invalid access to property or key 'physics_frame' on a
+     base object of type 'null instance'`.
+   - **Fix:** the pause menu and the result screen give keyboard focus to a button only
+     after `focus_delay` (0.5 s and 1.0 s), and nothing has focus before then. The setup
+     screen and the gear check have no focusable buttons. Single player had the same
+     problem (Space is its pull too) and gets the same fix.
+   - **Checked by:** "a pull pressed as the pause menu opens doesn't take Resume" (local
+     test).
+2. **Player 2's arrows move the menu focus** (they are also `ui_left/right/up/down`).
+   - **Repro:** on the setup screen, player 2 presses Left or Right to change their kite;
+     with focusable buttons, the focus would jump between both panels.
+   - **Fix:** the setup buttons take no focus. Each panel reads only its own player's
+     actions. In the pause menu and on the result screen, the arrows move between buttons
+     for either player, as menus should.
+3. **One gamepad is always player 1's** (Godot numbers pads 0, 1... in the order they are
+   connected).
+   - **Repro:** plug in one pad and start a two-player match. The pad flies player 1 (as do
+     player 1's keys), so player 2 has to use the keyboard.
+   - **Decision:** kept, as the brief asks (gamepad 1 is player 1's, gamepad 2 is player
+     2's). Each setup panel says "OR GAMEPAD n" and adds "· CONNECTED" when that pad is
+     there.
+4. **Only the first pad could pause or restart.**
+   - **Repro (before Part B):** in a two-player match, press Start on gamepad 2: nothing
+     happens.
+   - **Fix:** `menu` (Start) and `restart` (Back) answer every pad (`ALL_PADS`, device -1).
+   - **Checked by:** "Esc and Start on either gamepad pause and resume the match" and the
+     routing check.
+5. **The mouse** pulls in single player only. `p1_pull` has no mouse button, so clicking a
+   menu or the setup screen never pulls a kite. Checked by the routing check (the left
+   mouse button reaches no two-player action).
+6. **Keyboard ghosting.**
+   - **Repro:** depends on the keyboard. On a cheap keyboard, player 1 holds Space + A + S
+     while player 2 holds Enter + Left; some of the presses may not arrive.
+   - **Mitigation:** the two layouts sit at opposite ends of the keyboard. Player 2 also has
+     keypad keys (Enter, 4, 6, 2, 0), and both players can use gamepads. Ghosting is a
+     property of the keyboard's wiring, so it can't be tested in code.
+   - **Checked by:** the routing check, which shows that every keypad key reaches player 2.
+7. **Mac keyboards have no Right Ctrl.** Player 2's ratchet also sits on Right Alt /
+   Option and on keypad 0. Checked by the routing check.
+8. **Left Shift must not launch player 2's helper.**
+   - **Repro:** player 1 presses the left Shift; if the key's location weren't checked,
+     player 2's helper would walk out.
+   - **Fix:** `p2_helper_launch` is the right Shift only (`KEY_LOCATION_RIGHT`). The same
+     goes for the right Ctrl and Alt on the ratchet.
+   - **Checked by:** the routing check (left Shift and left Alt reach nobody).
+9. **Both players share pause and restart.** Either player's Esc or Start pauses for both,
+   and either player's R (or Back) restarts the match for both, as the brief asks ("same
+   restart").
+   - **Repro:** player 1 reaches for E (ratchet) or D (steer right) and catches R: the match
+     restarts for both players.
+   - **Decision:** kept as the brief asks. The pause menu's Restart is the safe way. If it
+     bites in play, a hold-to-restart in two-player is a small change.
+10. **Helpers.** One player's helper must never move the other's kite.
+    - **Checked by:** "player 2's helper takes out only player 2's kite; player 1's stays
+      put", "the helper holds it on player 2's side", and on the field "both helpers out,
+      each with their own kite". No conflict found: each helper only knows its own flyer,
+      and they stand on the far sides from each other.
+
+Other problems found while testing two-player:
+
+- **A false "Reeling too fast" warning while packing up** (single player too).
+  - **Repro:** finish a match. While the kites wind in by themselves (4.0 m/s), the HUD
+    warns "REELING TOO FAST" because the warning starts at 80% of the 4.5 m/s nosedive
+    speed.
+  - **Fix:** the Flyer doesn't raise that warning during the automatic pack-up.
+- **The shared camera jumped and cut kites off.**
+  - **Repro:** in an autopilot field match, the zoom swung between 46° and 68° within a
+    second, and a climbing kite left the top of the frame. The foot room switched between
+    0.26 and 0.08 of the screen as a flyer crossed a card's edge, and the camera then
+    followed slowly (1.6/s).
+  - **Fix:** the foot room eases in across the edge, and the narrowest view that fits is
+    found by bisection. The camera widens at 6/s and narrows at 1.6/s.
+- **A wall beside the camera filled a side of the screen.**
+  - **Repro:** rooftop, both kites high. The camera pulls back about 10 m and ends up beside
+    a tall building, which covers the right quarter of the screen. The ray from the flyers
+    to the camera passes it, so nothing caught it.
+  - **Fix:** two short probes (12 m) along the edges of the view. While either hits a wall,
+    the camera rises in 1 m steps (up to 12 m). In autopilot rooftop matches it rises 3–4 m
+    when pulled back; on the field it never does.
+- **A relaunching player's legs were behind their toast.**
+  - **Repro:** rooftop, after a cut. The new kite's prompts showed beside the card while
+    the flyer, outside the card column, stood at the very bottom of the frame.
+  - **Fix:** feet keep 0.17 of the screen below them (above the toasts) wherever they stand.
+- **Crash shake:** in single player only the player's own crash shakes the camera. In
+  two-player either player's crash shakes the shared camera.
+
+Screenshots: `screenshots/sprint5_1_mode_select.jpg`, `sprint5_2_setup.jpg`,
+`sprint5_3_gear_check.jpg`, `sprint5_4_shared_camera.jpg`, `sprint5_5_hud_fight.jpg` and
+`sprint5_6_results.jpg`.
+
+Single player is unchanged apart from the two fixes that also apply to it (the focus delay
+and the pack-up warning). The `flight`, `line`, `cut`, `ai`, `launch`, `match`, `menus`
+and `prep` tests (137 checks) all pass, as do the 34 checks of the `local` test.

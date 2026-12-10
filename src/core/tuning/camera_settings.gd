@@ -84,6 +84,11 @@ extends Resource
 @export_range(0.1, 30.0, 0.1) var shared_widen_smoothing := 6.0
 ## Kept this far in front of a wall or roof the camera would otherwise be inside, m.
 @export_range(0.0, 5.0, 0.05) var shared_wall_margin := 0.6
+## A wall closer than this along either edge of the view makes the camera rise, m.
+@export_range(0.0, 40.0, 0.5) var shared_clear_distance := 12.0
+## How high it may rise to see past such a wall, m, and in what steps.
+@export_range(0.0, 40.0, 0.5) var shared_max_rise := 12.0
+@export_range(0.1, 5.0, 0.1) var shared_rise_step := 1.0
 ## Part of the screen kept clear at the bottom where the players' line cards sit (the outer
 ## columns, see shared_card_columns), 0..1: a flyer standing over a card keeps their feet above it.
 @export_range(0.0, 0.5, 0.01) var shared_bottom_pad := 0.26

@@ -156,6 +156,16 @@ func _shared_target() -> Array:
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, cam, 1))
 		if not hit.is_empty():
 			cam = (hit["position"] as Vector3) + (from - cam).normalized() * s.shared_wall_margin
+		# A wall right beside the camera would fill a side of the screen: rise until both edges
+		# of the view see past it.
+		var look := Vector3(hands.x - cam.x, 0.0, hands.z - cam.z)
+		look = look.normalized() if look.length() > 0.1 else fwd
+		var aspect := maxf(get_viewport().get_visible_rect().size.aspect(), 1.0)
+		var edge := atan(tan(deg_to_rad(fov) * 0.5) * aspect) * 0.9
+		var rise := 0.0
+		while rise < s.shared_max_rise and _edge_blocked(space, cam + Vector3.UP * rise, look, edge):
+			rise += s.shared_rise_step
+		cam += Vector3.UP * rise
 	var v := clampf(_frame_from(cam, fwd, points).z, deg_to_rad(s.shared_min_fov), deg_to_rad(s.shared_max_fov))
 	frame = _frame_from(cam, fwd, points, v)
 	# The pitch puts the screen's bottom edge where the lowest point keeps its pad.
@@ -163,6 +173,16 @@ func _shared_target() -> Array:
 	var right := fwd.cross(Vector3.UP).normalized()
 	var dir := (fwd.rotated(Vector3.UP, -frame.x)).rotated(right.rotated(Vector3.UP, -frame.x), pitch)
 	return [cam, cam + dir * 10.0, rad_to_deg(v)]
+
+
+## True when a wall stands within shared_clear_distance of `c` along either edge of a view
+## looking along `look` (`edge`: the angle from the middle to the edge).
+func _edge_blocked(space: PhysicsDirectSpaceState3D, c: Vector3, look: Vector3, edge: float) -> bool:
+	for side: float in [-1.0, 1.0]:
+		var to := c + look.rotated(Vector3.UP, side * edge) * settings.shared_clear_distance
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(c, to, 1)).is_empty():
+			return true
+	return false
 
 
 ## From camera position `c` looking roughly along `fwd`: Vector3(yaw to the middle of the

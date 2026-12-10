@@ -1235,6 +1235,8 @@ func _send(e: InputEvent, pressed: bool) -> void:
 		(ev as InputEventKey).pressed = pressed
 	elif ev is InputEventJoypadButton:
 		(ev as InputEventJoypadButton).pressed = pressed
+	elif ev is InputEventMouseButton:
+		(ev as InputEventMouseButton).pressed = pressed
 	Input.parse_input_event(ev)
 
 
@@ -1250,6 +1252,13 @@ func _pad_event(device: int, button: JoyButton) -> InputEventJoypadButton:
 	var e := InputEventJoypadButton.new()
 	e.device = device
 	e.button_index = button
+	return e
+
+
+func _mouse_event(button: MouseButton) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.position = Vector2(800, 450)
 	return e
 
 
@@ -1348,19 +1357,33 @@ func test_local() -> void:
 				n += 1
 		return n
 	# Keys and gamepads by device, before any match exists (so the presses touch nothing).
-	var all_actions := ["p1_pull", "p2_pull", "p1_steer_left", "p2_steer_left", "p1_helper_launch",
-		"p2_helper_launch", "menu"]
+	var all_actions := ["p1_pull", "p2_pull", "p1_steer_left", "p2_steer_left", "p1_steer_right",
+		"p2_steer_right", "p1_reel", "p2_reel", "p1_helper_launch", "p2_helper_launch", "p1_ratchet",
+		"p2_ratchet", "menu"]
 	var routes := [
 		[_key_event(KEY_SPACE), ["p1_pull"], "Space"],
 		[_key_event(KEY_ENTER), ["p2_pull"], "Enter"],
 		[_key_event(KEY_KP_ENTER), ["p2_pull"], "keypad Enter"],
 		[_key_event(KEY_A), ["p1_steer_left"], "A"],
 		[_key_event(KEY_LEFT), ["p2_steer_left"], "Left"],
+		[_key_event(KEY_KP_4), ["p2_steer_left"], "keypad 4"],
+		[_key_event(KEY_KP_6), ["p2_steer_right"], "keypad 6"],
+		[_key_event(KEY_S), ["p1_reel"], "S"],
+		[_key_event(KEY_DOWN), ["p2_reel"], "Down"],
+		[_key_event(KEY_KP_2), ["p2_reel"], "keypad 2"],
 		[_key_event(KEY_SHIFT, KEY_LOCATION_RIGHT), ["p2_helper_launch"], "right Shift"],
 		[_key_event(KEY_SHIFT, KEY_LOCATION_LEFT), [], "left Shift"],
+		[_key_event(KEY_E), ["p1_ratchet"], "E"],
+		[_key_event(KEY_CTRL, KEY_LOCATION_RIGHT), ["p2_ratchet"], "right Ctrl"],
+		[_key_event(KEY_ALT, KEY_LOCATION_RIGHT), ["p2_ratchet"], "right Alt"],
+		[_key_event(KEY_ALT, KEY_LOCATION_LEFT), [], "left Alt"],
+		[_key_event(KEY_KP_0), ["p2_ratchet"], "keypad 0"],
+		[_mouse_event(MOUSE_BUTTON_LEFT), [], "left mouse button"],
 		[_pad_event(0, JOY_BUTTON_A), ["p1_pull"], "gamepad 1 A"],
 		[_pad_event(1, JOY_BUTTON_A), ["p2_pull"], "gamepad 2 A"],
 		[_pad_event(1, JOY_BUTTON_DPAD_LEFT), ["p2_steer_left"], "gamepad 2 d-pad left"],
+		[_pad_event(0, JOY_BUTTON_START), ["menu"], "gamepad 1 Start"],
+		[_pad_event(1, JOY_BUTTON_START), ["menu"], "gamepad 2 Start"],
 	]
 	var routing_ok := true
 	for r: Array in routes:
