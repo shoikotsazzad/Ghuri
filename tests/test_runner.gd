@@ -44,6 +44,8 @@ func _ready() -> void:
 			await test_menus()
 		"prep":
 			await test_prep()
+		"local":
+			await test_local()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -1199,3 +1201,335 @@ func test_prep() -> void:
 	Profile.skip_walk = keep_skip
 	await get_tree().physics_frame
 
+
+
+# ---------------------------------------------------------------- local two-player
+
+func _new_local_match(location: String, prep: Game.Prep) -> LocalMatch:
+	Game.selected_location = location
+	Game.next_prep = prep
+	var m := (load("res://src/match/local_match.tscn") as PackedScene).instantiate() as LocalMatch
+	add_child(m)
+	await get_tree().physics_frame
+	return m
+
+
+## Hold an action at this strength, or let go of it (0).
+func _hold(action: String, strength: float) -> void:
+	if strength > 0.0:
+		Input.action_press(action, minf(strength, 1.0))
+	else:
+		Input.action_release(action)
+
+
+func _release_all() -> void:
+	for prefix in ["p1_", "p2_"]:
+		for a in ["pull", "reel", "steer_left", "steer_right", "helper_launch", "ratchet"]:
+			Input.action_release(prefix + a)
+
+
+## A key, gamepad button or other event, pressed or let go, through the real input pipeline.
+func _send(e: InputEvent, pressed: bool) -> void:
+	var ev := e.duplicate() as InputEvent
+	if ev is InputEventKey:
+		(ev as InputEventKey).pressed = pressed
+	elif ev is InputEventJoypadButton:
+		(ev as InputEventJoypadButton).pressed = pressed
+	Input.parse_input_event(ev)
+
+
+func _key_event(code: Key, location := KEY_LOCATION_UNSPECIFIED) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.location = location
+	return e
+
+
+func _pad_event(device: int, button: JoyButton) -> InputEventJoypadButton:
+	var e := InputEventJoypadButton.new()
+	e.device = device
+	e.button_index = button
+	return e
+
+
+## Which of these actions an event (sent on its own) turns on.
+func _actions_hit(e: InputEvent, actions: Array) -> Array:
+	_send(e, true)
+	await _frames(2)
+	var on: Array = []
+	for a: String in actions:
+		if Input.is_action_pressed(a):
+			on.append(a)
+	_send(e, false)
+	await _frames(2)
+	return on
+
+
+## One player flying with their own keys, like a person would: lift and release a kite at
+## their feet, tug a helper's kite, keep a young kite's nose up while it takes line, then
+## let line out the way flyers do (reel released, swing the kite down through the power
+## zone, let it rise again) until there is `want_line` out. `state` keeps their own timers.
+func _human_keys(f: Flyer, prefix: String, t: float, state: Dictionary, want_line := 26.0) -> void:
+	var pull := false
+	var reel := false
+	var steer := 0.0
+	# Like a person (and the AI), take a moment after the kite changes state: let go first,
+	# so the next press is a fresh one.
+	if int(state.get("kite_state", -1)) != f.kite_state:
+		state["kite_state"] = f.kite_state
+		state["changed_at"] = t
+	var settled := t - float(state.get("changed_at", -10.0)) >= 0.3
+	match f.kite_state:
+		Flyer.KiteState.GROUNDED when not settled:
+			pass
+		Flyer.KiteState.GROUNDED:
+			if f.kite_in_reach():
+				pull = true  # pick it up
+			elif f.line_length >= f.launch_settings.min_climb_line:
+				pull = int(t * 60.0) % 2 == 0  # tap: stand it up and tug
+			else:
+				reel = true  # too little line to tug it up: haul it in
+		Flyer.KiteState.HELD:
+			pull = f.lift_amount() < 0.98
+		Flyer.KiteState.HELPER:
+			if f.helper_ready():
+				pull = true
+				state["tug_at"] = t
+		Flyer.KiteState.FLYING:
+			var aim := Vector3.UP
+			var h := f.kite_position().y - f.hand_position().y
+			var line := f.line_length
+			# Too low: climb (nose up, pulsing pull) until safe again, like the AI's RECOVER.
+			if h < minf(AI_SETTINGS.recover_height, line * 0.4):
+				state["recover"] = true
+			elif h >= minf(AI_SETTINGS.recover_exit, line * 0.6):
+				state["recover"] = false
+			var young := f.is_launching() and line < f.launch_settings.min_climb_line
+			if t - float(state.get("tug_at", -10.0)) < 1.5:
+				pull = true
+			elif bool(state.get("recover", false)) and not young:
+				pull = fmod(t, AI_SETTINGS.climb_period) < AI_SETTINGS.climb_pull_time
+			elif not young and line < want_line:
+				var bottom := maxf(minf(AI_SETTINGS.recover_exit + 2.0, line * 0.55), AI_SETTINGS.swing_floor)
+				var down_swing: bool = state.get("down", true)
+				if down_swing and h < bottom:
+					down_swing = false
+				elif not down_swing and h > maxf(minf(AI_SETTINGS.recover_exit + 12.0, line * 0.8), bottom + 2.0):
+					down_swing = true
+					state["side"] = -float(state.get("side", 1.0))
+				state["down"] = down_swing
+				if down_swing:
+					var dw := Wind.current.mean_direction()
+					var side := dw.cross(Vector3.UP).normalized() * float(state.get("side", 1.0))
+					aim = (dw * 0.6 + side * 0.6 + Vector3.DOWN * 0.5).normalized()
+			var face := f.kite.face_direction()
+			var d := aim - face * aim.dot(face)
+			if d.length_squared() > 1e-6:
+				steer = clampf(-f.kite.nose_direction().signed_angle_to(d.normalized(), face) * AI_SETTINGS.steer_gain, -1.0, 1.0)
+	_hold(prefix + "pull", 1.0 if pull else 0.0)
+	_hold(prefix + "reel", 1.0 if reel else 0.0)
+	_hold(prefix + "steer_left", maxf(-steer, 0.0))
+	_hold(prefix + "steer_right", maxf(steer, 0.0))
+
+
+## Local two-player: the gear check and the controls route to their own player only, keys
+## and gamepads by device, each helper handles only their own kite, both players can pause,
+## and a whole match runs for both people: launch, fight, a cut and a new kite, the result
+## and the pack-up.
+func test_local() -> void:
+	Game.autopilot = false
+	var gc_players := func(m: Match) -> Array:
+		return (m.get_node("GearCheck") as GearCheck)._players
+	var ticked := func(entry: Dictionary) -> int:
+		var n := 0
+		for id: String in GearCheck.ITEMS:
+			if bool(entry["checks"][id]):
+				n += 1
+		return n
+	# Keys and gamepads by device, before any match exists (so the presses touch nothing).
+	var all_actions := ["p1_pull", "p2_pull", "p1_steer_left", "p2_steer_left", "p1_helper_launch",
+		"p2_helper_launch", "menu"]
+	var routes := [
+		[_key_event(KEY_SPACE), ["p1_pull"], "Space"],
+		[_key_event(KEY_ENTER), ["p2_pull"], "Enter"],
+		[_key_event(KEY_KP_ENTER), ["p2_pull"], "keypad Enter"],
+		[_key_event(KEY_A), ["p1_steer_left"], "A"],
+		[_key_event(KEY_LEFT), ["p2_steer_left"], "Left"],
+		[_key_event(KEY_SHIFT, KEY_LOCATION_RIGHT), ["p2_helper_launch"], "right Shift"],
+		[_key_event(KEY_SHIFT, KEY_LOCATION_LEFT), [], "left Shift"],
+		[_pad_event(0, JOY_BUTTON_A), ["p1_pull"], "gamepad 1 A"],
+		[_pad_event(1, JOY_BUTTON_A), ["p2_pull"], "gamepad 2 A"],
+		[_pad_event(1, JOY_BUTTON_DPAD_LEFT), ["p2_steer_left"], "gamepad 2 d-pad left"],
+	]
+	var routing_ok := true
+	for r: Array in routes:
+		var hit: Array = await _actions_hit(r[0], all_actions)
+		if hit != r[1]:
+			routing_ok = false
+			print("  %s turned on %s (expected %s)" % [r[2], hit, r[1]])
+	_check(routing_ok, "local: keys and gamepads reach only their own player's actions")
+	for id in ["rooftop", "field"]:
+		print("-- local (%s): two players on one PC" % id)
+		var m := await _new_local_match(id, Game.Prep.GEAR)
+		var p1 := m.player
+		var p2 := m.rival
+		var in1 := p1.get_node_or_null("PlayerInput") as PlayerInput
+		var in2 := p2.get_node_or_null("PlayerInput") as PlayerInput
+		_check(m.is_two_player() and in1 != null and in2 != null and in1.prefix == "p1_" and in2.prefix == "p2_"
+			and p1.get_node_or_null("AIPilot") == null and p2.get_node_or_null("AIPilot") == null,
+			"local (%s): each flyer reads its own player's keys, no AI" % id)
+		var k2 := m.rival_kite
+		_check(p2.line_settings == p1.line_settings and k2 != null
+			and p2.kite_body_color == k2.second_body_color and p2.kite_tail_color == k2.second_tail_color,
+			"local (%s): one line tuning file for both; player 2 flies the second colourway" % id)
+		_check(m.phase == Match.Phase.PREP and m.prep == Match.Prep.GEAR and m.walk == null
+			and gc_players.call(m).size() == 2,
+			"local (%s): no walk; a gear check panel for each player" % id)
+		# Each player's pull ticks their own list only.
+		for i in 3:
+			Game.press_action("p1_pull")
+			await _frames(8)
+		var gp: Array = gc_players.call(m)
+		_check(ticked.call(gp[0]) == 3 and ticked.call(gp[1]) == 0,
+			"local (%s): player 1's pull ticks only player 1's gear (%d / %d)" % [id, ticked.call(gp[0]), ticked.call(gp[1])])
+		for i in 6:
+			Game.press_action("p2_pull")
+			await _frames(8)
+		_check(ticked.call(gp[1]) == 5 and bool(gp[1]["ready"]) and ticked.call(gp[0]) == 3 and m.phase == Match.Phase.PREP,
+			"local (%s): player 2 ticks theirs and is ready; the match waits for player 1" % id)
+		for i in 3:
+			Game.press_action("p1_pull")
+			await _frames(8)
+		await _frames(60)
+		_check(m.phase == Match.Phase.LAUNCH and p1.has_line() and p2.has_line()
+			and p1.kite_state == Flyer.KiteState.GROUNDED and p2.kite_state == Flyer.KiteState.GROUNDED,
+			"local (%s): both ready: the launch starts, both kites down with lines tied" % id)
+		# Simultaneous inputs go to their owner only.
+		_hold("p1_steer_right", 1.0)
+		_hold("p2_steer_left", 1.0)
+		_hold("p2_reel", 1.0)
+		await _frames(2)
+		_check(p1.steer > 0.9 and p2.steer < -0.9 and p2.reel and not p1.reel and not p1.pull and not p2.pull,
+			"local (%s): held together, each player's keys move only their own flyer" % id)
+		_release_all()
+		await _frames(2)
+		# Player 2 calls their helper: it carries player 2's kite and leaves player 1's alone.
+		var p1_kite_at := p1.kite_position()
+		Game.press_action("p2_helper_launch")
+		var waited := 0
+		while not p2.helper_ready() and waited < 60 * 15:
+			await get_tree().physics_frame
+			waited += 1
+		_check(p2.helper_ready() and p2.helper.visible and not p1.helper.visible
+			and p1.kite_state == Flyer.KiteState.GROUNDED and p1.kite_position().distance_to(p1_kite_at) < 0.01,
+			"local (%s): player 2's helper takes out only player 2's kite (%.1f s); player 1's stays put" % [id, waited / 60.0])
+		_check(Flyer._flat_distance(p2.kite_position(), p2.global_position) < Flyer._flat_distance(p2.kite_position(), p1.global_position),
+			"local (%s): the helper holds it on player 2's side" % id)
+		if id == "field":
+			# Both helpers out at once: each holds their own kite.
+			Game.press_action("p1_helper_launch")
+			waited = 0
+			while not p1.helper_ready() and waited < 60 * 15:
+				await get_tree().physics_frame
+				waited += 1
+			var near1 := Flyer._flat_distance(p1.kite_position(), p1.global_position)
+			var near2 := Flyer._flat_distance(p2.kite_position(), p2.global_position)
+			var reach := p1.launch_settings.helper_distance + 1.0
+			_check(p1.helper_ready() and p2.helper_ready() and near1 < reach and near2 < reach
+				and near1 < Flyer._flat_distance(p1.kite_position(), p2.global_position)
+				and near2 < Flyer._flat_distance(p2.kite_position(), p1.global_position),
+				"local (%s): both helpers out, each with their own kite (%.1f m, %.1f m)" % [id, near1, near2])
+			# On the field both players launch from their helpers (the rooftop has a hand launch).
+		# Both players can pause: Esc, or Start on either gamepad.
+		var pause := m.get_node("PauseMenu") as PauseMenu
+		var pause_ok := true
+		for e: InputEvent in [_key_event(KEY_ESCAPE), _pad_event(0, JOY_BUTTON_START), _pad_event(1, JOY_BUTTON_START)]:
+			_send(e, true)
+			await _frames(2)
+			_send(e, false)
+			var opened := pause.is_open() and get_tree().paused
+			_send(e, true)
+			await _frames(2)
+			_send(e, false)
+			await _frames(1)
+			pause_ok = pause_ok and opened and not pause.is_open() and not get_tree().paused
+		_check(pause_ok, "local (%s): Esc and Start on either gamepad pause and resume the match" % id)
+		# One player pauses while the other is still pumping pull: that pull doesn't resume.
+		pause.open()
+		await _frames(2)
+		_send(_key_event(KEY_SPACE), true)
+		await _frames(2)
+		_send(_key_event(KEY_SPACE), false)
+		await _frames(2)
+		var still := pause.is_open() and get_tree().paused
+		pause.resume()
+		await _frames(2)
+		_check(still, "local (%s): a pull pressed as the pause menu opens doesn't take Resume" % id)
+		# Both players launch with their own keys.
+		var states: Array[Dictionary] = [{}, {}]
+		var t := 0.0
+		var dt := 1.0 / 60.0
+		var launch_limit := m.settings.launch_time_limit + 5.0
+		var verbose := Game.flags.has("verbose")
+		m.phase_time = 0.0  # the checks above used up launch time: give the launch its full window
+		while m.phase == Match.Phase.LAUNCH and t < launch_limit:
+			_human_keys(p1, "p1_", t, states[0])
+			_human_keys(p2, "p2_", t, states[1])
+			await get_tree().physics_frame
+			t += dt
+			if verbose and int(t / dt) % 60 == 0:
+				for f: Flyer in [p1, p2]:
+					print("  t=%4.1f %s %s line=%5.1f h=%5.1f T=%5.1f pull=%s steer=%5.2f launching=%s warn=%s" % [t, f.name,
+						Flyer.KiteState.keys()[f.kite_state], f.line_length,
+						f.kite_position().y - f.hand_position().y, f.tension, f.pull, f.steer, f.is_launching(),
+						Flyer.Warning.keys()[f.warning]])
+		var both_up := p1.is_kite_up(m.settings.launch_ready_line, m.settings.launch_ready_height) \
+			and p2.is_kite_up(m.settings.launch_ready_line, m.settings.launch_ready_height)
+		_check(m.phase == Match.Phase.COUNTDOWN and both_up and t < m.settings.launch_time_limit,
+			"local (%s): both players launch with their own keys (both up after %.1f s)" % [id, t])
+		if id == "rooftop":
+			_release_all()
+			m.queue_free()
+			await get_tree().physics_frame
+			continue
+		# The fight: a cut scores for player 1; player 2 gets a new kite and launches it again.
+		while m.phase != Match.Phase.PLAYING and t < launch_limit + 10.0:
+			_human_keys(p1, "p1_", t, states[0])
+			_human_keys(p2, "p2_", t, states[1])
+			await get_tree().physics_frame
+			t += dt
+		_check(m.phase == Match.Phase.PLAYING and m.cuts.enabled, "local (%s): the fight starts after the countdown" % id)
+		var relaunched: Array[int] = [0]
+		m.kite_relaunched.connect(func(f: Flyer) -> void:
+			if f == p2:
+				relaunched[0] += 1)
+		m.cuts.debug_cut(p2, p1)
+		var t_cut := t
+		while t - t_cut < 25.0 and not (relaunched[0] > 0 and p2.is_kite_up(10.0, 4.0)):
+			_human_keys(p1, "p1_", t, states[0])
+			_human_keys(p2, "p2_", t, states[1])
+			await get_tree().physics_frame
+			t += dt
+		_check(m.player_cuts == 1 and m.rival_cuts == 0 and relaunched[0] == 1 and p2.has_kite_in_air(),
+			"local (%s): player 1 cuts player 2 (1-0); player 2 gets a new kite and flies it again (%.1f s)" % [id, t - t_cut])
+		# Time up: the result, then both pack up.
+		m.time_left = 0.3
+		while m.phase != Match.Phase.FINISHED and t - t_cut < 40.0:
+			_human_keys(p1, "p1_", t, states[0])
+			_human_keys(p2, "p2_", t, states[1])
+			await get_tree().physics_frame
+			t += dt
+		_release_all()
+		_check(m.phase == Match.Phase.FINISHED and m.result == Match.Result.PLAYER_WIN
+			and not p1.controls_enabled and not p2.controls_enabled,
+			"local (%s): at time-up player 1 wins 1-0 and the controls lock" % id)
+		_check(m.player_air_time > 1.0 and m.rival_air_time > 1.0,
+			"local (%s): time up counted for both players (%.1f s, %.1f s)" % [id, m.player_air_time, m.rival_air_time])
+		var t_end := t
+		while not m.all_packed and t - t_end < 60.0:
+			await get_tree().physics_frame
+			t += dt
+		_check(m.all_packed, "local (%s): both players pack their kites away (%.1f s)" % [id, t - t_end])
+		m.queue_free()
+		await get_tree().physics_frame

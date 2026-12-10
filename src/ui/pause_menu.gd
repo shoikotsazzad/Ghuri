@@ -5,6 +5,11 @@ extends CanvasLayer
 ## Menu code only: it finds the match it belongs to, only reads it, and pauses the tree.
 ## After the result it stays shut (the result screen has its own buttons).
 
+## Seconds after opening before the buttons take the keyboard: a pull (Space or Enter, also
+## the menu's accept key) pressed as the menu opens, say by the other player, isn't taken as
+## Resume.
+@export var focus_delay := 0.5
+
 var game: Match
 
 @onready var _root: Control = %Root
@@ -59,7 +64,7 @@ func open() -> void:
 	get_tree().paused = true
 	_root.visible = true
 	%Info.text = _info()
-	_resume.grab_focus()
+	_focus_later(_resume)
 
 
 func resume() -> void:
@@ -81,3 +86,11 @@ func _info() -> String:
 			return "Getting ready  ·  %s" % score
 	var t := ceili(game.time_left)
 	return "%d:%02d left  ·  %s" % [t / 60, t % 60, score]
+
+
+## Give `c` the keyboard focus after focus_delay (nothing has it until then).
+func _focus_later(c: Control) -> void:
+	get_viewport().gui_release_focus()
+	get_tree().create_timer(focus_delay, true).timeout.connect(func() -> void:
+		if _root.visible and is_instance_valid(c) and get_viewport().gui_get_focus_owner() == null:
+			c.grab_focus())

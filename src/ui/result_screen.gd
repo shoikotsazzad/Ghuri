@@ -9,6 +9,9 @@ extends CanvasLayer
 @export var show_delay := 2.2
 ## How long the XP bar takes to fill, s.
 @export var xp_fill_seconds := 1.2
+## Seconds after the screen appears before its buttons take the keyboard: a pull (Space or
+## Enter, also the menu's accept key) pressed as it appears isn't taken as Play Again.
+@export var focus_delay := 1.0
 ## Win title colour (UI accent), loss title colour (rival violet, lightened), draw colour.
 @export var win_color := Color("ef6a3a")
 @export var loss_color := Color("a283db")
@@ -82,7 +85,7 @@ func show_result() -> void:
 	tw.tween_interval(0.2)
 	tw.tween_method(fill, float(old_xp), float(new_xp), xp_fill_seconds) \
 		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	_play_again.grab_focus()
+	_focus_later(_play_again)
 
 
 func _fill() -> void:
@@ -173,3 +176,11 @@ static func _times(n: int) -> String:
 
 static func _count(n: int, word: String) -> String:
 	return "%d %s%s" % [n, word, "" if n == 1 else "s"]
+
+
+## Give `c` the keyboard focus after focus_delay (nothing has it until then).
+func _focus_later(c: Control) -> void:
+	get_viewport().gui_release_focus()
+	get_tree().create_timer(focus_delay, true).timeout.connect(func() -> void:
+		if _root.visible and is_instance_valid(c) and get_viewport().gui_get_focus_owner() == null:
+			c.grab_focus())
