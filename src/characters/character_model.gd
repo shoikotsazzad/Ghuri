@@ -12,6 +12,9 @@ extends Node3D
 ##   HELPER     a child of a Flyer's Helper: walks, carries and holds up the kite.
 ##   SPECTATOR  anywhere under a Match: idles, cheers the player's cuts.
 ## Hands: ArmIK (grip mode) closes each fist on its object, HandPose curls the fingers.
+## Face: the model's expression shape keys (happy, focused, sad) follow the moment:
+## focused at the launch and while the lines are crossed, happy after a cut it made and
+## on a win, sad when its kite is cut and on a loss.
 ## Everything here is drawing only: the line's physics stay pinned to the Flyer's Hand.
 
 enum Role { FLYER, HELPER, SPECTATOR }
@@ -19,6 +22,10 @@ enum Role { FLYER, HELPER, SPECTATOR }
 const TOON_SHADER := preload("res://src/characters/toon.gdshader")
 const OUTLINE_SHADER := preload("res://src/characters/outline.gdshader")
 const LOOPING := ["idle", "walk", "run", "pull", "hold_line", "hold_kite", "hold_high", "cheer", "sad"]
+## Expression shape keys built by tools/blender/make_characters.py.
+const EXPRESSIONS: Array[StringName] = [&"happy", &"focused", &"sad"]
+## Materials of bare skin (by name suffix): they get the skin shading.
+const SKIN_SUFFIXES := ["_face", "_skin", "_ear", "_hand"]
 const RIGHT := 0
 const LEFT := 1
 ## Where things pass through each closed fist, in the hand bone's axes (Y along the
@@ -57,6 +64,20 @@ const POLES := [Vector3(0.45, 0.75, 0.35), Vector3(-0.42, 0.7, 0.3)]
 ## Strength of the painted cloth folds (assets/characters/textures/folds_*.png): the
 ## fold maps' neutral grey (0.8) times this is 1.
 @export_range(0.5, 2.0, 0.01) var fold_gain := 1.25
+## Bare skin (face, ears, arms, legs, hands) gets its own shading, set by the fields below:
+## width of the soft step between its lit and shaded side.
+@export_range(0.01, 0.6, 0.01) var skin_band_softness := 0.22
+## Tint of the skin's shaded side (warmer than cloth's cool shade).
+@export var skin_shade_tint := Color(0.88, 0.77, 0.78)
+## Colour of the band where the light turns on skin (light scattering under the skin).
+@export var skin_terminator := Color(0.8, 0.38, 0.3)
+## Strength of that band (0: none).
+@export_range(0.0, 1.0, 0.01) var skin_terminator_strength := 0.12
+## Shine of the skin (Godot's SPECULAR; low, so faces never look plastic).
+@export_range(0.0, 1.0, 0.01) var skin_specular := 0.12
+## Colour saturation of the skin textures (1: as painted). Warm sunlight and the colour
+## grade push brown skin toward orange; a little less keeps it natural.
+@export_range(0.5, 1.2, 0.01) var skin_saturation := 0.82
 ## Wood of the spool, and the red knobs at the ends of its handle.
 @export var spool_color := Color("8a5a3c")
 @export var spool_tip_color := Color("b8322c")
@@ -72,6 +93,12 @@ const POLES := [Vector3(0.45, 0.75, 0.35), Vector3(-0.42, 0.7, 0.3)]
 @export_range(0.5, 10.0, 0.1) var reaction_time := 3.0
 ## How quickly the hands move onto (or off) the line and the kite, per second.
 @export_range(0.5, 20.0, 0.1) var hand_blend_rate := 6.0
+## How far an expression goes (1: the full shape key), and how quickly the face changes
+## to it, per second.
+@export_range(0.0, 1.0, 0.01) var expression_strength := 1.0
+@export_range(0.5, 20.0, 0.1) var expression_rate := 4.0
+## After the kite leaves the hand at a launch, how long the face stays focused, s.
+@export_range(0.0, 10.0, 0.1) var focus_after_launch := 2.5
 
 @export_group("Hands")
 ## Where the left fist holds the spool's handle (character frame: x right, y up,
@@ -123,6 +150,11 @@ var _step := 0.0
 ## The right fist: on the line (0) or on the kite (1).
 var _on_kite := 0.0
 var _offset := Vector3.ZERO
+## The mesh with the expression shape keys, each key's index on it, and their weights.
+var _face: MeshInstance3D
+var _expr_index := {}
+var _expr_weight := {}
+var _focus_time := 0.0
 
 
 func _ready() -> void:
@@ -185,8 +217,19 @@ func _rebuild() -> void:
 	add_child(_model, false, Node.INTERNAL_MODE_FRONT)
 	_skeleton = _find(_model, "Skeleton3D") as Skeleton3D
 	_anim = _find(_model, "AnimationPlayer") as AnimationPlayer
+	_face = null
+	_expr_index.clear()
+	_expr_weight.clear()
 	for mi in _find_all(_model, "MeshInstance3D"):
 		_apply_toon(mi as MeshInstance3D)
+		var m := mi as MeshInstance3D
+		if _face == null and m.mesh and m.find_blend_shape_by_name(EXPRESSIONS[0]) >= 0:
+			_face = m
+			for e in EXPRESSIONS:
+				_expr_index[e] = m.find_blend_shape_by_name(e)
+				_expr_weight[e] = 0.0
+				if _expr_index[e] >= 0:
+					m.set_blend_shape_value(_expr_index[e], 0.0)
 	if _anim:
 		for anim_name in LOOPING:
 			if _anim.has_animation(anim_name):
@@ -230,13 +273,19 @@ func _apply_toon(mi: MeshInstance3D) -> void:
 		var src := mi.mesh.surface_get_material(i)
 		var src_name := src.resource_name if src else ""
 		var width := outline_width
+		var skin := false
+		for suffix in SKIN_SUFFIXES:
+			skin = skin or src_name.ends_with(suffix)
 		if src_name.ends_with("_hand"):
 			width *= hand_outline_scale
 		elif src_name.ends_with("_hair"):
 			width *= hair_outline_scale
-		elif src_name.ends_with("_nail"):
-			width = 0.0  # nails sit on the fingertips: no outline of their own
+		elif src_name.ends_with("_nail") or src_name.ends_with("_glasses"):
+			width = 0.0  # nails and glasses frames are too thin for an outline of their own
 		var key := "%s|%s|%.4f|%.2f" % [src.get_instance_id() if src else 0, outline_color.to_html(), width, fold_gain]
+		if skin:
+			key += "|skin%.2f%s%s%.2f%.2f%.2f" % [skin_band_softness, skin_shade_tint.to_html(), skin_terminator.to_html(),
+				skin_terminator_strength, skin_specular, skin_saturation]
 		if not _toon_cache.has(key):
 			var toon := ShaderMaterial.new()
 			toon.shader = TOON_SHADER
@@ -246,6 +295,14 @@ func _apply_toon(mi: MeshInstance3D) -> void:
 				if base.albedo_texture:
 					toon.set_shader_parameter("albedo_texture", base.albedo_texture)
 					toon.set_shader_parameter("use_texture", true)
+			if skin:
+				toon.set_shader_parameter("band_softness", skin_band_softness)
+				toon.set_shader_parameter("shade_tint", skin_shade_tint)
+				toon.set_shader_parameter("terminator_color", skin_terminator)
+				toon.set_shader_parameter("terminator_strength", skin_terminator_strength)
+				toon.set_shader_parameter("specular_amount", skin_specular)
+				toon.set_shader_parameter("saturation", skin_saturation)
+				toon.set_shader_parameter("rim_strength", 0.0)
 			var folds := _fold_texture(src_name)
 			if folds:
 				toon.set_shader_parameter("fold_texture", folds)
@@ -294,6 +351,52 @@ func _process(delta: float) -> void:
 	for i in _ik.size():
 		_ik[i].influence = move_toward(_ik[i].influence, _weights[i], delta * hand_blend_rate)
 		_poles[i].global_position = global_transform * (POLES[i] as Vector3)
+	_update_face(delta)
+
+
+## Eases the face toward the expression of the moment (one shape key at a time).
+func _update_face(delta: float) -> void:
+	if _face == null:
+		return
+	var want := _expression()
+	for e in EXPRESSIONS:
+		var idx: int = _expr_index[e]
+		if idx < 0:
+			continue
+		var w: float = _expr_weight[e]
+		var target := expression_strength if e == want else 0.0
+		if is_equal_approx(w, target):
+			continue
+		w = move_toward(w, target, delta * expression_rate)
+		_expr_weight[e] = w
+		_face.set_blend_shape_value(idx, w)
+
+
+## The expression of the moment: happy after a cut this side made and on a win, sad when
+## this side's kite is cut and on a loss, focused while launching and while the lines are
+## crossed, otherwise none.
+func _expression() -> StringName:
+	if Game.flags.has("face"):
+		var forced := StringName(Game.flags["face"])
+		return forced if forced in EXPRESSIONS else &""
+	var mood := _mood
+	if mood == "" and _match and _match.phase == Match.Phase.FINISHED:
+		mood = _rest_animation()
+	if mood == "cheer":
+		return &"happy"
+	if mood == "sad":
+		return &"sad"
+	if role != Role.FLYER or _flyer == null:
+		return &""
+	if _focus_time > 0.0:
+		return &"focused"
+	match _flyer.kite_state:
+		Flyer.KiteState.HELD, Flyer.KiteState.HELPER:
+			return &"focused"
+		Flyer.KiteState.FLYING:
+			if _match and (_match.phase == Match.Phase.LAUNCH or _match.cuts.is_engaged(_flyer)):
+				return &"focused"
+	return &""
 
 
 func _flyer_step(delta: float) -> void:
@@ -303,8 +406,11 @@ func _flyer_step(delta: float) -> void:
 	var state := f.kite_state
 	if _last_state == Flyer.KiteState.HELD and state == Flyer.KiteState.FLYING:
 		_launch_time = 0.7
+	if state == Flyer.KiteState.FLYING and _last_state in [Flyer.KiteState.HELD, Flyer.KiteState.HELPER]:
+		_focus_time = focus_after_launch
 	_last_state = state
 	_launch_time = maxf(_launch_time - delta, 0.0)
+	_focus_time = maxf(_focus_time - delta, 0.0)
 	var lines := f.hand_lines()
 	var flying := state == Flyer.KiteState.FLYING
 	var held := state == Flyer.KiteState.HELD and is_instance_valid(f.kite)
@@ -485,7 +591,8 @@ func _rest_animation() -> String:
 
 
 func _on_scored(attacker: Flyer, victim: Flyer) -> void:
-	var mine := _flyer if role == Role.FLYER else (_match.player if role == Role.SPECTATOR else null)
+	# The helper sides with its flyer (its face only: its animation doesn't use the mood).
+	var mine := _match.player if role == Role.SPECTATOR else _flyer
 	if mine == null:
 		return
 	if victim == mine:

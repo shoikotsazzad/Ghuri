@@ -116,6 +116,31 @@ still serve as festival badges later.
 - **Menu hero:** wide and fine sun rays, a flare streak, a glow behind the kite, a farthest
   skyline layer, a radio mast with a blinking light, lit windows, warm rims on roof edges.
 
+## 5. Part C: the character look (done)
+
+Close-ups: `docs/screenshots/faces_after.jpg` (main boy and rival: neutral, happy, focused, sad),
+`faces_after_helper_uncle.jpg` and `hands_pull_after.jpg` (idle and pull, side and front).
+Compare with `faces_before.jpg`.
+
+| Brief | What was built |
+|---|---|
+| Painted eyes, lids, catchlights | Eyes painted into a sculpted socket: lid crease, upper lid shading the iris, a light lower rim, soft lashes, streaked iris, two catchlights, warm whites |
+| Defined brows, nose and cheek shading, natural lips | Brows drawn as strokes; the nose and lips are sculpted into the head (no separate nose ball, so no outline ring) and shaded in the paint |
+| No plastic sheen | Skin has its own shading: low shine, no rim, a softer band, a warm shade |
+| Skin with soft variation, warmer cheeks, nose and forehead | Skin zones and soft noise in the 2048 px face texture; a little less saturation in the shader so warm light doesn't turn it orange |
+| Hair in sculpted clumps and strands | Chunky locks that hug the scalp, curl and taper, with a fringe, strays, lighter tips and a sheen band |
+| Happy, focused, sad | Shape keys on the head, set by CharacterModel: focused at the launch and while hooked, happy after a cut or a win, sad after being cut or a loss |
+| Checked and striped clothes with folds | Plaid shirt and gamcha, striped brick shirt, faintly striped panjabi, checked lungi; fold maps on every top and bottom |
+| Keep the outline, the toon shading and the hand IK | Unchanged. The skeleton and bone names are the same; the left fist still holds the spool handle and the right fist the line |
+
+Also fixed on the way: the uncle's glasses (thin rims with a bridge and arms, no outline, which
+had made them look like goggles), and his lungi showing through the panjabi at the belly.
+
+**Performance:** blend shapes on the whole joined body cost about 1 ms per character in the
+Compatibility renderer, because every surface of a mesh with blend shapes pays for them. The
+head is now a mesh of its own, the only one with blend shapes: four characters on the field
+cost about 4 ms in all (74 fps against 107 with no characters, vsync off, on the dev Mac).
+
 ## Notes
 
 - **Icons:** the reference icons can't ship, so the icons are our own: `tools/ui/make_icons.py`

@@ -18,3 +18,6 @@ export_credentials.cfg
 *.tmp
 .vscode/
 /tests/output/
+
+# Python bytecode (tools/blender imports face_layout.py)
+__pycache__/

@@ -3,12 +3,14 @@ assets/characters/textures/. Original work, drawn from simple shapes and noise: 
 and patterns follow the character references, but no photo is used.
 
 Run with the system Python (needs Pillow and numpy), before make_characters.py:
-    python3 tools/blender/paint_outfits.py
+    python3 tools/blender/paint_outfits.py [faces]      (faces: only the face textures)
 
 Texture conventions (make_characters.py maps the UVs to match):
-  face_*   1024 px, wraps once around the head: u = 0.5 at the front, v = 0 at the top.
-           Painted in a 256-unit design space (the face sits around x 98-158, y 104-200),
-           at 2x supersampling. Above each style's hairline the scalp is painted as hair.
+  face_*   2048 px, wraps once around the head: u = 0.5 at the front, v = 0 at the top.
+           Painted in head degrees (x = azimuth, + to the character's right; y = -elevation)
+           on an even-scaled canvas, then squeezed into the square texture. The features sit
+           where face_layout.py says (the head mesh is sculpted to the same layout). Above
+           each style's hairline the scalp is painted as hair.
   hair_*   strands along v: v = 0 at the root of a clump, 1 at its tip (the cap uses it too).
   skin_*   tiles in metres over the body's bare skin: soft warm and cool blotches, pores.
   *_wrap   wraps once around the torso: u = 0.5 at the front centre, v = 0 at the
@@ -22,19 +24,26 @@ Texture conventions (make_characters.py maps the UVs to match):
 """
 import math
 import os
+import sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import face_layout as FL  # noqa: E402  (shared with make_characters.py)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "assets", "characters", "textures")
 FONT = os.path.join(ROOT, "assets", "fonts", "BebasNeue-Regular.ttf")
 rng = np.random.default_rng(11)
 
-# Hairline per hair style, degrees of elevation on the head (front, side, back). The same
-# table is in make_characters.py (the hair cap is cut there).
-HAIRLINES = {"messy": (18, -2, -38), "short": (22, 4, -30), "spiky": (20, 0, -34), "receding": (48, -4, -26)}
 FOLD_NEUTRAL = 0.8
+# How deep the painted creases are (1 = the original strength).
+FOLD_DEPTH = 1.45
+# Face textures: output size, and the canvas they are painted on (head degrees, the same
+# number of pixels per degree across and down).
+FACE_PX = 2048
+FACE_CANVAS = (5120, 2560)
 
 
 def rgb(c):
@@ -51,6 +60,9 @@ def smoothstep(a, b, x):
     t = np.clip((x - a) / (b - a), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
 
+
+
+# --- Fabric -----------------------------------------------------------------------
 
 def fabric_noise(img, amount=0.06, streak=0.0):
     """Fine weave noise (tileable: per-pixel noise has no seams)."""
@@ -100,74 +112,171 @@ def plain(size, colour, amount=0.07, streak=0.03):
     return fabric_noise(Image.new("RGB", (size, size), rgb(colour)), amount, streak)
 
 
-# --- Supersampled painting --------------------------------------------------------
+
+
+def stripes(size, base, lines, pitch):
+    """Tileable stripes running along v: `lines` = [(colour, offset, width)] in fractions
+    of the pitch (a share of the tile)."""
+    img = np.zeros((size, size, 3), np.float32)
+    img[:] = np.array(base, np.float32)
+    t = (np.arange(size) / size * (1.0 / pitch)) % 1.0
+    for colour, off, width in lines:
+        hit = ((t - off) % 1.0) < width
+        img[:, hit, :] = img[:, hit, :] * 0.25 + np.array(colour, np.float32) * 0.75
+    return fabric_noise(Image.fromarray((img * 255).astype(np.uint8)), 0.05, 0.02)
+
+
+# --- Painting with soft masks ----------------------------------------------------------
+
+class Mask:
+    """A soft mask (0..1) on a canvas: `a` (h x w x 1) covers the pixels x0..x0+w, y0..y0+h
+    and the mask is zero everywhere else, so a small shape costs only its own box. Masks
+    multiply (the overlap), scale by numbers, and `1 - m` is the inverse (a factor only)."""
+
+    def __init__(self, a, x0, y0):
+        self.a = a
+        self.x0 = x0
+        self.y0 = y0
+
+    @property
+    def x1(self):
+        return self.x0 + self.a.shape[1]
+
+    @property
+    def y1(self):
+        return self.y0 + self.a.shape[0]
+
+    def _overlap(self, o):
+        return max(self.x0, o.x0), max(self.y0, o.y0), min(self.x1, o.x1), min(self.y1, o.y1)
+
+    def __mul__(self, o):
+        if isinstance(o, (int, float, np.floating)):
+            return Mask(self.a * np.float32(o), self.x0, self.y0)
+        if isinstance(o, Inverse):
+            out = self.a.copy()
+            x0, y0, x1, y1 = self._overlap(o.m)
+            if x0 < x1 and y0 < y1:
+                out[y0 - self.y0:y1 - self.y0, x0 - self.x0:x1 - self.x0] *= \
+                    1.0 - o.m.a[y0 - o.m.y0:y1 - o.m.y0, x0 - o.m.x0:x1 - o.m.x0]
+            return Mask(out, self.x0, self.y0)
+        x0, y0, x1, y1 = self._overlap(o)
+        if x0 >= x1 or y0 >= y1:
+            return Mask(np.zeros((0, 0, 1), np.float32), 0, 0)
+        return Mask(self.a[y0 - self.y0:y1 - self.y0, x0 - self.x0:x1 - self.x0]
+                    * o.a[y0 - o.y0:y1 - o.y0, x0 - o.x0:x1 - o.x0], x0, y0)
+
+    __rmul__ = __mul__
+
+    def __rsub__(self, one):
+        assert one == 1
+        return Inverse(self)
+
+
+class Inverse:
+    """1 - mask: only as a factor of a bounded mask."""
+
+    def __init__(self, m):
+        self.m = m
+
+    def __mul__(self, o):
+        return o * self
+
+    __rmul__ = __mul__
+
+
+class Shape:
+    """Something to draw: its design-space points (for its bounding box), a padding around
+    them, and draw(d, P) with P mapping design space to the mask's pixels."""
+
+    def __init__(self, pts, pad, draw):
+        self.pts = pts
+        self.pad = pad
+        self.draw = draw
+
 
 class Canvas:
-    """A float RGB picture painted in a design space `units` wide (y down), rendered at
-    `px` x `px` with `ss` x supersampling. Shapes are drawn as soft masks."""
+    """A float RGB picture painted in a design space: the box (x0, y0)-(x1, y1) (y down)
+    spread over w x h pixels. Each shape becomes a soft mask over its own bounding box only.
+    image() resizes to the output size."""
 
-    def __init__(self, px, units, base, ss=2):
-        self.px = px
-        self.n = px * ss
-        self.k = self.n / units
-        self.a = np.empty((self.n, self.n, 3), np.float32)
+    def __init__(self, w, h, box, base, out=None):
+        self.w, self.h = w, h
+        self.bx0, self.by0, bx1, by1 = box
+        self.kx = w / (bx1 - self.bx0)
+        self.ky = h / (by1 - self.by0)
+        self.out = out or (w, h)
+        self.a = np.empty((h, w, 3), np.float32)
         self.a[:] = np.array(base, np.float32)
 
-    def P(self, x, y):
-        return (x * self.k, y * self.k)
+    def grid(self):
+        """Design coordinates of the pixel centres: x (1, w) and y (h, 1)."""
+        x = (np.arange(self.w, dtype=np.float32) + 0.5) / self.kx + self.bx0
+        y = (np.arange(self.h, dtype=np.float32) + 0.5) / self.ky + self.by0
+        return x[None, :], y[:, None]
+
+    def field(self, a):
+        """A whole-canvas mask from an array (h x w)."""
+        return Mask(np.ascontiguousarray(a, np.float32)[..., None], 0, 0)
 
     def mask(self, shape, blur=0.0):
-        m = Image.new("L", (self.n, self.n), 0)
-        shape(ImageDraw.Draw(m), self)
+        xs = [p[0] for p in shape.pts]
+        ys = [p[1] for p in shape.pts]
+        mx = (shape.pad + blur * 3.0) * self.kx + 2.0
+        my = (shape.pad + blur * 3.0) * self.ky + 2.0
+        x0 = int(math.floor((min(xs) - self.bx0) * self.kx - mx))
+        x1 = int(math.ceil((max(xs) - self.bx0) * self.kx + mx))
+        y0 = int(math.floor((min(ys) - self.by0) * self.ky - my))
+        y1 = int(math.ceil((max(ys) - self.by0) * self.ky + my))
+        cx0, cy0, cx1, cy1 = max(x0, 0), max(y0, 0), min(x1, self.w), min(y1, self.h)
+        if cx0 >= cx1 or cy0 >= cy1:
+            return Mask(np.zeros((0, 0, 1), np.float32), 0, 0)
+        img = Image.new("L", (x1 - x0, y1 - y0), 0)
+        shape.draw(ImageDraw.Draw(img),
+                   lambda x, y: ((x - self.bx0) * self.kx - x0, (y - self.by0) * self.ky - y0))
         if blur > 0.0:
-            m = m.filter(ImageFilter.GaussianBlur(blur * self.k))
-        return np.asarray(m, np.float32)[..., None] / 255.0
+            img = img.filter(ImageFilter.GaussianBlur(blur * self.kx))
+        a = np.asarray(img, np.float32)[cy0 - y0:cy1 - y0, cx0 - x0:cx1 - x0, None] / 255.0
+        return Mask(a, cx0, cy0)
+
+    def _region(self, m):
+        return self.a[m.y0:m.y1, m.x0:m.x1]
 
     def mix(self, m, colour, alpha=1.0):
-        self.a += (np.array(colour, np.float32) - self.a) * (m * alpha)
+        if m.a.size:
+            r = self._region(m)
+            r += (np.array(colour, np.float32) - r) * (m.a * alpha)
 
     def mul(self, m, f):
-        self.a *= 1.0 + (np.array(f, np.float32) - 1.0) * m
+        if m.a.size:
+            r = self._region(m)
+            r *= 1.0 + (np.array(f, np.float32) - 1.0) * m.a
 
     def light(self, m, amount):
-        self.a += (1.0 - self.a) * (m * amount)
+        if m.a.size:
+            r = self._region(m)
+            r += (1.0 - r) * (m.a * amount)
 
     def image(self):
         img = Image.fromarray((np.clip(self.a, 0.0, 1.0) * 255).astype(np.uint8))
-        return img.resize((self.px, self.px), Image.LANCZOS)
+        return img.resize(self.out, Image.LANCZOS) if self.out != (self.w, self.h) else img
 
 
 def ell(x, y, rx, ry):
-    return lambda d, c: d.ellipse([*c.P(x - rx, y - ry), *c.P(x + rx, y + ry)], fill=255)
+    return Shape([(x - rx, y - ry), (x + rx, y + ry)], 0.0,
+                 lambda d, P: d.ellipse([*P(x - rx, y - ry), *P(x + rx, y + ry)], fill=255))
 
 
 def poly(pts):
-    return lambda d, c: d.polygon([c.P(x, y) for x, y in pts], fill=255)
+    pts = list(pts)
+    return Shape(pts, 0.0, lambda d, P: d.polygon([P(x, y) for x, y in pts], fill=255))
 
 
-def line(pts, w):
-    return lambda d, c: d.line([c.P(x, y) for x, y in pts], fill=255,
-                               width=max(1, int(round(w * c.k))), joint="curve")
-
-
-def shapes(*fns):
-    def draw(d, c):
-        for f in fns:
-            f(d, c)
-    return draw
-
-
-def bez(p0, p1, p2, n=28):
-    """Quadratic Bezier through p0 (start), p1 (control), p2 (end)."""
-    out = []
-    for t in np.linspace(0.0, 1.0, n):
-        out.append(((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
-                    (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]))
-    return out
+def rect(x0, y0, x1, y1):
+    return poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
 
 
 def ribbon(pts, widths):
-    """A stroke whose width changes along it (widths per point)."""
+    """A stroke whose width changes along it (widths per point), in design units."""
     left, right = [], []
     n = len(pts)
     for i, (x, y) in enumerate(pts):
@@ -180,6 +289,27 @@ def ribbon(pts, widths):
         left.append((x + nx * w, y + ny * w))
         right.append((x - nx * w, y - ny * w))
     return poly(left + right[::-1])
+
+
+def line(pts, w):
+    """A stroke of even width w (design units)."""
+    return ribbon(pts, [w] * len(pts))
+
+
+def shapes(*items):
+    def draw(d, P):
+        for it in items:
+            it.draw(d, P)
+    return Shape([p for it in items for p in it.pts], max(it.pad for it in items), draw)
+
+
+def bez(p0, p1, p2, n=28):
+    """Quadratic Bezier through p0 (start), p1 (control), p2 (end)."""
+    out = []
+    for t in np.linspace(0.0, 1.0, n):
+        out.append(((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
+                    (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]))
+    return out
 
 
 def profile(n, *stops):
@@ -197,82 +327,113 @@ def mixc(a, b, t):
     return tuple(x + (y - x) * t for x, y in zip(a, b))
 
 
+def soft_noise(c, octaves, r):
+    """Smooth noise over a whole canvas, about -1..1: octaves = [(cells across, weight)].
+    Each layer is made small (tileable across) and scaled up, so it stays cheap on a big
+    canvas."""
+    out = np.zeros((c.h, c.w), np.float32)
+    for cells, weight in octaves:
+        cy = max(1, int(round(cells * c.h / c.w)))
+        sw, sh = cells * 8, cy * 8
+        small = value_noise(sw, sh, cells, cy, r)
+        big = Image.fromarray(small.astype(np.float32)).resize((c.w, c.h), Image.BICUBIC)
+        out += np.asarray(big, np.float32) * weight
+    return out
+
+
+def grain(c, r, size_px=2):
+    """Fine grain (pores) about size_px pixels across, about -1..1."""
+    g = r.normal(0.0, 1.0, (c.h // size_px, c.w // size_px)).astype(np.float32)
+    g = np.asarray(Image.fromarray(g).resize((c.w, c.h), Image.BICUBIC), np.float32)
+    return g / (g.std() + 1e-6) * 0.5
+
+
 # --- Faces -------------------------------------------------------------------------
+#
+# Painted in head degrees: x = azimuth (+ to the character's right), y = -elevation (down).
+# Near the front a degree is the same length either way, so round shapes stay round.
+
+def head_canvas(skin):
+    return Canvas(FACE_CANVAS[0], FACE_CANVAS[1], (-180.0, -90.0, 180.0, 90.0), skin, out=(FACE_PX, FACE_PX))
+
 
 def hair_mask(c, style, r):
-    """1 where the scalp is under hair (above the hairline), soft and a little ragged."""
-    front, side, back = HAIRLINES[style]
-    n = c.n
-    u = (np.arange(n) + 0.5) / n
-    v = (np.arange(n) + 0.5) / n
-    az = (u[None, :] - 0.5) * math.tau
-    elev = 90.0 - v[:, None] * 180.0
-    fwd = np.cos(az)
-    hl = side + (front - side) * np.maximum(fwd, 0) ** 1.5 + (back - side) * np.maximum(-fwd, 0) ** 1.2
-    jag = fbm(n, n, [(48, 1.0), (140, 0.5)], r) * 1.6
-    m = smoothstep(hl - 4.0, hl + 0.5, elev + jag)
+    """1 where the scalp is under hair (above the hairline), soft and a little ragged, with
+    short sideburns in front of the ears."""
+    X, Y = c.grid()
+    el = -Y
+    hl = np.array([FL.hairline(style, float(a)) for a in X[0]], np.float32)[None, :]
+    jag = soft_noise(c, [(60, 1.0), (170, 0.5)], r) * 1.6
+    m = smoothstep(hl - 4.0, hl + 0.5, el + jag)
     if style != "receding":
-        # Short sideburns in front of the ears.
-        deg = np.degrees(np.abs(az))
-        burn = smoothstep(62, 70, deg) * (1 - smoothstep(84, 92, deg)) * smoothstep(hl - 13, hl - 9, elev + jag)
+        deg = np.abs(X)
+        burn = smoothstep(72.0, 78.0, deg) * (1 - smoothstep(86.0, 91.0, deg)) * smoothstep(hl - 13.0, hl - 9.0, el + jag)
         m = np.maximum(m, burn * 0.9)
-    return m[..., None]
+    return m, hl
 
 
-def paint_eye(c, s, cx, iris, lash, open_=1.0):
-    """One eye at the side s (-1 or 1): lid crease, almond, iris, pupil, catchlights, lashes."""
-    ex, ey = cx + s * 15.8, 136.6
-    x_in, x_out = ex - s * 7.5, ex + s * 8.2
-    y_in, y_out = 137.4, 136.0
-    top = bez((x_in, y_in), (ex - s * 1.6, ey - 8.8 * open_), (x_out, y_out))
-    bot = bez((x_out, y_out), (ex + s * 0.8, ey + 5.6), (x_in, y_in))
-    almond = poly(top + bot)
-    # Socket shade, the crease above the lid, and a soft shade under the eye.
-    c.mul(c.mask(ell(ex - s * 0.5, ey - 2.0, 11.5, 7.5), 3.2), 0.93)
-    c.mul(c.mask(ell(cx + s * 7.5, ey - 1.0, 3.2, 5.0), 2.0), 0.88)
-    crease = bez((x_in + s * 0.6, y_in - 3.4), (ex - s * 1.2, ey - 10.6 * open_), (x_out - s * 0.4, y_out - 2.6))
-    c.mul(c.mask(line(crease, 1.0), 0.9), 0.84)
-    c.light(c.mask(ell(ex + s * 1.0, ey - 10.0, 7.0, 2.2), 1.6), 0.05)
-    c.mul(c.mask(line(bez((x_in, y_in + 2.2), (ex, ey + 7.5), (x_out, y_out + 1.6)), 1.4), 1.4), 0.9)
-    # Eye white, shaded under the upper lid and toward the corners.
-    m_eye = c.mask(almond)
-    c.mix(m_eye, (0.9, 0.87, 0.82))
-    c.mul(m_eye * c.mask(line(top, 2.4), 1.0), 0.72)
-    c.mul(m_eye * c.mask(ell(x_in, y_in, 2.4, 2.4), 1.0), (0.92, 0.78, 0.76))
-    c.mul(m_eye * c.mask(ell(x_out, y_out, 2.4, 2.6), 1.2), 0.86)
-    # Iris: dark ring, lighter low on the far side, fine streaks; then the pupil.
-    ix, iy = ex + s * 0.3, ey + 0.1
-    m_iris = m_eye * c.mask(ell(ix, iy, 4.8, 4.8), 0.15)
+def paint_eye(c, s, iris, lash, r, open_=1.0):
+    """One eye at the side s (+1 right, -1 left): socket and lid crease, the almond white
+    with shaded corners, a big iris with a dark rim and a lighter lower part, the pupil, two
+    catchlights (the same way in both eyes), the upper lash line with a flick, the light rim
+    and soft lashes of the lower lid, and the shade under the eye."""
+    ex, ey = s * FL.EYE_AZ, -FL.EYE_EL
+    xi, xo = s * FL.EYE_INNER, s * FL.EYE_OUTER
+    yi, yo = ey + 0.7, ey - 0.4
+    th, bh = FL.EYE_TOP * open_, FL.EYE_BOTTOM
+    top = bez((xi, yi), (ex - s * 1.4, ey - 2.0 * th), (xo, yo), 32)
+    bot = bez((xo, yo), (ex + s * 1.2, ey + 2.0 * bh), (xi, yi), 32)
+    # Socket, the shadow by the nose, the lid crease, the lit lid, the shade under the eye.
+    c.mul(c.mask(ell(ex - s * 0.6, ey - 1.8, 11.5, 7.5), 3.4), (0.93, 0.89, 0.9))
+    c.mul(c.mask(ell(s * 8.6, ey - 0.6, 2.8, 4.0), 1.6), 0.9)
+    crease = bez((xi + s * 0.9, yi - 2.4), (ex - s * 1.0, ey - 2.0 * th - 3.4), (xo - s * 0.5, yo - 2.6))
+    c.mul(c.mask(line(crease, 0.55), 0.55), 0.8)
+    c.light(c.mask(ell(ex - s * 0.4, ey - th - 1.4, 5.5, 1.3), 1.0), 0.05)
+    c.mul(c.mask(line(bez((xi + s * 0.5, yi + 1.6), (ex, ey + 2.0 * bh + 3.6), (xo, yo + 1.3)), 1.5), 1.4),
+          (0.92, 0.89, 0.9))
+    # The white: warm, shaded under the upper lid, pink at the inner corner, darker outside.
+    m_eye = c.mask(poly(top + bot), 0.06)
+    c.mix(m_eye, (0.87, 0.83, 0.77))
+    c.mul(m_eye * c.mask(ell(xi + s * 1.0, yi, 1.6, 1.3), 0.5), (0.9, 0.72, 0.7))
+    c.mul(m_eye * c.mask(ell(xo - s * 0.6, yo, 2.2, 1.8), 0.9), 0.84)
+    c.mul(m_eye * c.mask(line(top, 2.6), 1.1), 0.64)
+    # Iris (a little low, so the upper lid covers its top), streaks, dark rim, pupil.
+    R = FL.IRIS
+    ix, iy = ex + s * 0.2, ey + 0.4
+    m_iris = m_eye * c.mask(ell(ix, iy, R, R), 0.1)
     c.mix(m_iris, iris)
-    c.mix(m_eye * c.mask(ell(ix + s * 0.4, iy + 1.5, 2.8, 2.2), 1.4), mixc(iris, (0.62, 0.38, 0.18), 0.5), 0.75)
-    for k in range(18):
-        a = k / 18 * math.tau
-        c.mul(m_iris * c.mask(line([(ix + math.cos(a) * 2.0, iy + math.sin(a) * 2.0),
-                                    (ix + math.cos(a) * 4.6, iy + math.sin(a) * 4.6)], 0.35), 0.15), 0.86)
-    c.mix(m_eye * c.mask(ell(ix, iy, 4.8, 4.8), 0.2) * (1 - c.mask(ell(ix, iy, 4.0, 4.0), 0.4)), darker(iris, 0.45), 0.8)
-    c.mix(m_eye * c.mask(ell(ix, iy, 2.0, 2.0), 0.2), (0.03, 0.02, 0.02))
-    # The upper lid's shadow across the top of the iris.
-    c.mul(m_eye * c.mask(line(top, 3.0), 1.4), 0.78)
-    # Catchlights: one large, one small (the same direction in both eyes).
-    c.mix(m_eye * c.mask(ell(ix - 1.5, iy - 1.7, 1.25, 1.25), 0.2), (1.0, 0.99, 0.96), 0.95)
-    c.mix(m_eye * c.mask(ell(ix + 1.6, iy + 1.4, 0.5, 0.5), 0.15), (1.0, 0.99, 0.96), 0.6)
-    # Lash line along the upper lid, heavier at the outer corner, with a small flick.
-    c.mix(c.mask(ribbon(top, profile(len(top), (0.0, 0.4), (0.35, 0.95), (0.8, 1.2), (1.0, 0.8))), 0.1), lash, 0.92)
-    flick = [(x_out - s * 0.5, y_out - 0.3), (x_out + s * 0.8, y_out - 0.9), (x_out + s * 1.3, y_out - 1.2)]
-    c.mix(c.mask(ribbon(flick, [0.7, 0.4, 0.1]), 0.1), lash, 0.7)
-    # Lower lash line: thin, soft.
-    c.mix(c.mask(ribbon(bot, profile(len(bot), (0.0, 0.7), (0.5, 0.45), (1.0, 0.2))), 0.15), darker(lash, 1.4), 0.55)
+    c.mix(m_iris * c.mask(ell(ix + s * 0.3, iy + R * 0.42, R * 0.62, R * 0.45), 0.9),
+          mixc(iris, (0.6, 0.38, 0.18), 0.5), 0.75)
+    for k in range(26):
+        a = k / 26 * math.tau + float(r.random()) * 0.1
+        c.mul(m_iris * c.mask(line([(ix + math.cos(a) * R * 0.45, iy + math.sin(a) * R * 0.45),
+                                    (ix + math.cos(a) * R * 0.95, iy + math.sin(a) * R * 0.95)], 0.13), 0.06), 0.86)
+    c.mix(m_eye * c.mask(ell(ix, iy, R, R), 0.12) * (1 - c.mask(ell(ix, iy, R * 0.83, R * 0.83), 0.3)),
+          darker(iris, 0.42), 0.85)
+    c.mix(m_eye * c.mask(ell(ix, iy, R * 0.42, R * 0.42), 0.1), (0.03, 0.02, 0.02))
+    c.mul(m_eye * c.mask(line(top, 3.4), 1.4), 0.72)
+    c.mix(m_eye * c.mask(ell(ix - 1.25, iy - 1.35, 0.85, 0.85), 0.1), (1.0, 0.99, 0.96), 0.95)
+    c.mix(m_eye * c.mask(ell(ix + 1.3, iy + 1.15, 0.38, 0.38), 0.08), (1.0, 0.99, 0.96), 0.65)
+    # Upper lash line, a little heavier toward the outer corner, ending in a short taper.
+    c.mix(c.mask(ribbon(top, profile(len(top), (0.0, 0.25), (0.35, 0.55), (0.8, 0.7), (1.0, 0.45))), 0.07), lash, 0.92)
+    flick = [(xo - s * 0.5, yo - 0.1), (xo + s * 0.5, yo - 0.45), (xo + s * 0.9, yo - 0.7)]
+    c.mix(c.mask(ribbon(flick, [0.45, 0.25, 0.05]), 0.07), lash, 0.7)
+    # Lower lid: a light rim inside the white, then a thin, soft lash line.
+    c.mix(m_eye * c.mask(ribbon(bot, [0.55] * len(bot)), 0.15), (0.86, 0.64, 0.6), 0.45)
+    c.mix(c.mask(ribbon(bot, profile(len(bot), (0.0, 0.45), (0.5, 0.3), (1.0, 0.12))), 0.12), darker(lash, 1.5), 0.45)
 
 
-def paint_brow(c, s, cx, colour, tilt, r, thick=1.0):
-    inner = (cx + s * 6.4, 125.3 + tilt)
-    peak = (cx + s * 15.5, 120.6)
-    tail = (cx + s * 24.5, 123.6 - tilt * 0.3)
-    spine = bez(inner, (peak[0] - s * 1.0, peak[1] - 1.2), tail, 30)
-    widths = profile(len(spine), (0.0, 3.3 * thick), (0.45, 2.7 * thick), (1.0, 0.9 * thick))
-    c.mix(c.mask(ribbon(spine, widths), 0.7), colour, 0.38)
-    # Hair strokes: upward at the inner end, along the brow toward the tail.
-    for _ in range(int(90 * thick)):
+def paint_brow(c, s, colour, tilt, r, thick=1.0):
+    """A thick brow: a soft base and hair strokes, rising at the inner end and running
+    along it to the tail. tilt (deg) lowers the inner end (a determined look)."""
+    (ia, ie), (pa, pe), (ta, te) = FL.BROW
+    inner = (s * ia, -ie + tilt)
+    peak = (s * pa, -pe)
+    tail = (s * ta, -te - tilt * 0.3)
+    spine = bez(inner, (peak[0] - s * 1.0, peak[1] - 1.4), tail, 34)
+    widths = profile(len(spine), (0.0, 2.9 * thick), (0.45, 2.4 * thick), (1.0, 0.8 * thick))
+    c.mix(c.mask(ribbon(spine, widths), 0.5), colour, 0.58)
+    for _ in range(int(230 * thick)):
         t = float(r.random())
         i = min(int(t * (len(spine) - 1)), len(spine) - 2)
         (x0, y0), (x1, y1) = spine[i], spine[i + 1]
@@ -280,124 +441,142 @@ def paint_brow(c, s, cx, colour, tilt, r, thick=1.0):
         ln = math.hypot(tx, ty) or 1.0
         tx, ty = tx / ln, ty / ln
         nx, ny = -ty, tx
-        w = widths[i]
-        off = (r.random() - 0.5) * w * 0.9
+        off = (r.random() - 0.5) * widths[i] * 0.9
         px, py = x0 + nx * off, y0 + ny * off
-        up = 1.0 - smoothstep(0.0, 0.3, t)
+        up = 1.0 - float(smoothstep(0.0, 0.3, t))
         dx, dy = tx * (1 - up) + 0.25 * s * up, ty * (1 - up) - 0.95 * up - 0.18
         dl = math.hypot(dx, dy)
-        L = 1.4 + r.random() * 1.3
+        L = 1.0 + r.random() * 0.8
         dx, dy = dx / dl * L, dy / dl * L
-        c.mix(c.mask(line([(px - dx * 0.5, py - dy * 0.5), (px + dx * 0.5, py + dy * 0.5)], 0.32)),
+        c.mix(c.mask(ribbon([(px - dx * 0.5, py - dy * 0.5), (px, py), (px + dx * 0.5, py + dy * 0.5)],
+                            [0.26, 0.24, 0.08])),
               darker(colour, 0.8 + r.random() * 0.4), 0.55 + r.random() * 0.4)
 
 
-def face(skin, hair_col, style, brow=(0.06, 0.045, 0.04), iris=(0.17, 0.095, 0.06), lip=(0.5, 0.26, 0.22),
+def face(skin, hair_col, style, brow=(0.06, 0.045, 0.04), iris=(0.17, 0.095, 0.06), lip=None,
          brow_tilt=0.0, brow_thick=1.0, smile=0.0, smirk=0.0, teeth=False, moustache=False, age=False,
-         blush=0.14, seed=1):
+         blush=0.14, freckles=0.0, seed=1):
     r = np.random.default_rng(seed)
-    c = Canvas(1024, 256, skin, ss=2)
-    n = c.n
-    cx = 128.0
-    lash = darker(brow, 0.55)
-    # Skin: soft blotches in brightness and warmth, fine pores.
-    c.a *= 1.0 + 0.04 * fbm(n, n, [(5, 0.55), (13, 0.3), (36, 0.15)], r)[..., None]
-    c.a += np.array([0.013, 0.003, -0.009], np.float32) * fbm(n, n, [(7, 1.0)], r)[..., None]
-    c.a *= 1.0 + r.normal(0.0, 0.011, (n, n, 1)).astype(np.float32)
-    yy = (np.arange(n)[:, None] + 0.5) / c.k
-    xx = (np.arange(n)[None, :] + 0.5) / c.k
-    deg = np.abs(xx - 128.0) / 256.0 * 360.0
-    # Form: under the jaw darker, the sides of the face toward the ears warmer and a
-    # little darker, the forehead and cheekbones lighter.
-    c.mul(smoothstep(194.0, 222.0, yy)[..., None] * np.ones((1, 1, 3)), 0.8)
-    c.mul((smoothstep(34, 70, deg) * (1 - smoothstep(110, 150, deg)) * smoothstep(118, 150, yy)
-           * (1 - smoothstep(196, 214, yy)))[..., None], (0.95, 0.9, 0.88))
-    c.light(c.mask(ell(cx, 109, 21, 8), 6.0), 0.05)
+    c = head_canvas(skin)
+    X, Y = c.grid()
+    el = -Y
+    lip = lip or mixc(darker(skin, 0.82), (0.62, 0.28, 0.26), 0.4)
+    lash = mixc(darker(brow, 0.7), darker(skin, 0.3), 0.3)
+    # Skin: soft blotches in brightness and warmth, a fine grain of pores.
+    c.a *= 1.0 + 0.045 * soft_noise(c, [(16, 0.55), (40, 0.3), (110, 0.15)], r)[..., None]
+    c.a += np.array([0.014, 0.003, -0.01], np.float32) * soft_noise(c, [(22, 1.0)], r)[..., None]
+    c.a *= 1.0 + 0.02 * grain(c, r)[..., None]
+    # Form and zones: darker under the jaw, warmer and darker toward the ears, a lighter
+    # forehead and cheekbones, warm cheeks, a cooler upper lip and temples.
+    jaw = np.array([FL.jaw_el(float(a)) for a in X[0]], np.float32)[None, :]
+    c.mul(c.field(smoothstep(jaw - 1.5, jaw - 9.0, el)), (0.82, 0.8, 0.8))
+    deg = np.abs(X)
+    side = smoothstep(38.0, 75.0, deg) * (1 - smoothstep(100.0, 140.0, deg)) * smoothstep(-44.0, -30.0, el) \
+        * (1 - smoothstep(14.0, 26.0, el))
+    c.mul(c.field(side), (0.95, 0.9, 0.88))
+    c.light(c.mask(ell(0.0, -26.0, 26.0, 11.0), 7.0), 0.05)
     for s in (-1, 1):
-        c.light(c.mask(ell(cx + s * 21.5, 148.5, 7.0, 3.2), 3.0), 0.07)
-        c.mul(c.mask(ell(cx + s * 22, 166, 7.0, 9.0), 4.0), 0.95)
-        c.mix(c.mask(ell(cx + s * 19.5, 156, 9.0, 6.0), 4.2), (0.78, 0.36, 0.3), blush * (1.0 + smile * 0.4))
-    # Nose: shaded sides of the bridge, the lit tip, the wings, the nostrils, and the
-    # shadow it casts on the upper lip.
-    for s in (-1, 1):
-        c.mul(c.mask(line([(cx + s * 3.8, 129.0), (cx + s * 4.6, 141.0), (cx + s * 5.8, 151.0)], 2.6), 2.2), 0.88)
-        c.mul(c.mask(line(bez((cx + s * 3.2, 153.0), (cx + s * 7.8, 154.0), (cx + s * 5.6, 159.4)), 0.9), 0.7), 0.82)
-        c.mix(c.mask(ell(cx + s * 3.5, 158.0, 2.0, 1.1), 0.55), darker(skin, 0.42), 0.85)
-        c.mul(c.mask(ell(cx + s * 6.2, 156.0, 2.6, 2.8), 1.5), (0.94, 0.86, 0.84))
-    c.light(c.mask(line([(cx, 132.0), (cx, 147.0)], 1.6), 1.3), 0.06)
-    c.light(c.mask(ell(cx - 0.4, 151.8, 2.4, 2.0), 1.3), 0.13)
-    c.mix(c.mask(ell(cx, 153.5, 4.2, 3.4), 2.2), (0.72, 0.4, 0.33), 0.08)
-    c.mul(c.mask(ell(cx, 161.0, 7.0, 2.4), 1.6), 0.82)
-    for s in (-1, 1):
-        c.mul(c.mask(line([(cx + s * 1.6, 162.0), (cx + s * 2.3, 176.5)], 0.6), 0.8), 0.93)
+        c.light(c.mask(ell(s * 31.0, 2.0, 9.0, 3.6), 3.0), 0.055)
+        c.mul(c.mask(ell(s * 31.0, 16.0, 7.0, 8.0), 4.0), 0.95)
+        c.mix(c.mask(ell(s * FL.CHEEK[0], -FL.CHEEK[1], 9.5, 7.0), 5.0), (0.78, 0.36, 0.3), blush * (1.0 + smile * 0.4))
+        c.mul(c.mask(ell(s * 44.0, -16.0, 9.0, 9.0), 5.0), (0.97, 0.96, 0.97))
+    c.mul(c.mask(ell(0.0, (-FL.NOSE_BASE_EL - FL.MOUTH_EL) * 0.5, 9.0, 4.5), 2.5), (0.96, 0.94, 0.95))
+    if freckles > 0.0:
+        for _ in range(int(70 * freckles)):
+            s = 1 if r.random() < 0.5 else -1
+            fx = s * (4.0 + r.random() ** 0.7 * 26.0)
+            fy = 2.0 + r.random() * 10.0 + abs(fx) * 0.1
+            rr = 0.25 + r.random() * 0.3
+            c.mul(c.mask(ell(fx, fy, rr, rr), 0.1), (0.88, 0.8, 0.78))
     # Eyes and brows.
     for s in (-1, 1):
-        paint_eye(c, s, cx, iris, lash, open_=1.0 - smile * 0.12)
-        paint_brow(c, s, cx, brow, brow_tilt, r, brow_thick)
-    # Mouth: the upper lip with its bow, the fuller lower lip with a highlight, the line
-    # between them; a smile lifts the corners (smirk: only the left one).
-    my = 179.6
-    lift_l = 2.6 * smile + 2.4 * smirk
-    lift_r = 2.6 * smile
-    wl = 10.5 + 1.2 * smile
-    left_c = (cx - wl, my + 0.2 - lift_l)
-    right_c = (cx + wl, my + 0.2 - lift_r)
-    mouth = bez(left_c, (cx, my + 1.0 + 1.6 * smile), right_c, 30)
-    upper = bez(left_c, (cx - 5.0, my - 3.6), (cx, my - 1.8), 14) + bez((cx, my - 1.8), (cx + 5.0, my - 3.6), right_c, 14)
-    c.mix(c.mask(poly(upper + mouth[::-1]), 0.35), darker(lip, 0.82), 0.8)
-    lower = bez((left_c[0] + 1.6, left_c[1] + 0.4), (cx, my + 7.4 + smile), (right_c[0] - 1.6, right_c[1] + 0.4), 30)
-    c.mix(c.mask(poly(mouth + lower[::-1]), 0.55), lip, 0.6)
-    c.light(c.mask(ell(cx, my + 2.9 + smile * 0.8, 3.6, 1.0), 0.8), 0.14)
+        paint_eye(c, s, iris, lash, r, open_=1.0 - smile * 0.1)
+        paint_brow(c, s, brow, brow_tilt, r, brow_thick)
+    # Nose: shaded sides of the bridge, the lit bridge and tip, the wings and their creases,
+    # the nostrils, a warm tip, and the shadow it casts on the upper lip.
+    tip, base = -FL.NOSE_TIP_EL, -FL.NOSE_BASE_EL
+    for s in (-1, 1):
+        c.mul(c.mask(ribbon([(s * 3.3, tip - 11.0), (s * 3.6, tip - 5.5), (s * 4.8, tip - 0.5)], [1.4, 2.0, 2.4]), 1.8), 0.9)
+        c.mul(c.mask(line(bez((s * 4.0, tip + 0.6), (s * 9.0, tip + 1.4), (s * 6.0, base + 0.4)), 0.65), 0.55), 0.8)
+        c.mix(c.mask(ell(s * FL.NOSTRIL[0], -FL.NOSTRIL[1], 1.5, 0.85), 0.4), darker(skin, 0.42), 0.85)
+        c.mul(c.mask(ell(s * 6.4, -FL.NOSE_WING[1] + 0.3, 2.4, 2.4), 1.3), (0.95, 0.88, 0.86))
+    c.light(c.mask(line([(0.0, tip - 10.0), (0.0, tip - 3.0)], 1.3), 1.2), 0.06)
+    c.light(c.mask(ell(-0.3, tip - 0.8, 1.9, 1.5), 1.0), 0.12)
+    c.mix(c.mask(ell(0.0, tip - 0.5, 6.5, 5.0), 3.0), (0.74, 0.38, 0.32), 0.1)
+    c.mul(c.mask(ell(0.0, base + 1.3, 6.2, 1.8), 1.3), 0.84)
+    my = -FL.MOUTH_EL
+    for s in (-1, 1):
+        c.mul(c.mask(line([(s * 1.4, base + 1.6), (s * 2.0, my - FL.UPPER_LIP - 0.3)], 0.5), 0.6), 0.94)
+    # Mouth: a darker upper lip with its bow, a fuller lower lip with a highlight, the line
+    # between them; a smile lifts the corners (a smirk only the left one).
+    lift_l = 2.4 * smile + 2.2 * smirk
+    lift_r = 2.4 * smile
+    w = FL.MOUTH_HALF + 1.0 * smile
+    left_c = (-w, my + 0.2 - lift_l)
+    right_c = (w, my + 0.2 - lift_r)
+    mouth = bez(left_c, (0.0, my + 1.0 + 1.2 * smile), right_c, 34)
+    ul, ll = FL.UPPER_LIP, FL.LOWER_LIP
+    upper = (bez(left_c, (-4.8, my - ul * 1.25), (0.0, my - ul + 0.5), 16)
+             + bez((0.0, my - ul + 0.5), (4.8, my - ul * 1.25), right_c, 16))
+    c.mix(c.mask(poly(upper + mouth[::-1]), 0.3), darker(lip, 0.8), 0.78)
+    lower = bez((left_c[0] + 1.6, left_c[1] + 0.4), (0.0, my + 2.0 * ll + smile), (right_c[0] - 1.6, right_c[1] + 0.4), 34)
+    c.mix(c.mask(poly(mouth + lower[::-1]), 0.45), lip, 0.62)
+    c.light(c.mask(ell(0.0, my + ll * 0.55 + smile * 0.6, 3.4, 0.85), 0.6), 0.14)
+    c.light(c.mask(line(bez((-4.5, my - ul - 0.4), (0.0, my - ul + 0.4), (4.5, my - ul - 0.4)), 0.5), 0.4), 0.06)
     if teeth:
-        upper_t = bez((cx - 7.6, my + 0.6 - smile), (cx, my + 1.8 + smile * 1.4), (cx + 7.6, my + 0.6 - smile), 20)
-        lower_t = bez((cx - 6.8, my + 1.6 - smile * 0.6), (cx, my + 3.6 + smile * 1.6), (cx + 6.8, my + 1.6 - smile * 0.6), 20)
-        c.mix(c.mask(poly(upper_t + lower_t[::-1]), 0.25), (0.93, 0.9, 0.84), 0.95)
-        c.mul(c.mask(line(upper_t, 0.5), 0.25), 0.8)
-    c.mix(c.mask(ribbon(mouth, profile(len(mouth), (0.0, 1.0), (0.5, 0.75), (1.0, 1.0))), 0.25),
-          darker(lip, 0.32), 0.9)
+        upper_t = bez((-7.0, my + 0.5 - smile), (0.0, my + 1.6 + smile * 1.3), (7.0, my + 0.5 - smile), 20)
+        lower_t = bez((-6.2, my + 1.5 - smile * 0.6), (0.0, my + 3.4 + smile * 1.5), (6.2, my + 1.5 - smile * 0.6), 20)
+        c.mix(c.mask(poly(upper_t + lower_t[::-1]), 0.2), (0.93, 0.9, 0.84), 0.95)
+        c.mul(c.mask(line(upper_t, 0.4), 0.2), 0.8)
+    c.mix(c.mask(ribbon(mouth, profile(len(mouth), (0.0, 0.75), (0.5, 0.5), (1.0, 0.75))), 0.15), darker(lip, 0.3), 0.92)
     for corner, lift in ((left_c, lift_l), (right_c, lift_r)):
-        c.mul(c.mask(ell(corner[0], corner[1], 1.1, 1.1), 0.6), 0.72)
+        c.mul(c.mask(ell(corner[0], corner[1], 1.0, 1.0), 0.5), 0.72)
         if lift > 1.0:
-            s = -1 if corner[0] < cx else 1
-            c.mul(c.mask(line(bez((corner[0] + s * 0.6, corner[1] - 2.8), (corner[0] + s * 2.4, corner[1]),
-                                  (corner[0] + s * 1.0, corner[1] + 2.6)), 0.6), 0.6), 0.84)
-    c.mul(c.mask(ell(cx, my + 8.6, 6.0, 1.5), 1.3), 0.88)
-    c.light(c.mask(ell(cx, 193.0, 6.0, 3.4), 2.5), 0.07)
+            s = -1 if corner[0] < 0 else 1
+            c.mul(c.mask(line(bez((corner[0] + s * 0.6, corner[1] - 2.6), (corner[0] + s * 2.2, corner[1]),
+                                  (corner[0] + s * 1.0, corner[1] + 2.4)), 0.5), 0.5), 0.84)
+    c.mul(c.mask(ell(0.0, my + ll + 2.2, 5.5, 1.3), 1.1), 0.87)
+    c.light(c.mask(ell(0.0, -FL.CHIN_EL - 1.0, 6.0, 3.0), 2.2), 0.06)
     if age:
+        ey = -FL.EYE_EL
         for s in (-1, 1):
-            c.mul(c.mask(line(bez((cx + s * 6.4, 157.5), (cx + s * 12.5, 166.0), (cx + s * 13.4, 182.5)), 0.8), 0.9), 0.84)
+            c.mul(c.mask(line(bez((s * 6.0, base - 1.5), (s * 11.5, base + 4.5), (s * 12.8, my + 3.5)), 0.8), 0.9), 0.84)
             for k in range(3):
-                y0 = 134.5 + k * 2.1
-                c.mul(c.mask(line([(cx + s * 24.0, y0), (cx + s * 27.5, y0 - 1.2 + k * 1.1)], 0.45), 0.4), 0.88)
-            c.mul(c.mask(line(bez((cx + s * 9.5, 143.0), (cx + s * 15.0, 145.0), (cx + s * 21.0, 142.5)), 0.5), 0.7), 0.9)
+                y0 = ey - 1.2 + k * 1.5
+                c.mul(c.mask(line([(s * 32.0, y0), (s * 35.5, y0 - 0.9 + k * 0.8)], 0.4), 0.35), 0.88)
+            c.mul(c.mask(line(bez((s * 12.5, ey + 5.0), (s * 20.0, ey + 6.6), (s * 27.5, ey + 4.6)), 0.45), 0.6), 0.9)
         for k in range(3):
-            y0 = 103.0 + k * 5.0
-            c.mul(c.mask(line(bez((cx - 15.0, y0 + 0.6), (cx, y0 - 1.6), (cx + 15.0, y0 + 0.6)), 0.55), 0.7), 0.9)
+            y0 = -24.0 - k * 4.5
+            c.mul(c.mask(line(bez((-15.0, y0 + 0.6), (0.0, y0 - 1.6), (15.0, y0 + 0.6)), 0.5), 0.6), 0.9)
     if moustache:
-        band = bez((cx - 17.0, my - 2.0), (cx, my - 10.0), (cx + 17.0, my - 2.0), 30)
-        widths = profile(len(band), (0.0, 0.8), (0.3, 4.2), (0.5, 4.8), (0.7, 4.2), (1.0, 0.8))
-        c.mix(c.mask(ribbon([(x, y - 1.8) for x, y in band], widths), 0.5), brow, 0.7)
-        for _ in range(140):
+        band = bez((-15.5, my - 1.2), (0.0, my - 8.4), (15.5, my - 1.2), 30)
+        widths = profile(len(band), (0.0, 0.8), (0.3, 3.8), (0.5, 4.3), (0.7, 3.8), (1.0, 0.8))
+        c.mix(c.mask(ribbon([(x, y - 1.6) for x, y in band], widths), 0.45), brow, 0.7)
+        for _ in range(170):
             t = float(r.random())
             i = min(int(t * (len(band) - 1)), len(band) - 1)
             x, y = band[i]
-            s = -1 if x < cx else 1
-            y -= 1.8 + (r.random() - 0.5) * widths[i] * 0.9
-            L = 1.6 + r.random() * 1.2
-            c.mix(c.mask(line([(x, y), (x + s * L * 0.45, y + L)], 0.32)), darker(brow, 0.7 + r.random() * 0.6),
-                  0.7)
-    # Scalp under the hair, painted as hair so the gaps between clumps stay dark.
-    hm = hair_mask(c, style, r)
-    streak = fbm(n, n, [(220, 1.0)], r)[..., None]
+            s = -1 if x < 0 else 1
+            y -= 1.6 + (r.random() - 0.5) * widths[i] * 0.9
+            L = 1.4 + r.random() * 1.0
+            c.mix(c.mask(ribbon([(x, y), (x + s * L * 0.45, y + L)], [0.28, 0.06]), 0.04),
+                  darker(brow, 0.7 + r.random() * 0.6), 0.7)
+    # Scalp under the hair, painted as hair so the gaps between clumps stay dark; the skin
+    # just below the hairline a little shaded by it.
+    hm, hl = hair_mask(c, style, r)
+    c.mul(c.field(smoothstep(hl - 10.0, hl - 1.0, el) * (1.0 - hm)), 0.93)
+    streak = soft_noise(c, [(260, 1.0)], r)[..., None]
     tone = np.array(hair_col, np.float32) * (1.0 + 0.18 * streak)
-    c.a += (tone - c.a) * hm
+    c.a += (tone - c.a) * hm[..., None]
     return c.image()
 
 
 # --- Hair, skin -------------------------------------------------------------------
 
-def hair(colour, grey=0.0, seed=3):
-    """Strands along v (root at the top, tip at the bottom), tileable across u."""
+def hair(colour, grey=0.0, seed=3, sheen=(0.07, 0.08, 0.1)):
+    """Strands along v (root at the top, tip at the bottom), tileable across u: darker
+    roots, lighter tips, and a sheen band (the ring of light on hair) broken up strand by
+    strand, with a cool tint on dark hair."""
     r = np.random.default_rng(seed)
     w, h = 128, 256
     col = np.array(colour, np.float32)
@@ -407,14 +586,16 @@ def hair(colour, grey=0.0, seed=3):
     shift = (np.sin(np.linspace(0, math.tau * 1.5, h)) * 3.0).astype(int)
     idx = (np.arange(w)[None, :] + shift[:, None]) % w
     s = strands[idx][..., None]
-    a = col * (1.0 + 0.22 * s)
+    a = col * (1.0 + 0.24 * s)
     v = np.linspace(0.0, 1.0, h)[:, None, None]
-    a *= 0.66 + 0.34 * smoothstep(0.0, 0.3, v)
-    # A soft sheen band (cool on dark hair), broken up strand by strand.
-    sheen = col * 2.4 + np.array([0.07, 0.08, 0.1], np.float32)
-    band = np.exp(-((v - 0.4) / 0.11) ** 2) * (0.55 + 0.45 * np.clip(s * 0.6 + 0.5, 0, 1))
-    a += (sheen - a) * band * 0.42
-    a *= 1.0 + 0.1 * smoothstep(0.75, 1.0, v)
+    a *= 0.62 + 0.38 * smoothstep(0.0, 0.3, v)
+    # Lighter toward the tips.
+    a *= 1.0 + 0.3 * smoothstep(0.55, 1.0, v)
+    # The sheen band, its edge shifted strand by strand.
+    sh = col * 2.6 + np.array(sheen, np.float32)
+    jitter = (strands[idx][..., None] * 0.035)
+    band = np.exp(-((v - 0.36 + jitter) / 0.075) ** 2) * (0.5 + 0.5 * np.clip(s * 0.7 + 0.5, 0, 1))
+    a += (sh - a) * band * 0.55
     a *= 1.0 + r.normal(0.0, 0.04, (h, w, 1)).astype(np.float32)
     if grey > 0.0:
         pick = (r.random((1, w, 1)) < grey)
@@ -439,7 +620,7 @@ class Folds:
     """A grey fold map (FOLD_NEUTRAL = no change) in UV units 0..1, wrapping across u."""
 
     def __init__(self, px=512, seed=7):
-        self.c = Canvas(px, 1.0, (FOLD_NEUTRAL,) * 3, ss=2)
+        self.c = Canvas(px * 2, px * 2, (0.0, 0.0, 1.0, 1.0), (FOLD_NEUTRAL,) * 3, out=(px, px))
         self.r = np.random.default_rng(seed)
 
     def _wrapped(self, pts, fn):
@@ -447,6 +628,7 @@ class Folds:
 
     def crease(self, pts, width, depth, blur=None, ridge=0.5, ridge_side=(0.0, -1.0)):
         """A dark soft line with a lit ridge beside it (ridge_side: offset direction)."""
+        depth = min(depth * FOLD_DEPTH, 0.6)
         b = blur if blur is not None else width * 0.8
         self.c.mul(self.c.mask(self._wrapped(pts, lambda p: line(p, width)), b), 1.0 - depth)
         if ridge > 0.0:
@@ -455,7 +637,7 @@ class Folds:
             self.c.light(self.c.mask(self._wrapped(lit, lambda p: line(p, width * 0.8)), b * 1.2), depth * ridge)
 
     def band(self, y0, y1, depth, blur):
-        self.c.mul(self.c.mask(lambda d, c: d.rectangle([*c.P(-0.1, y0), *c.P(1.1, y1)], fill=255), blur), 1.0 - depth)
+        self.c.mul(self.c.mask(rect(-0.1, y0, 1.1, y1), blur), 1.0 - min(depth * FOLD_DEPTH, 0.6))
 
     def wavy(self, u, y0, y1, amp, n=12):
         ph = self.r.random() * math.tau
@@ -647,7 +829,7 @@ def sport_shorts():
 def panjabi():
     w, h = 512, 256
     cream = (0.9, 0.87, 0.78)
-    img = plain(w, cream, 0.035, 0.015).resize((w, h))
+    img = stripes(w, cream, [((0.83, 0.8, 0.71), 0.0, 0.35)], pitch=1.0 / 32).resize((w, h))
     d = ImageDraw.Draw(img)
     cx = w // 2
     edge = tuple(int(v * 0.84) for v in rgb(cream))
@@ -690,7 +872,7 @@ def sneaker_top():
 
 
 # Skin tones (sRGB), from the references: main boy darkest, rival lightest. make_characters.py
-# uses the same values for the plain-coloured parts (hands, ears, nose).
+# uses the same values for the plain-coloured parts (hands, ears).
 SKIN = {
     "main_boy": (0.53, 0.35, 0.25),
     "helper_boy": (0.56, 0.37, 0.26),
@@ -701,19 +883,22 @@ HAIR = {"black": (0.07, 0.06, 0.06), "brown": (0.26, 0.16, 0.1), "grey": (0.3, 0
 
 
 def main():
+    only_faces = "faces" in sys.argv[1:]
     # Faces.
-    save(face(SKIN["main_boy"], HAIR["black"], "messy", brow_tilt=2.5, seed=1), "face_main_boy")
-    save(face(SKIN["helper_boy"], HAIR["black"], "short", brow_tilt=-1.2, smile=1.0, teeth=True, blush=0.17,
+    save(face(SKIN["main_boy"], HAIR["black"], "messy", brow_tilt=1.6, brow_thick=1.1, seed=1), "face_main_boy")
+    save(face(SKIN["helper_boy"], HAIR["black"], "short", brow_tilt=-0.9, smile=0.7, teeth=True, blush=0.17,
               seed=2), "face_helper_boy")
     save(face(SKIN["rival_kid"], HAIR["brown"], "spiky", brow=(0.2, 0.12, 0.08), iris=(0.22, 0.13, 0.07),
-              brow_tilt=4.5, smirk=1.0, seed=3), "face_rival_kid")
+              brow_tilt=3.0, smirk=0.8, freckles=0.6, seed=3), "face_rival_kid")
     save(face(SKIN["uncle"], HAIR["grey"], "receding", brow=(0.32, 0.3, 0.29), brow_thick=1.15, moustache=True,
-              smile=0.6, age=True, blush=0.1, seed=4), "face_uncle")
+              smile=0.45, age=True, blush=0.1, seed=4), "face_uncle")
+    if only_faces:
+        return
     for name, tone in SKIN.items():
         save(skin_tile(tone, seed=len(name)), "skin_" + name)
     save(hair(HAIR["black"]), "hair_black")
-    save(hair(HAIR["brown"], seed=4), "hair_brown")
-    save(hair(HAIR["grey"], grey=0.45, seed=5), "hair_grey")
+    save(hair(HAIR["brown"], seed=4, sheen=(0.12, 0.08, 0.04)), "hair_brown")
+    save(hair(HAIR["grey"], grey=0.45, seed=5, sheen=(0.1, 0.1, 0.1)), "hair_grey")
     # Main boy: blue-grey and beige plaid shirt, dark brown shorts, red gamcha.
     save(plaid(256, (0.62, 0.55, 0.44),
                bands=[((0.33, 0.38, 0.46), 0.0, 0.32), ((0.42, 0.36, 0.3), 0.5, 0.12)],
@@ -726,9 +911,11 @@ def main():
          "gamcha_red")
     save(top_folds("shirt", buttons=True, seed=21), "folds_main_boy_top")
     save(bottom_folds("shorts", seed=22), "folds_main_boy_bottom")
-    # Helper boy (references: the younger boy): muted brick-red shirt, navy denim shorts.
-    save(plaid(128, (0.62, 0.3, 0.24), bands=[((0.55, 0.26, 0.21), 0.0, 0.5)],
-               lines=[((0.7, 0.38, 0.3), 0.25, 0.04)], pitch=0.25), "shirt_brick")
+    # Helper boy (references: the younger boy): a muted brick-red shirt with darker and cream
+    # stripes, navy denim shorts.
+    save(stripes(128, (0.62, 0.3, 0.24),
+                 [((0.47, 0.2, 0.16), 0.0, 0.3), ((0.88, 0.78, 0.66), 0.5, 0.07), ((0.4, 0.17, 0.14), 0.75, 0.04)],
+                 pitch=0.25), "shirt_brick")
     save(denim(128, (0.17, 0.22, 0.33)), "denim_navy")
     save(top_folds("shirt", buttons=True, seed=31), "folds_helper_boy_top")
     save(bottom_folds("shorts", seed=32), "folds_helper_boy_bottom")
@@ -739,9 +926,9 @@ def main():
     save(sneaker_top(), "sneaker_top")
     save(top_folds("jersey", seed=41), "folds_rival_kid_top")
     save(bottom_folds("sport_shorts", seed=42), "folds_rival_kid_bottom")
-    # Uncle: off-white panjabi, blue-green checked lungi.
+    # Uncle: off-white panjabi with a faint woven stripe, blue-green checked lungi.
     save(panjabi(), "panjabi_wrap")
-    save(plain(128, (0.9, 0.87, 0.78), 0.035, 0.015), "cloth_panjabi")
+    save(stripes(128, (0.9, 0.87, 0.78), [((0.83, 0.8, 0.71), 0.0, 0.35)], pitch=0.125), "cloth_panjabi")
     save(plaid(256, (0.42, 0.52, 0.52),
                bands=[((0.2, 0.27, 0.38), 0.0, 0.3), ((0.55, 0.62, 0.58), 0.55, 0.15)],
                lines=[((0.88, 0.86, 0.8), 0.4, 0.035), ((0.12, 0.15, 0.2), 0.8, 0.04)], pitch=0.5),

@@ -139,9 +139,11 @@ final art, music.
   glow red; icon chips (wind, line, rival); a warning plate that slides in; a banner band; a
   level ring with a halo and ticks; kite-shaped badges; the menu hero (layered rays, flare, kite
   glow, a deeper skyline); a diagonal slash wipe. All in the one theme (see Look).
-- **C, character look (next):** painted faces, warmer skin, sculpted hair clumps, happy, focused
-  and sad expressions at the launch, a cut and a loss, patterned clothes with folds. Keep the
-  outline, the toon shading and the hand IK.
+- **C, character look (done):** sculpted heads with painted 2048 px faces, skin shading of its
+  own, chunky hair locks, happy, focused and sad expressions (at the launch, a cut and a loss),
+  striped and checked clothes with folds, thin round glasses on the uncle. The outline, the toon
+  shading and the hand IK are unchanged. Close-ups: `docs/screenshots/faces_after*.jpg` and
+  `hands_pull_after.jpg`.
 - Still no props, new kite models or online play.
 
 ## Look (art direction)
@@ -209,8 +211,19 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   and an inverted-hull outline (`outline.gdshader`).
   - Clothes multiply in a fold map on the second UV set (`folds_<who>_top/bottom.png`, grey 0.8 =
     no change, scaled by `fold_gain`), so creases stay put whatever the fabric's tiling.
+  - Bare skin (materials ending `_face`, `_skin`, `_ear`, `_hand`) has its own settings
+    (`skin_*`): a softer band, a warm shade, a reddish band where the light turns, no rim, little
+    shine and a little less saturation, so faces never look plastic or orange.
   - Outlines are thinner on hands and hair (`hand_outline_scale`, `hair_outline_scale`); nails
-    have none.
+    and the uncle's glasses have none.
+  - **Expressions:** the head is a mesh of its own with three blend shapes, `happy`, `focused`
+    and `sad`, eased in at `expression_rate`. Everyone is happy after their side cuts or wins and
+    sad after their side is cut or loses (the uncle sides with the player, a helper with its
+    flyer). A flyer is also focused while the kite is held, during LAUNCH, for
+    `focus_after_launch` after it goes up, and while the lines are hooked. `--face=happy|focused|
+    sad|none` puts one face on everyone (close-ups). Keep blend shapes on the head only: in the
+    Compatibility renderer every surface of a mesh with blend shapes pays for them (on the whole
+    body they cost about 1 ms per character).
 - **Roles:**
   - FLYER, a child of a Flyer: idle, pull, holding poses, launch, cheer and sad, picked from
     the Flyer's kite state and the Match.
@@ -242,22 +255,33 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 - **Models:**
   - `tools/blender/make_characters.py` builds, rigs, animates and exports all four (main boy,
     helper boy, rival kid, uncle) in Blender 5.
+  - `tools/blender/face_layout.py` (plain Python, read by both scripts) says where the eyes,
+    brows, nose, mouth, chin, jaw, ears and hairlines sit, as azimuth and elevation round the
+    head's centre, and how each expression moves the face. The head's UVs are those same
+    angles, so the painted features land on the sculpted ones.
+  - The head is a grid in that angle space: a skull with a tilted jaw cut plus sculpted bumps
+    (sockets, brow ridge, nose, cheekbones, lips, chin). Each expression is a shape key that
+    slides the surface along the head, so the paint moves with it. Ears are flared, dished
+    shells.
   - `tools/blender/paint_outfits.py` paints their textures:
-    - faces at 1024 px: eyes with lids, lashes, irises and catchlights, brows, nose and cheek
-      shading, lips, a hairline, and per-character touches (the helper's smile, the rival's
-      smirk, the uncle's moustache and lines);
-    - a skin texture per character, strand textures for black, brown and grey hair;
-    - the fabrics (plaid, brick shirt, navy denim, jersey, panjabi, lungi, gamcha...) and a fold
-      map for every top and bottom.
-  - Hair is a cap plus clumps grown along the scalp's flow (messy, short, spiky, receding
-    styles). Fingers have nails.
+    - faces at 2048 px: skin zones (warmer cheeks, nose and forehead, darker sockets), eyes with
+      a socket, lid crease, upper and lower lids, lashes, irises and two catchlights, brows in
+      strokes, nose and cheek shading, lips, a hairline, and per-character touches (the helper's
+      smile, the rival's smirk and freckles, the uncle's moustache and lines);
+    - a skin texture per character, strand textures for black, brown and grey hair with lighter
+      tips and a sheen band;
+    - the fabrics (plaid, striped brick shirt, navy denim, jersey, striped panjabi, lungi,
+      gamcha...) and a fold map for every top and bottom.
+  - Hair is a cap plus chunky locks that hug the scalp, curl and taper (messy, short, spiky,
+    receding styles), with a fringe and a few strays. Fingers have nails. The uncle's glasses
+    are thin round rims with a bridge and arms to the ears.
   - Outfits follow `reference/Characters`: the main boy in a plaid shirt, red gamcha and brown
     shorts; the helper boy (younger) in a brick shirt, navy denim shorts and sandals; the rival
     in an orange number-7 jersey, black sport shorts and white sneakers; the uncle in a panjabi
     and lungi.
   - Both scripts are run by hand (see Running), and the outputs are committed. Keep the UV order
     (UVMap first, UV2 second): the fold maps read UV2.
-- **Cost:** each visible skinned character costs about 1.7 ms on macOS OpenGL, so keep the
+- **Cost:** each visible skinned character costs about 1 ms on macOS OpenGL, so keep the
   count small.
 
 ## Menus and progression
@@ -590,9 +614,13 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 python3 tools/ui/make_icons.py
 python3 tools/ui/make_ui_textures.py
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script tools/ui/make_theme.gd
-# Rebuild the characters (textures first, then models; Blender 5, Python 3 with Pillow + NumPy)
-python3 tools/blender/paint_outfits.py
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/blender/make_characters.py -- [main_boy helper_boy rival_kid uncle] [--preview DIR]
+# Rebuild the characters (textures first, then models; Blender 5, Python 3 with Pillow + NumPy).
+# `faces` repaints only the faces. --face-preview DIR renders each head's expressions instead of
+# exporting (--sculpt: plain grey, to judge the shape)
+python3 tools/blender/paint_outfits.py [faces]
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/blender/make_characters.py -- [main_boy helper_boy rival_kid uncle] [--preview DIR] [--face-preview DIR [--sculpt]]
+# Face close-up in a match, everyone wearing one expression (happy, focused, sad or none)
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=field --autopilot --hide-hud --face=happy --camera=0.12,1.38,-0.75,0,1.31,0,24 --screenshot=14 --screenshot-dir=/tmp/shots --quit-at=14.5
 # Headless tests (physics sims, faster than real time): flight, line, cut, ai, launch, match, menus,
 # prep, local (two players: input routing, both gear checks, launch, helpers, pause, fight, cut,
 # result for both, pack-up)

@@ -3,6 +3,7 @@
     python3 tools/blender/paint_outfits.py          # textures first
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \\
         --python tools/blender/make_characters.py -- [main_boy helper_boy rival_kid uncle] [--preview DIR]
+    (--face-preview DIR [--sculpt]: head close-ups with each expression, nothing exported)
 
 Everything is built from code (original work): a skin-modifier body, a shaped
 head with a painted face, hair, clothes, a 16-bone rig and the animations.
@@ -18,6 +19,9 @@ import bmesh
 import bpy
 from mathutils import Matrix, Quaternion, Vector, noise
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import face_layout as FL  # noqa: E402  (shared with paint_outfits.py)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "assets", "characters")
 TEX = os.path.join(OUT, "textures")
@@ -32,9 +36,6 @@ SKIN = {
     "rival_kid": (0.7, 0.5, 0.37),
     "uncle": (0.62, 0.43, 0.31),
 }
-# Hairline per hair style, degrees of elevation on the head (front, side, back); the
-# same table is in paint_outfits.py (which paints the scalp under it as hair).
-HAIRLINES = {"messy": (18, -2, -38), "short": (22, 4, -30), "spiky": (20, 0, -34), "receding": (48, -4, -26)}
 # Cloth fold atlases on UV2 (see paint_outfits.py): parts of the texture's height.
 TOP_ATLAS = {"torso": (0.0, 0.7), "sleeve": (0.75, 1.0)}
 PANJABI_ATLAS = {"torso": (0.0, 0.4), "skirt": (0.4, 0.7), "sleeve": (0.75, 1.0)}
@@ -62,7 +63,7 @@ SPECS = {
         face="face_uncle", hair="receding", hair_tex="hair_grey",
         top=dict(kind="panjabi", tex="panjabi_wrap", cloth_tex="cloth_panjabi", tile=0.15, sleeve=2.0),
         bottom=dict(kind="lungi", tex="lungi_plaid", tile=0.26),
-        gamcha=None, feet="sandals", glasses=True),
+        gamcha=None, feet="sandals", glasses=True, nose=1.25),
 }
 
 
@@ -119,7 +120,9 @@ def joints(spec):
     J["neck"] = Vector((0, 0, z(0.83 if not ad else 0.845)))
     J["neck_top"] = Vector((0, 0, z(0.868 if not ad else 0.878)))
     head_r = (0.073 if not ad else 0.06) * h
-    J["head_c"] = Vector((0, 0.004 * s, z(1.0) - head_r * 1.05))
+    # The head sits a little below the top of the head bone (the short chin would leave a
+    # long neck); hair makes up the height.
+    J["head_c"] = Vector((0, 0.004 * s, z(1.0) - head_r * 1.05 - 0.022 * s))
     J["head_top"] = Vector((0, 0, z(1.0)))
     sx = (0.107 if not ad else 0.118) * h * (1.0 + (g - 1.0) * 0.4)
     J["shoulder_R"] = Vector((sx, 0, z(0.805 if not ad else 0.82)))
@@ -144,7 +147,7 @@ def joints(spec):
         waist=(0.108 * s * g * b, 0.074 * s * g * b ** 1.6),
         chest=(0.124 * s * g * (1 + (b - 1) * 0.5), 0.08 * s * g * (1 + (b - 1) * 0.8)),
         upper_chest=(0.132 * s * g, 0.075 * s * g),
-        neck=0.043 * s * (1 + (g - 1) * 0.8), hip=0.076 * s * g, thigh=0.07 * s * g,
+        neck=0.047 * s * (1 + (g - 1) * 0.8), hip=0.076 * s * g, thigh=0.07 * s * g,
         knee=0.046 * s * g, calf=0.05 * s * g, ankle=0.032 * s, toe=(0.035 * s, 0.019 * s), heel=0.032 * s,
         shoulder=0.047 * s * g, upper_arm=0.041 * s * g, elbow=0.034 * s * g, forearm=0.035 * s * g,
         wrist=0.026 * s * g, hand_scale=s * (1.12 if ad else 1.0),
@@ -172,8 +175,11 @@ def build_body(J, G):
     add("upper_chest", J["upper_chest"], G["upper_chest"])
     add("neck", J["neck"], G["neck"])
     add("neck_top", J["neck_top"], G["neck"] * 0.95)
+    # Geometry only: the neck goes on up inside the head, closing the gap under the short
+    # chin (the bones stop at neck_top).
+    add("neck_in", J["head_c"] - Vector((0, J["head_c"].y, G["head"][2] * 0.4)), G["neck"] * 0.85)
     for a, b in [("pelvis", "waist"), ("waist", "chest"), ("chest", "upper_chest"),
-                 ("upper_chest", "neck"), ("neck", "neck_top")]:
+                 ("upper_chest", "neck"), ("neck", "neck_top"), ("neck_top", "neck_in")]:
         link(a, b)
     for sd in ("R", "L"):
         S = lambda k: k + "_" + sd
@@ -222,196 +228,368 @@ def build_body(J, G):
     return body
 
 
-def build_head(J, G, spec):
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=22, radius=1.0)
+# --- Head --------------------------------------------------------------------------
+#
+# The head is a sphere of directions from head_c, denser over the face, each pushed out to
+# a base surface (a rounded skull with a short chin, head_base) and then sculpted: eye
+# sockets, brow ridge, nose, cheeks, lips and chin are soft bumps at the places the face
+# layout gives (face_layout.py). The face texture's UVs come from the same directions, so
+# the painted features sit on their shapes. Expression shape keys slide the surface along
+# the head (with its bumps), so the painted features move with it.
+
+HEAD_TOP = 0.95        # the skull's height above the centre, as a share of rz
+HEAD_BACK = 1.05       # the back of the skull, fuller than the front
+HEAD_JAW_NARROW = 0.12  # how much narrower the head gets toward the jaw
+JAW_ROUND = 0.12       # rounding of the jaw's edge, as a share of rz (the line: FL.jaw_el)
+# How steeply the underside falls from the jaw line toward the neck: under the chin, at the
+# jaw's corners and at the back of the skull (rise per run).
+JAW_TILT = (0.35, 0.15, 0.6)
+# Sculpted face: (az, el, spread az, spread el, height in m for a 1.5 m kid); a patch off the
+# centre line has a mirror twin. Spreads are kept wide enough that no crease is sharper than
+# the outline is thick (an inverted hull folds over in a tight crease).
+FACE_BUMPS = [
+    (FL.EYE_AZ, FL.EYE_EL + 0.5, 8.5, 5.5, -0.0045),                    # eye socket
+    (FL.EYE_AZ, FL.EYE_EL, 6.0, 3.4, 0.0024),                           # eyeball under the lids
+    (18.0, FL.BROW[1][1] - 1.3, 11.0, 3.8, 0.0028),                     # brow ridge
+    (0.0, FL.BROW[0][1] - 0.5, 5.0, 4.0, 0.0014),                       # between the brows
+    (0.0, (FL.NOSE_TOP_EL + FL.NOSE_TIP_EL) * 0.5, 3.4, 5.5, 0.0042),   # nose bridge
+    (0.0, FL.NOSE_TIP_EL, 4.8, 4.2, 0.0105),                            # nose tip
+    (FL.NOSE_WING[0], FL.NOSE_WING[1], 3.2, 2.6, 0.0045),               # nose wing
+    (0.0, FL.NOSE_BASE_EL + 0.5, 2.6, 2.4, 0.0035),                     # under the tip
+    (33.0, FL.CHEEK[1] + 6.0, 9.0, 6.0, 0.0024),                        # cheekbone
+    (FL.CHEEK[0], FL.CHEEK[1], 8.0, 7.0, 0.0036),                       # cheek
+    (0.0, FL.MOUTH_EL + 2.2, 10.5, 2.4, 0.0028),                        # upper lip
+    (0.0, FL.MOUTH_EL - 2.2, 8.5, 2.3, 0.003),                          # lower lip
+    (0.0, FL.MOUTH_EL - 6.5, 8.0, 2.2, -0.0012),                        # under the lower lip
+    (0.0, FL.CHIN_EL, 7.5, 4.2, 0.0036),                                # chin
+    (44.0, 16.0, 9.0, 9.0, -0.0018),                                    # temple
+    (50.0, -22.0, 15.0, 11.0, 0.0045),                                  # full lower cheeks
+]
+NOSE_BUMPS = (4, 5, 6, 7)  # indices of the nose patches (an adult's nose is bigger)
+
+
+def head_dir(az, el):
+    """Unit direction from the head's centre at an azimuth and elevation (deg)."""
+    a, e = math.radians(az), math.radians(el)
+    return Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
+
+
+def smin(a, b, k):
+    """Smooth minimum: like min(a, b), rounded over a width k."""
+    h = min(max(0.5 + 0.5 * (b - a) / k, 0.0), 1.0)
+    return b + (a - b) * h - k * h * (1.0 - h)
+
+
+def skull_axes(G, d):
+    """Half-axes of the skull's ellipsoid on the side of the direction d."""
     rx, ry, rz = G["head"]
-    c = J["head_c"]
-    for v in bm.verts:
-        x, y, z = v.co
-        # Narrower jaw and chin, flatter sides, slightly fuller back of the skull.
-        jaw = smoothstep(0.0, -1.0, z)
-        sx = rx * (1.0 - 0.28 * jaw)
-        sy = ry * (1.0 - 0.12 * jaw) * (1.06 if y < 0 else 1.0)
-        v.co = Vector((x * sx, y * sy, z * rz)) + c
-    head = bm_to_object("head", bm)
-    parts = [head]
-    # Ears and nose.
-    for side in (1, -1):
-        bm = bmesh.new()
-        bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=1.0)
-        for v in bm.verts:
-            v.co = Vector((v.co.x * 0.012, v.co.y * 0.018, v.co.z * 0.028)) * (spec["height"] / 1.5) \
-                + c + Vector((side * rx * 0.93, -0.01, -0.012))
-        parts.append(bm_to_object("ear", bm))
+    jaw = smoothstep(0.0, -1.0, d.z)
+    return (rx * (1.0 - HEAD_JAW_NARROW * jaw), ry * (1.0 - 0.08 * jaw) * (HEAD_BACK if d.y < 0.0 else 1.0),
+            rz * (HEAD_TOP if d.z > 0.0 else 1.0))
+
+
+def skull_radius(G, d):
+    sx, sy, sz = skull_axes(G, d)
+    return 1.0 / math.sqrt((d.x / sx) ** 2 + (d.y / sy) ** 2 + (d.z / sz) ** 2)
+
+
+def jaw_line(az):
+    """Elevation (deg) of the jaw line at an azimuth (face_layout.jaw_el), and how steeply
+    the underside falls from it toward the neck."""
+    side = smoothstep(10.0, 88.0, abs(az))
+    back = smoothstep(95.0, 165.0, abs(az))
+    tilt = JAW_TILT[0] + (JAW_TILT[1] - JAW_TILT[0]) * side
+    tilt += (JAW_TILT[2] - JAW_TILT[1]) * back
+    return FL.jaw_el(az), tilt
+
+
+def head_base(G, d):
+    """Distance from head_c to the unsculpted head along the unit direction d: the skull,
+    cut off below the jaw line all round (rounded), the underside falling toward the neck.
+    So the face ends in a short chin, the jaw turns under below the ears and the back of
+    the skull meets the neck at the nape."""
+    r = skull_radius(G, d)
+    if d.z > 0.2:
+        return r
+    az = math.degrees(math.atan2(d.x, d.y))
+    el_edge, tilt = jaw_line(az)
+    edge = head_dir(az, el_edge)
+    # In the vertical plane through this azimuth: the cut line passes the jaw line's point
+    # on the skull (rho_e, z_e) and falls by `tilt` per metre toward the neck.
+    t_e = skull_radius(G, edge)
+    rho_e, z_e = t_e * math.cos(math.radians(el_edge)), t_e * math.sin(math.radians(el_edge))
+    el = math.asin(max(-1.0, min(1.0, d.z)))
+    den = math.sin(el) - tilt * math.cos(el)
+    if den > -1e-4:
+        return r
+    cut = (z_e - tilt * rho_e) / den
+    return smin(r, cut, G["head"][2] * JAW_ROUND) if cut > 0.0 else r
+
+
+def face_bump(az, el, s, nose=1.0):
+    """Height of the sculpted face (m) above the base surface at a direction (deg)."""
+    total = 0.0
+    for i, (a0, e0, sa, se, h) in enumerate(FACE_BUMPS):
+        k = nose if i in NOSE_BUMPS else 1.0
+        for side in ((1.0, -1.0) if a0 else (1.0,)):
+            q = ((az - side * a0) / sa) ** 2 + ((el - e0) / se) ** 2
+            if q < 20.0:
+                total += h * k * math.exp(-0.5 * q)
+    return total * s
+
+
+def head_point(J, G, az, el, s, nose=1.0):
+    d = head_dir(az, el)
+    return J["head_c"] + d * (head_base(G, d) + face_bump(az, el, s, nose))
+
+
+def head_normal(G, d):
+    """Outward normal of the skull's ellipsoid at the direction d (no face bumps)."""
+    sx, sy, sz = skull_axes(G, d)
+    p = d * skull_radius(G, d)
+    return Vector((p.x / sx ** 2, p.y / sy ** 2, p.z / sz ** 2)).normalized()
+
+
+def spaced(lo, hi, step):
+    """Angles from lo to hi (deg) whose spacing follows step(angle), the last one on hi."""
+    pts = [lo]
+    while pts[-1] < hi - 1e-6:
+        pts.append(pts[-1] + step(pts[-1]))
+    k = (hi - lo) / (pts[-1] - lo)
+    return [lo + (p - lo) * k for p in pts]
+
+
+def head_az_step(a):
+    a = abs(a)
+    return 1.8 + 1.7 * smoothstep(34.0, 58.0, a) + 6.5 * smoothstep(60.0, 110.0, a)
+
+
+def head_el_step(e):
+    return (1.8 + 1.7 * (smoothstep(20.0, 32.0, e) + smoothstep(-42.0, -54.0, e))
+            + 5.0 * (smoothstep(34.0, 62.0, e) + smoothstep(-56.0, -76.0, e)))
+
+
+def build_head(J, G, spec):
+    """The sculpted head (its directions from head_c are kept for the UVs and the shape
+    keys) and the two ears."""
+    s = spec["height"] / 1.5
+    nose = spec.get("nose", 1.0)
+    azs = spaced(-180.0, 180.0, head_az_step)[:-1]
+    els = spaced(-90.0, 90.0, head_el_step)
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=1.0)
-    for v in bm.verts:
-        v.co = Vector((v.co.x * 0.012, v.co.y * 0.014, v.co.z * 0.02)) * (spec["height"] / 1.5) \
-            + c + Vector((0, ry * 0.93, -0.028 * spec["height"] / 1.5))
-    parts.append(bm_to_object("nose", bm))
+    coords = []
+
+    def vert(az, el):
+        coords.append((az, el))
+        return bm.verts.new(head_point(J, G, az, el, s, nose))
+    bottom = vert(0.0, -90.0)
+    rings = [[vert(az, el) for az in azs] for el in els[1:-1]]
+    top = vert(0.0, 90.0)
+    n = len(azs)
+    for k in range(len(rings) - 1):
+        lo, hi = rings[k], rings[k + 1]
+        for j in range(n):
+            bm.faces.new((lo[j], lo[(j + 1) % n], hi[(j + 1) % n], hi[j]))
+    for j in range(n):
+        bm.faces.new((bottom, rings[0][(j + 1) % n], rings[0][j]))
+        bm.faces.new((top, rings[-1][j], rings[-1][(j + 1) % n]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    head = bm_to_object("head", bm)
+    add_expression_keys(head, J, G, coords, s, nose)
+    parts = [head] + [build_ear(J, G, spec, side) for side in (1, -1)]
     for o in parts:
         for poly in o.data.polygons:
             poly.use_smooth = True
     return parts
 
 
+def add_expression_keys(head, J, G, coords, s, nose):
+    """Shape keys 'happy', 'focused' and 'sad' (face_layout.EXPRESSIONS): each vertex slides
+    along the head to its new direction and keeps its own sculpted height there."""
+    head.shape_key_add(name="Basis", from_mix=False)
+    c = J["head_c"]
+    for name in ("happy", "focused", "sad"):
+        key = head.shape_key_add(name=name, from_mix=False)
+        key.value = 0.0
+        for i, (az, el) in enumerate(coords):
+            if abs(el) > 80.0:
+                continue
+            daz, d_el, dr = FL.expression_move(name, az, el)
+            if abs(daz) + abs(d_el) < 1e-5 and abs(dr) < 1e-7:
+                continue
+            d = head_dir(az + daz, el + d_el)
+            key.data[i].co = c + d * (head_base(G, d) + face_bump(az, el, s, nose) + dr * s)
+
+
+def build_ear(J, G, spec, side):
+    """A big ear that stands off the head: a thick oval disc, dished on its outer face
+    (the bowl inside the rim), narrower at the lobe, its top leaning back and its face
+    turned forward so the back edge sticks out."""
+    s = spec["height"] / 1.5 * (1.08 if spec["adult"] else 1.0)
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=12, radius=1.0)
+    flare = math.radians(30.0)
+    turn = Matrix.Rotation(flare, 3, "Z") @ Matrix.Rotation(math.radians(12.0), 3, "X")
+    d = head_dir(FL.EAR[0], FL.EAR[1])
+    # Out from the head so the front edge meets it and the back edge stands off.
+    centre = J["head_c"] + d * head_base(G, d) + Vector((0.003 + 0.0165 * math.sin(flare) * 0.8, -0.004, 0)) * s
+    for v in bm.verts:
+        x, y, z = v.co  # x: out from the head, y: forward, z: up
+        if x > 0.0:
+            x -= 1.2 * (1.0 - min(y * y + z * z, 1.0))
+        y *= 0.86 + 0.16 * z
+        p = turn @ Vector((x * 0.0075, y * 0.0155, z * 0.0245)) * s + centre
+        v.co = Vector((p.x * side, p.y, p.z))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return bm_to_object("ear", bm)
+
+
 def hairline(style, n):
     """Elevation (degrees) of the hairline in the direction n (from the head centre)."""
-    front, side, back = HAIRLINES[style]
-    fwd = math.cos(math.atan2(n.x, n.y))  # 1 = front
-    return side + (front - side) * max(fwd, 0) ** 1.5 + (back - side) * max(-fwd, 0) ** 1.2
+    return FL.hairline(style, math.degrees(math.atan2(n.x, n.y)))
 
 
-# Clumps per style: count, length range (share of the head height), width at the root
-# (share), how far the tips stand off the head (share), random turn (deg), and the lowest
-# elevation (deg) a tip may reach at the front (above the brows), the sides and the back.
-CLUMPS = {
-    "messy": (150, (0.26, 0.46), 0.17, 0.07, 30.0, (11.0, -8.0, -32.0)),
-    "short": (190, (0.12, 0.2), 0.13, 0.02, 20.0, (17.0, 0.0, -26.0)),
-    "spiky": (110, (0.3, 0.5), 0.17, 0.16, 24.0, (14.0, -2.0, -28.0)),
-    "receding": (90, (0.1, 0.18), 0.12, 0.015, 16.0, (40.0, -8.0, -24.0)),
+# Hair per style. Clumps: how many, their length range and root width (shares of the head
+# height), thickness (share of the width), how far the middle stands off the head (share),
+# the tip's curl away from the head (deg), a random turn (deg), and the lowest elevation
+# (deg) a tip may reach at the front (above the brows), the sides and the back. Then a fringe
+# of locks over the forehead (count, length range), a few stray strands, and how far the cap
+# sits off the scalp.
+HAIR = {
+    "messy": dict(count=50, length=(0.3, 0.46), width=0.22, thick=0.55, stand=0.05, curl=30.0, jitter=30.0,
+                  lowest=(19.0, 10.0, -32.0), fringe=(7, (0.24, 0.32)), strays=5, lift=1.05),
+    "short": dict(count=90, length=(0.12, 0.2), width=0.16, thick=0.55, stand=0.02, curl=18.0, jitter=22.0,
+                  lowest=(30.0, 12.0, -26.0), fringe=(0, (0.0, 0.0)), strays=0, lift=1.035),
+    "spiky": dict(count=46, length=(0.3, 0.48), width=0.21, thick=0.6, stand=0.15, curl=14.0, jitter=24.0,
+                  lowest=(26.0, 10.0, -28.0), fringe=(0, (0.0, 0.0)), strays=0, lift=1.045),
+    "receding": dict(count=44, length=(0.1, 0.17), width=0.15, thick=0.55, stand=0.014, curl=10.0, jitter=16.0,
+                     lowest=(54.0, 6.0, -24.0), fringe=(0, (0.0, 0.0)), strays=0, lift=1.03),
 }
+HAIR_RINGS = 8      # rings along each clump
+HAIR_SEGMENTS = 8   # sides round each clump
 
 
 def build_hair(J, G, style):
     """A thin cap over the scalp, then clumps of hair on it: tapered, flattened locks that
-    follow the style's flow (messy: out from the crown, the fringe falling forward; short:
-    close tufts; spiky: up and back; receding: sides and back only). UVs: the cap wraps
-    the head (strands run down it); each clump has u round it and v from root to tip."""
-    rx, ry, rz = G["head"]
+    follow the style's flow and curl away from the head at their tips (messy: out from the
+    crown, a fringe falling over the forehead and a few strays; short: close tufts; spiky:
+    up and back; receding: sides and back only). UVs: the cap wraps the head (strands run
+    down it); each clump has u round it and v from root (0) to tip (1)."""
+    P = HAIR[style]
     c = J["head_c"]
-    rnd = __import__("random").Random(hash(style) % 1000)
+    height = G["head"][2] * 2.0
+    rnd = __import__("random").Random(sum(map(ord, style)))
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new("UVMap")
-    lift = {"messy": 1.05, "short": 1.035, "spiky": 1.045, "receding": 1.03}[style]
+    lift = P["lift"]
+    low_front, low_side, low_back = P["lowest"]
 
-    def on_head(n, scale):
-        return Vector((n.x * rx * scale, n.y * ry * scale, n.z * rz * scale)) + c
+    def surface(d, scale):
+        return c + d * (head_base(G, d) * scale)
 
-    def normal_at(n):
-        return Vector((n.x / rx, n.y / ry, n.z / rz)).normalized()
+    def lowest(d):
+        """Lowest elevation (deg) a tip may reach in the direction d."""
+        fwd = math.cos(math.atan2(d.x, d.y))
+        return low_side + (low_front - low_side) * max(fwd, 0.0) + (low_back - low_side) * max(-fwd, 0.0)
 
-    # Cap.
-    cap = bmesh.new()
-    bmesh.ops.create_uvsphere(cap, u_segments=32, v_segments=20, radius=1.0)
-    kill = []
-    for f in cap.faces:
-        n = f.calc_center_median().normalized()
-        if math.degrees(math.asin(max(-1, min(1, n.z)))) < hairline(style, n):
-            kill.append(f)
-    bmesh.ops.delete(cap, geom=kill, context="FACES")
-    vmap = {}
+    def elevation(d):
+        return math.degrees(math.asin(max(-1.0, min(1.0, d.z))))
+
+    # Cap: a grid over the scalp whose lowest ring runs just above the painted hairline (the
+    # face texture paints the soft edge below it), closed by a fan at the crown.
+    cols, rows = 60, 12
     cap_faces = []
-    clumps = []  # (faces, probe face, probe centre)
-    for v in cap.verts:
-        n = v.co.normalized()
-        bump = 0.004 * (noise.noise(n * 5.0) * 0.5 + 0.5)
-        vmap[v] = bm.verts.new(on_head(n, lift) + n * bump)
-    for f in cap.faces:
-        nf = bm.faces.new([vmap[v] for v in f.verts])
-        cap_faces.append(nf)
-        us = []
-        for v in f.verts:
-            n = v.co.normalized()
-            us.append([(0.5 + math.atan2(n.x, n.y) / math.tau) * 3.0, math.acos(max(-1, min(1, n.z))) / math.pi * 2])
+    grid = []
+    for k in range(rows):
+        row = []
+        for j in range(cols):
+            az = -180.0 + j / cols * 360.0
+            hl = FL.hairline(style, az) + 1.5
+            el = hl + (90.0 - hl) * (k / rows) ** 0.9
+            d = head_dir(az, el)
+            bump = 0.004 * (noise.noise(d * 5.0) * 0.5 + 0.5) * smoothstep(0.0, 2.0, k)
+            row.append((bm.verts.new(surface(d, lift) + d * bump), az, el))
+        grid.append(row)
+    crown_v = bm.verts.new(surface(Vector((0, 0, 1)), lift) + Vector((0, 0, 0.004)))
+
+    def cap_face(corners):
+        f = bm.faces.new([v for v, _az, _el in corners])
+        us = [((0.5 + az / 360.0) * 3.0, (90.0 - el) / 90.0) for _v, az, el in corners]
         if max(u for u, _ in us) - min(u for u, _ in us) > 1.5:
             us = [(u + 3.0 if u < 1.5 else u, v) for u, v in us]
-        for loop, (u, v) in zip(nf.loops, us):
+        for loop, (u, v) in zip(f.loops, us):
             loop[uvl].uv = (u, 1.0 - v)
-    cap.free()
-    # Clumps, rooted on a spread of points over the hair area.
-    count, (len_lo, len_hi), width, stand, jitter, (low_front, low_side, low_back) = CLUMPS[style]
-    height = rz * 2.0
-    # Hair grows away from the crown (for a receding line, from the top of the forehead).
-    crown = Vector((0.0, 0.4, 0.92) if style == "receding" else (0.0, -0.35, 0.94)).normalized()
+        cap_faces.append(f)
+    for k in range(rows - 1):
+        for j in range(cols):
+            j2 = (j + 1) % cols
+            cap_face([grid[k][j], grid[k][j2], grid[k + 1][j2], grid[k + 1][j]])
+    for j in range(cols):
+        j2 = (j + 1) % cols
+        a, b = grid[-1][j], grid[-1][j2]
+        cap_face([a, b, (crown_v, (a[1] + b[1]) * 0.5 if abs(a[1] - b[1]) < 180 else a[1], 90.0)])
 
-    def lowest(q):
-        """Lowest elevation (deg) a tip may reach in the direction q."""
-        fwd = math.cos(math.atan2(q.x, q.y))
-        return (low_side + (low_front - low_side) * max(fwd, 0.0) + (low_back - low_side) * max(-fwd, 0.0))
+    clumps = []  # (faces, probe face, a point on the axis by it)
 
-    def elevation(p):
-        q = p - c
-        q = Vector((q.x / rx, q.y / ry, q.z / rz)).normalized()
-        return math.degrees(math.asin(max(-1.0, min(1.0, q.z)))), q
-    total = int(count * 2.3)
-    golden = math.pi * (3.0 - math.sqrt(5.0))
-    segs = 6
-    rings = 6
-    made = 0
-    for i in range(total):
-        z = 1.0 - (i + 0.5) / total * 2.0
-        rad = math.sqrt(max(0.0, 1.0 - z * z))
-        n = Vector((math.cos(golden * i) * rad, math.sin(golden * i) * rad, z))
-        elev = math.degrees(math.asin(z))
-        if elev < hairline(style, n) + 3.0:
-            continue
-        made += 1
-        if made > count:
-            break
-        N = normal_at(n)
-        root = on_head(n, lift - 0.012)
-        # Flow along the scalp: away from the crown (spiky: up and back, off the head).
-        if style == "spiky":
-            flow = (N * 0.9 + Vector((0.0, -0.45, 0.6))).normalized()
-        else:
-            flow = n * n.dot(crown) - crown
-            if flow.length < 0.05:
-                flow = Vector((0.0, -1.0, 0.0))
-            flow = (flow - N * flow.dot(N)).normalized()
-        flow = Quaternion(N, math.radians(rnd.uniform(-jitter, jitter))) @ flow
-        L = height * rnd.uniform(len_lo, len_hi)
-        w0 = height * width * rnd.uniform(0.75, 1.15)
-        th = w0 * 0.42
-        top = max(n.z, 0.0)
-        tip_stand = height * stand * rnd.uniform(0.5, 1.2) * (0.4 + top)
+    def lock(d0, flow, length, w0, th, stand, curl, twist):
+        """One clump rooted at the direction d0, leaving along `flow` (a tangent)."""
+        root = surface(d0, lift - 0.012)
+        rings = HAIR_RINGS
 
-        def trace(length):
+        def trace(L):
             pts = [root]
             d = flow
             for k in range(1, rings):
                 t = k / (rings - 1)
-                p = pts[-1] + d * (length / (rings - 1))
-                q = p - c
-                nq = Vector((q.x / rx, q.y / ry, q.z / rz))
-                want = lift + (tip_stand / height) * 2.0 * math.sin(t * math.pi * 0.6)
-                if nq.length < want:
-                    p = on_head(nq.normalized(), want)
+                p = pts[-1] + d * (L / (rings - 1))
+                q = (p - c).normalized()
+                want = lift + (stand / height) * 2.0 * math.sin(t * math.pi * 0.6)
+                if (p - c).length < head_base(G, q) * want:
+                    p = surface(q, want)
                 pts.append(p)
-                Nk = normal_at((p - c).normalized())
-                d = (d - Nk * d.dot(Nk) * 0.6).normalized()
-                if style in ("messy", "short") and n.z < 0.55:
+                Nk = head_normal(G, (p - c).normalized())
+                # Hug the head along the root half, then let the tip curl away from it and
+                # turn a little to one side.
+                d = (d - Nk * d.dot(Nk) * 0.6 * (1.0 - smoothstep(0.35, 0.6, t))).normalized()
+                if style in ("messy", "short") and q.z < 0.55:
                     d = (d + Vector((0, 0, -0.18 * t))).normalized()
+                if t > 0.4:
+                    side = d.cross(Nk)
+                    if side.length > 1e-4:
+                        d = Quaternion(side.normalized(), curl / (rings - 1) * 1.6) @ d
+                    d = Quaternion(Nk, twist / (rings - 1) * 1.6) @ d
             return pts
 
         # Shorten clumps that would hang into the face, over the ears or down the neck.
+        L = length
         pts = trace(L)
         for _try in range(4):
-            bad = next((k for k, p in enumerate(pts) if elevation(p)[0] < lowest(elevation(p)[1])), None)
+            bad = next((k for k, p in enumerate(pts)
+                        if elevation((p - c).normalized()) < lowest((p - c).normalized())), None)
             if bad is None:
                 break
             L *= max(0.25, (bad - 0.6) / (rings - 1))
             pts = trace(L)
+        segs = HAIR_SEGMENTS
         ring_verts = []
         for k, p in enumerate(pts):
             t = k / (rings - 1)
             tan = (pts[min(k + 1, rings - 1)] - pts[max(k - 1, 0)]).normalized()
-            out = normal_at((p - c).normalized())
-            b = (out - tan * out.dot(tan)).normalized()
+            out = head_normal(G, (p - c).normalized())
+            b = (out - tan * out.dot(tan))
+            b = b.normalized() if b.length > 1e-5 else tan.orthogonal().normalized()
             a = tan.cross(b)
-            wk = w0 * (1.0 + 0.2 * math.sin(min(t * 3.0, 1.0) * math.pi)) * (1.0 - t) ** 0.85
-            hk = th * (1.0 - t) ** 0.7
-            ring = []
-            for j in range(segs + 1):
-                ang = j / segs * math.tau
-                ring.append(bm.verts.new(p + a * math.cos(ang) * wk * 0.5 + b * math.sin(ang) * hk * 0.5))
-            ring_verts.append(ring)
+            # Full through the root half, then tapering to the tip.
+            wk = w0 * (1.0 + 0.15 * math.sin(t * math.pi)) * (1.0 - smoothstep(0.3, 1.0, t)) ** 0.65
+            hk = th * (1.0 - smoothstep(0.4, 1.0, t)) ** 0.5
+            ring_verts.append([bm.verts.new(p + a * math.cos(j / segs * math.tau) * wk * 0.5
+                                            + b * math.sin(j / segs * math.tau) * hk * 0.5) for j in range(segs + 1)])
         tip = bm.verts.new(pts[-1] + (pts[-1] - pts[-2]).normalized() * L * 0.05)
         faces = []
         for k in range(rings - 1):
             for j in range(segs):
-                f = bm.faces.new((ring_verts[k][j], ring_verts[k][j + 1], ring_verts[k + 1][j + 1], ring_verts[k + 1][j]))
+                f = bm.faces.new((ring_verts[k][j], ring_verts[k][j + 1], ring_verts[k + 1][j + 1],
+                                  ring_verts[k + 1][j]))
                 faces.append(f)
                 for loop, (uu, vv) in zip(f.loops, ((j / segs, k / (rings - 1)), ((j + 1) / segs, k / (rings - 1)),
                                                      ((j + 1) / segs, (k + 1) / (rings - 1)),
@@ -424,6 +602,62 @@ def build_hair(J, G, style):
             for loop, (uu, vv) in zip(f.loops, ((j / segs, 0.98), ((j + 1) / segs, 0.98), ((j + 0.5) / segs, 1.0))):
                 loop[uvl].uv = (uu, 1.0 - vv)
         clumps.append((faces, faces[segs + 1], pts[1]))
+
+    def tangent(d, v):
+        n = head_normal(G, d)
+        v = v - n * v.dot(n)
+        return v.normalized() if v.length > 1e-5 else n.orthogonal().normalized()
+
+    # Clumps rooted on an even spread of points over the hair area. Hair grows away from the
+    # crown (for a receding line, from the top of the forehead).
+    crown = Vector((0.0, 0.4, 0.92) if style == "receding" else (0.0, -0.35, 0.94)).normalized()
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    spots = []
+    total = 4000
+    for i in range(total):
+        z = 1.0 - (i + 0.5) / total * 2.0
+        rad = math.sqrt(max(0.0, 1.0 - z * z))
+        n = Vector((math.cos(golden * i) * rad, math.sin(golden * i) * rad, z))
+        if elevation(n) >= hairline(style, n) + 3.0:
+            spots.append(n)
+    count = P["count"]
+    for i in range(count):
+        d0 = spots[int((i + 0.5) / count * len(spots))]
+        N = head_normal(G, d0)
+        if style == "spiky":
+            flow = (N * 0.9 + Vector((0.0, -0.45, 0.6))).normalized()
+        else:
+            flow = tangent(d0, d0 * d0.dot(crown) - crown) if (d0 - crown).length > 0.05 else tangent(d0, Vector((0, -1, 0)))
+        flow = Quaternion(N, math.radians(rnd.uniform(-P["jitter"], P["jitter"]))) @ flow
+        top = max(d0.z, 0.0)
+        lock(d0, flow, height * rnd.uniform(*P["length"]), height * P["width"] * rnd.uniform(0.75, 1.15),
+             height * P["width"] * P["thick"], height * P["stand"] * rnd.uniform(0.5, 1.2) * (0.4 + top),
+             math.radians(P["curl"]) * rnd.uniform(0.5, 1.3), math.radians(rnd.uniform(-30.0, 30.0)))
+    # The fringe: locks rooted just behind the front hairline, falling down the forehead and
+    # a little out toward their own side, the tips curling out and to alternate sides.
+    nf, (f_lo, f_hi) = P["fringe"]
+    for i in range(nf):
+        az = -38.0 + 76.0 * (i + 0.5) / nf + rnd.uniform(-3.0, 3.0)
+        el = FL.hairline(style, az) + rnd.uniform(5.0, 11.0)
+        d0 = head_dir(az, el)
+        a, e = math.radians(az), math.radians(el)
+        down = Vector((math.sin(a) * math.sin(e), math.cos(a) * math.sin(e), -math.cos(e)))
+        across = Vector((math.cos(a), -math.sin(a), 0.0))
+        if style == "spiky":
+            flow = tangent(d0, -down * 0.3 + Vector((0, 1, 0)) + across * (az / 38.0) * 0.3)
+        else:
+            flow = tangent(d0, down + across * (az / 38.0) * 0.45)
+        lock(d0, flow, height * rnd.uniform(f_lo, f_hi), height * P["width"] * rnd.uniform(0.8, 0.95),
+             height * P["width"] * P["thick"] * 0.85, height * 0.015,
+             math.radians(22.0 if style != "spiky" else 12.0), math.radians(36.0 * (1 if i % 2 else -1)))
+    # Strays: a few thin, long strands from the crown that stand off and curl.
+    for i in range(P["strays"]):
+        az = rnd.uniform(-180.0, 180.0)
+        el = rnd.uniform(55.0, 80.0)
+        d0 = head_dir(az, el)
+        flow = Quaternion(head_normal(G, d0), math.radians(rnd.uniform(-60, 60))) @ tangent(d0, d0 * d0.dot(crown) - crown)
+        lock(d0, flow, height * rnd.uniform(0.36, 0.5), height * 0.055, height * 0.035, height * 0.09,
+             math.radians(55.0), math.radians(rnd.uniform(-60.0, 60.0)))
     bm.normal_update()
     # Normals out: the cap away from the head centre, each clump away from its own axis.
     for f in cap_faces:
@@ -603,34 +837,65 @@ def build_skirt(J, G, spec, top_z, bottom_z, top_r, bottom_r, folds, name):
 
 
 def build_glasses(J, G, spec):
+    """Round reading glasses: two thin rims in front of the eyes, a bridge over the nose and
+    arms back over the ears. Thin square tubes; Godot draws no outline on them."""
     s = spec["height"] / 1.5
-    rx, ry, rz = G["head"]
-    c = J["head_c"]
-    parts = []
-    for side in (1, -1):
-        bm = bmesh.new()
-        bmesh.ops.create_circle(bm, cap_ends=False, radius=0.016 * s, segments=12)
-        # Thicken the ring into a thin tube by extruding a tiny square profile.
-        verts = bm.verts[:]
-        ring = [v.co.copy() for v in verts]
-        bm.free()
-        bm = bmesh.new()
+    nose = spec.get("nose", 1.0)
+    rx, rz, t = 0.0185 * s, 0.0165 * s, 0.0011 * s
+    bm = bmesh.new()
+
+    def tube(pts, closed):
+        n = len(pts)
         loops = []
-        for p in ring:
-            ctr = Vector((p.x, 0, p.y))
-            radial = ctr.normalized()
-            loop = [bm.verts.new(ctr + radial * dx * 0.0025 * s + Vector((0, dy * 0.0025 * s, 0)))
-                    for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1))]
-            loops.append(loop)
-        for i in range(len(loops)):
+        for i, p in enumerate(pts):
+            a = pts[(i - 1) % n] if closed or i > 0 else p
+            b = pts[(i + 1) % n] if closed or i < n - 1 else p
+            along = (b - a).normalized()
+            across = along.cross(Vector((0, 0, 1)))
+            if across.length < 1e-4:
+                across = along.cross(Vector((0, 1, 0)))
+            across.normalize()
+            up = across.cross(along).normalized()
+            loops.append([bm.verts.new(p + (across * math.cos(k * math.pi / 2) + up * math.sin(k * math.pi / 2)) * t)
+                          for k in range(4)])
+        for i in range(n if closed else n - 1):
+            j = (i + 1) % n
             for k in range(4):
-                bm.faces.new((loops[i][k], loops[(i + 1) % len(loops)][k], loops[(i + 1) % len(loops)][(k + 1) % 4],
-                              loops[i][(k + 1) % 4]))
-        for v in bm.verts:
-            v.co += c + Vector((side * 0.03 * s, ry * 0.99, -0.004 * s))
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        parts.append(bm_to_object("glasses", bm))
-    return parts
+                bm.faces.new((loops[i][k], loops[j][k], loops[j][(k + 1) % 4], loops[i][(k + 1) % 4]))
+        if not closed:
+            bm.faces.new(loops[0])
+            bm.faces.new(loops[-1][::-1])
+
+    bridge = head_point(J, G, 0.0, FL.EYE_EL, s, nose)
+    centres = {}
+    for side in (1, -1):
+        eye = head_point(J, G, side * FL.EYE_AZ, FL.EYE_EL, s, nose)
+        c = Vector((eye.x + side * 0.002 * s, max(eye.y + 0.017 * s, bridge.y - 0.001 * s), eye.z + 0.001 * s))
+        centres[side] = c
+        # The rim, its outer half swept back a little to follow the face.
+        rim = []
+        for i in range(20):
+            a = i / 20 * math.tau
+            x = math.cos(a) * rx * side
+            rim.append(c + Vector((x, -max(0.0, math.cos(a)) * 0.004 * s, math.sin(a) * rz)))
+        tube(rim, True)
+        # The arm: from the rim's outer edge, back along the side of the head to over the ear.
+        arm = [c + Vector((side * rx, -0.004 * s, rz * 0.35))]
+        for az in (58, 74, 90, 104):
+            d = head_dir(side * az, FL.EAR[1] + 7.0)
+            arm.append(head_point(J, G, side * az, FL.EAR[1] + 7.0, s, nose) + head_normal(G, d) * 0.005 * s)
+        tube(arm, False)
+    # The bridge: a low arch over the nose between the rims' inner edges.
+    bridge_pts = []
+    for i in range(7):
+        u = i / 6
+        x = centres[1].x - rx + (centres[-1].x + rx - (centres[1].x - rx)) * u
+        y = max(centres[1].y, bridge.y + 0.003 * s) + 0.001 * s * math.sin(u * math.pi)
+        z = centres[1].z + rz * 0.3 + 0.003 * s * math.sin(u * math.pi)
+        bridge_pts.append(Vector((x, y, z)))
+    tube(bridge_pts, False)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return [bm_to_object("glasses", bm)]
 
 
 # --- Hands -----------------------------------------------------------------------
@@ -1241,7 +1506,8 @@ def build_character(name, spec):
     s = spec["height"] / 1.5
     top, bottom = spec["top"], spec["bottom"]
     skin_m = material(name + "_skin", tex="skin_" + name)
-    skin_flat_m = material(name + "_skinflat", spec["skin"])
+    # Ears: the skin a little warmer and redder (blood shows through them).
+    ear_m = material(name + "_ear", tuple(0.97 * (a + (b - a) * 0.14) for a, b in zip(spec["skin"], (0.8, 0.42, 0.34))))
     face_m = material(name + "_face", tex=spec["face"])
     hair_m = material(name + "_hair", tex=spec["hair_tex"])
     if top["kind"] == "jersey":
@@ -1270,10 +1536,13 @@ def build_character(name, spec):
     smooth_weights(body, J)
 
     parts = []  # (object, weight function)
+    head_obj = None
     for o in build_head(J, G, spec):
-        set_material(o, face_m if o.name.startswith("head") else skin_flat_m)
-        parts.append(o)
-        if o.name.startswith("head"):
+        set_material(o, face_m if o.name.startswith("head") else ear_m)
+        if not o.name.startswith("head"):
+            parts.append(o)
+        else:
+            head_obj = o
             uv = o.data.uv_layers.new(name="UVMap")
             c = J["head_c"]
             for poly in o.data.polygons:
@@ -1358,7 +1627,10 @@ def build_character(name, spec):
     if bottom["kind"] == "lungi":
         top_z = J["waist"].z - 0.01 * s
         bot_z = J["ankle_R"].z + 0.02 * s
-        o = build_skirt(J, G, spec, top_z, bot_z, (G["waist"][0] * 1.04, G["waist"][1] * 1.04),
+        # Under a panjabi the lungi starts just inside the body, so its folds stay under the
+        # panjabi's skirt all the way down to its hem.
+        top_scale = 0.92 if top["kind"] == "panjabi" else 1.04
+        o = build_skirt(J, G, spec, top_z, bot_z, (G["waist"][0] * top_scale, G["waist"][1] * top_scale),
                         (0.2 * s, 0.16 * s), 9, "lungi")
         set_material(o, bottom_m)
         metric_tube_uv(o, bottom["tile"])
@@ -1368,8 +1640,10 @@ def build_character(name, spec):
     if top["kind"] == "panjabi":
         top_z = J["waist"].z + 0.02 * s
         bot_z = J["knee_R"].z - 0.01 * s
-        o = build_skirt(J, G, spec, top_z, bot_z, (G["waist"][0] * 1.04, G["waist"][1] * 1.04),
-                        (G["pelvis"][0] * 1.25, G["pelvis"][1] * 1.2), 6, "panjabi_skirt")
+        # Its top starts inside the body, so it comes out from under the panjabi's top with no
+        # open rim at the waist.
+        o = build_skirt(J, G, spec, top_z, bot_z, (G["waist"][0] * 0.97, G["waist"][1] * 0.97),
+                        (G["pelvis"][0] * 1.25, G["pelvis"][1] * 1.32), 6, "panjabi_skirt")
         set_material(o, sleeve_m)
         metric_tube_uv(o, top["tile"])
         set_uv2(o, skirt_fold_frame(top_z, bot_z, PANJABI_ATLAS["skirt"]))
@@ -1432,7 +1706,7 @@ def build_character(name, spec):
             uv = o.data.uv_layers.new(name="UVMap")
             for loop_uv in uv.data:
                 loop_uv.uv = (0.5, 0.5)
-    for o in parts:
+    for o in parts + [head_obj]:
         if "UV2" not in o.data.uv_layers:
             uv = o.data.uv_layers.new(name="UV2")
             for loop_uv in uv.data:
@@ -1443,14 +1717,22 @@ def build_character(name, spec):
     body.select_set(True)
     bpy.context.view_layer.objects.active = body
     bpy.ops.object.join()
-    body.name = name + "_mesh"
+    body.name = body.data.name = name + "_mesh"
+    # The head stays a mesh of its own: only it carries the expression shape keys, because
+    # Godot's Compatibility renderer pays for blend shapes on every surface of a mesh.
+    head_obj.name = head_obj.data.name = name + "_head"
+    for k in head_obj.data.shape_keys.key_blocks:
+        k.value = 0.0  # the export's default weights: a neutral face
+    print("shape keys:", [k.name for k in head_obj.data.shape_keys.key_blocks],
+          "vertices:", len(body.data.vertices) + len(head_obj.data.vertices))
 
     arm = build_armature(name, J, finger_bones(layout))
-    body.parent = arm
-    mod = body.modifiers.new("Armature", "ARMATURE")
-    mod.object = arm
+    for o in (body, head_obj):
+        o.parent = arm
+        mod = o.modifiers.new("Armature", "ARMATURE")
+        mod.object = arm
     make_actions(arm, J)
-    return arm, body
+    return arm, body, head_obj
 
 
 # --- Animation -------------------------------------------------------------------
@@ -1623,10 +1905,11 @@ def make_actions(arm, J):
 
 # --- Export and preview ------------------------------------------------------------
 
-def export(name, arm, body):
+def export(name, arm, body, head):
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
     body.select_set(True)
+    head.select_set(True)
     bpy.context.view_layer.objects.active = arm
     path = os.path.join(OUT, name + ".gltf")
     bpy.ops.export_scene.gltf(
@@ -1707,18 +1990,69 @@ def preview_hands(name, arm, cam, out_dir):
         b.rotation_quaternion = Quaternion()
 
 
+def preview_face(name, arm, head, out_dir, shading="TEXTURE"):
+    """Close-ups of the head (front, three-quarter and side) in the rest pose, neutral and
+    with each expression key at full strength (shading: TEXTURE or SINGLE for the bare
+    sculpt). Doesn't export anything."""
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.color_type = shading
+    scene.display.shading.show_cavity = False
+    scene.render.resolution_x = 640
+    scene.render.resolution_y = 720
+    scene.render.film_transparent = False
+    cam_data = bpy.data.cameras.new("face_cam")
+    cam = new_object("face_cam", cam_data)
+    scene.camera = cam
+    cam_data.lens = 85
+    arm.animation_data.action = None
+    for b in arm.pose.bones:
+        b.rotation_quaternion = Quaternion()
+    scene.frame_set(0)
+    J, _G = joints(SPECS[name])
+    head = J["head_c"] + Vector((0, 0, -0.01 * SPECS[name]["height"] / 1.5))
+    keys = head.data.shape_keys.key_blocks
+    os.makedirs(out_dir, exist_ok=True)
+    for expr in ("neutral", "happy", "focused", "sad"):
+        for k in keys[1:]:
+            k.value = 1.0 if k.name == expr else 0.0
+        views = (("front", 0.0), ("quarter", 35.0), ("side", 90.0)) if expr == "neutral" else (("front", 0.0),)
+        for view, az in views:
+            a = math.radians(az)
+            cam.location = head + Vector((math.sin(a), math.cos(a), 0.03)) * 0.75
+            d = head - cam.location
+            cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+            scene.render.filepath = os.path.join(out_dir, "%s_face_%s_%s.png" % (name, expr, view))
+            bpy.ops.render.render(write_still=True)
+    for k in keys[1:]:
+        k.value = 0.0
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     preview_dir = None
+    face_dir = None
     if "--preview" in argv:
         i = argv.index("--preview")
         preview_dir = argv[i + 1]
         argv = argv[:i] + argv[i + 2:]
+    face_shading = "TEXTURE"
+    if "--sculpt" in argv:
+        argv.remove("--sculpt")
+        face_shading = "SINGLE"
+    if "--face-preview" in argv:
+        i = argv.index("--face-preview")
+        face_dir = argv[i + 1]
+        argv = argv[:i] + argv[i + 2:]
     names = argv or list(SPECS)
     os.makedirs(OUT, exist_ok=True)
     for name in names:
-        arm, body = build_character(name, SPECS[name])
-        export(name, arm, body)
+        arm, body, head = build_character(name, SPECS[name])
+        if face_dir:
+            preview_face(name, arm, head, face_dir, face_shading)
+            continue
+        export(name, arm, body, head)
         if preview_dir:
             preview(name, arm, body, preview_dir)
 

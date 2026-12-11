@@ -115,14 +115,31 @@ for kites only. Two rules keep the sides readable whatever the player flies:
 - **Style:** soft toon shading, not photoreal. One light band with a soft edge, shade tinted
   cool violet-grey (never black), a faint warm rim on the lit side, and a thin dark outline
   (`#3B3036`) that stays readable against the haze.
+- **Skin** is shaded on its own terms: a softer band, a warm shade, a faint reddish band where
+  the light turns (light under the skin), no rim and almost no shine. Its colour is a little
+  desaturated in the shader, because the warm sun and the grade push brown skin toward orange.
+  Faces read as warm brown, never orange or plastic.
+- **Faces are painted, semi-realistic:** sculpted sockets, brow ridge, nose, cheekbones, lips and
+  chin under a painted texture. Eyes have a lid crease, upper and lower lids, soft lashes, a
+  dark iris with streaks and two catchlights, and warm off-white whites. Brows are drawn as
+  strokes. Cheeks, nose and forehead are warmer; sockets and the upper lip darker.
+- **Expressions:** happy (cheeks and lower lids lift, mouth corners up), focused (brows knit,
+  lids narrow, lips pressed) and sad (inner brows up, lids droop, corners down). They should read
+  from the gameplay camera, so they move the face, not just the paint.
+- **Hair** is chunky locks with curled, tapered tips, lighter ends and a sheen band, never a
+  smooth helmet.
 - **Proportions:** kids 1.46–1.52 m (12–14 years), slim, with slightly large heads and hands
   for readability. The uncle is 1.68 m and heavier.
-- **Outfits are painted patterns and flat colour, never photos:**
-  - Main boy: beige checked shirt, brown half pants, red checked gamcha, bare feet, black hair.
-  - Helper boy: light striped shirt, grey shorts, bare feet, short hair.
+- **Outfits are painted patterns and flat colour, never photos.** Every top and bottom has a
+  painted fold map, so creases stay in place whatever the pattern's scale.
+  - Main boy: blue-beige plaid shirt, brown half pants, red checked gamcha, bare feet, messy
+    black hair.
+  - Helper boy: brick-red shirt with thin cream stripes, navy denim shorts, sandals, short
+    black hair.
   - Rival kid: orange #7 jersey, black sports shorts, white sneakers with red laces, spiky
-    brown hair.
-  - Neighbour uncle: off-white panjabi, checked lungi, sandals, glasses, receding grey hair.
+    brown hair, freckles.
+  - Neighbour uncle: off-white panjabi with faint stripes, checked lungi, sandals, thin round
+    glasses, a moustache, receding grey hair.
 - **Colour rule:** clothes stay muted and earthy so the kites remain the most saturated things
   on screen. The rival's orange jersey and the gamcha's red are the brightest clothes allowed.
 

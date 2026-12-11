@@ -18,6 +18,7 @@ extends Node
 ##   --spool=ID                 fly with this spool (an id from tuning/spools.tres), even if locked
 ##                              (--spool2=ID: player 2's spool)
 ##   --hide-hud                 dev: no HUD (clean screenshots)
+##   --face=happy|focused|sad|none  dev: every character wears this expression (close-ups)
 ##   --menu-panel=start|mode|two|profile|settings  dev: open this main-menu panel at once
 ##                              (mode: single or two players; two: where two players fly)
 ##   --pause-at=SECONDS         dev: open the pause menu at this time (screenshots)

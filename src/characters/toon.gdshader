@@ -2,6 +2,9 @@
 // shaded side instead of a smooth falloff, shadows tinted cool (art direction:
 // warm sun, cool shadows). Shadows cast on the character use the same shade, so
 // a boy standing in a building's shadow looks like his own shaded side.
+// Bare skin uses its own settings (CharacterModel): a softer step, a warm shade, a
+// reddish band where the light turns (light scattering under the skin), no rim and
+// almost no shine.
 shader_type spatial;
 
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
@@ -20,6 +23,13 @@ uniform float shade_floor : hint_range(0.0, 1.0) = 0.28;
 uniform vec3 shade_tint : source_color = vec3(0.8, 0.76, 0.92);
 // Thin bright rim on the lit side, facing away from the camera.
 uniform float rim_strength : hint_range(0.0, 1.0) = 0.18;
+// A warm band along the edge between lit and shaded, and how strong it is (0: none).
+uniform vec3 terminator_color : source_color = vec3(0.85, 0.36, 0.26);
+uniform float terminator_strength : hint_range(0.0, 1.0) = 0.0;
+// Shine of the ambient and sky reflections (Godot's SPECULAR; 0.5 is its default).
+uniform float specular_amount : hint_range(0.0, 1.0) = 0.5;
+// Colour saturation of the albedo (1: as painted; skin uses a little less).
+uniform float saturation : hint_range(0.0, 1.5) = 1.0;
 
 void fragment() {
 	vec4 c = albedo_color;
@@ -27,14 +37,17 @@ void fragment() {
 		c *= texture(albedo_texture, UV);
 	}
 	c.rgb *= texture(fold_texture, UV2).rgb * fold_gain;
-	ALBEDO = c.rgb;
+	float luma = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+	ALBEDO = mix(vec3(luma), c.rgb, saturation);
 	ROUGHNESS = 0.9;
+	SPECULAR = specular_amount;
 }
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	float lit = smoothstep(band_offset - band_softness, band_offset + band_softness, ndl) * ATTENUATION;
 	vec3 tone = mix(shade_tint * shade_floor, vec3(1.0), lit);
+	tone += terminator_color * (1.0 - abs(lit * 2.0 - 1.0)) * terminator_strength;
 	DIFFUSE_LIGHT += tone * LIGHT_COLOR / PI;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * lit * rim_strength;
 	SPECULAR_LIGHT += rim * LIGHT_COLOR / PI;
