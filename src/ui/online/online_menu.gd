@@ -101,10 +101,8 @@ func _process(delta: float) -> void:
 		if _wait_close_at > 0.0 and now >= _wait_close_at:
 			_wait_close_at = -1.0
 			if _wait_state == "start":
-				_leaving = Game.start_online_match()
-				if not _leaving:
-					Online.leave_match()
-					_end_wait("Not yet", "This build can't play online matches yet.")
+				_leaving = true
+				Game.start_online_match()
 			else:
 				_show(View.FRIENDS)
 

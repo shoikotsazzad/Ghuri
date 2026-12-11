@@ -2,6 +2,8 @@ class_name PauseMenu
 extends CanvasLayer
 ## Pause menu: Esc during a match pauses the game (clock, kites and physics all stop) and
 ## shows Resume, Restart Match, Kite Select, Main Menu and Quit. Esc again resumes.
+## Online the world can't stop (the friend flies on): the menu opens over the live match with
+## Resume, Leave Match and Quit, and your hands come off the line while it is open.
 ## Menu code only: it finds the match it belongs to, only reads it, and pauses the tree.
 ## After the result it stays shut (the result screen has its own buttons).
 
@@ -26,6 +28,13 @@ func _ready() -> void:
 	%MenuButton.pressed.connect(Game.go_to_menu)
 	%QuitButton.pressed.connect(get_tree().quit)
 	%Hint.text = "%s TO RESUME" % Hud._keys("menu", 1).to_upper()
+	if game and game.is_online():
+		%RestartButton.visible = false
+		%KiteButton.visible = false
+		var leave := %MenuButton as Button
+		leave.text = "Leave Match"
+		leave.pressed.disconnect(Game.go_to_menu)
+		leave.pressed.connect(Game.open_online)
 	if Game.flags.has("pause-at"):  # dev: screenshots
 		get_tree().create_timer(float(Game.flags["pause-at"])).timeout.connect(open)
 
@@ -61,7 +70,10 @@ func can_pause() -> bool:
 func open() -> void:
 	if is_open() or not can_pause():
 		return
-	get_tree().paused = true
+	if game.is_online():
+		game.set_menu_open(true)
+	else:
+		get_tree().paused = true
 	_root.visible = true
 	%Info.text = _info()
 	_focus_later(_resume)
@@ -69,11 +81,15 @@ func open() -> void:
 
 func resume() -> void:
 	_root.visible = false
-	get_tree().paused = false
+	if game and game.is_online():
+		game.set_menu_open(false)
+	else:
+		get_tree().paused = false
 
 
 func _info() -> String:
-	var score := "You %d - %d Rival" % [game.player_cuts, game.rival_cuts]
+	var score := "You %d - %d %s" % [game.player_cuts, game.rival_cuts,
+		game.rival_title() if game.is_online() else "Rival"]
 	if game.is_two_player():
 		score = "Player 1  %d - %d  Player 2" % [game.player_cuts, game.rival_cuts]
 	match game.phase:

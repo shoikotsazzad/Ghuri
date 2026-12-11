@@ -40,6 +40,10 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var extrapolate_limit := 0.25
 ## How strongly the friend's line is pulled toward the points they send, per second.
 @export_range(0.0, 30.0, 0.5) var line_follow := 8.0
+## The server schedules phase changes (launch, countdown, fight) this far ahead on its clock,
+## so both PCs change at the same moment, s. The server reads it too: rerun
+## tools/nakama/export_tuning.gd after changing it.
+@export_range(0.0, 2.0, 0.05) var phase_lead := 0.25
 
 @export_group("Connection")
 ## A round trip longer than this turns the connection icon amber, s.
@@ -48,3 +52,5 @@ extends Resource
 @export_range(0.1, 5.0, 0.1) var quiet_after := 1.0
 ## No packet for this long: red, "Connection lost", s.
 @export_range(1.0, 30.0, 0.5) var lost_after := 5.0
+## No packet from the friend for this long ends the match with no result, s.
+@export_range(5.0, 120.0, 1.0) var friend_gone_after := 15.0

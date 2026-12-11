@@ -5,7 +5,9 @@ extends RefCounted
 ## into their next match. The Profile autoload keeps two of these (Player 1 and Player 2) in
 ## one save file.
 
-enum Outcome { WIN, DRAW, LOSS }
+## NO_CONTEST: an online match called off (the friend left, the link dropped): no result
+## XP, but cuts and time up still count.
+enum Outcome { WIN, DRAW, LOSS, NO_CONTEST }
 
 const PROGRESSION: ProgressionSettings = preload("res://tuning/progression.tres")
 const KITES: KiteCatalog = preload("res://tuning/kites.tres")

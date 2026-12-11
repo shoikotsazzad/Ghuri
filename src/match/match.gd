@@ -9,9 +9,11 @@ extends Node3D
 ##   COUNTDOWN  both kites are up; 3, 2, 1 (no cutting)
 ##   PLAYING    a timed fight (the clock keeps running through cuts and respawns)
 ##   FINISHED   the result; both flyers land their kites and pack up
-## The HUD only reads this; it never drives it. A local two-player match (LocalMatch)
-## extends this and overrides the hooks below: who flies each kite (_setup_pilots), which
-## kites and spools they fly (_setup_gear) and the people playing (human_players).
+## The HUD only reads this; it never drives it. A local two-player match (LocalMatch) and an
+## online match (OnlineMatch) extend this and override the hooks below: where the flyers stand
+## (_place_flyers), who flies each kite (_setup_pilots), which kites and spools they fly
+## (_setup_gear), the people playing (human_players) and what moves the phases on
+## (_advance_phase).
 
 signal phase_changed(phase: Phase)
 ## A line was cut: `attacker` scores.
@@ -72,6 +74,9 @@ var rival_kite: KiteType
 var player_early_snaps := 0
 ## The same for the rival (player 2 in a local match).
 var rival_early_snaps := 0
+## Why the match ended early with no result (online: the friend left, the link dropped);
+## empty for a match that ended normally.
+var end_reason := ""
 var _clock := 0.0
 ## Flyer -> game time its current kite went up.
 var _up_since: Dictionary = {}
@@ -89,8 +94,7 @@ func _ready() -> void:
 	move_child(location, 0)
 	if location.wind_settings:
 		wind.apply_settings(location.wind_settings)
-	player.global_transform = location.player_spot.global_transform
-	rival.global_transform = location.rival_spot.global_transform
+	_place_flyers()
 	for f: Flyer in [player, rival]:
 		f.face_downwind()
 		# A nosedive crash last match leaves the kite handling worse this match.
@@ -114,7 +118,7 @@ func _ready() -> void:
 	cuts.line_cut.connect(_on_line_cut)
 	time_left = settings.duration
 	camera.setup(player, rival, self)
-	var before := Game.take_prep()
+	var before := _take_prep()
 	if before == Game.Prep.NONE:
 		_ground_kites()
 		_set_phase(Phase.LAUNCH)
@@ -123,6 +127,19 @@ func _ready() -> void:
 	if Game.flags.has("debug-cut"):
 		get_tree().create_timer(float(Game.flags["debug-cut"])).timeout.connect(
 			func() -> void: cuts.debug_cut(rival, player))
+
+
+## What comes before the match (Game's choice): the walk and the gear check, the gear check
+## only, or neither.
+func _take_prep() -> Game.Prep:
+	return Game.take_prep()
+
+
+## Where the flyers stand: the player at the location's player spot, the rival at its rival
+## spot.
+func _place_flyers() -> void:
+	player.global_transform = location.player_spot.global_transform
+	rival.global_transform = location.rival_spot.global_transform
 
 
 ## Which kites and spools are flown: the player's chosen kite and spool, and the rival's
@@ -150,6 +167,39 @@ func is_two_player() -> bool:
 ## Whether a match started from the menu walks to the spot first (when the location has a walk).
 func can_walk_in() -> bool:
 	return true
+
+
+## True for an online match against a friend on another PC (no pausing the world, no
+## restart).
+func is_online() -> bool:
+	return false
+
+
+## Whether the restart key starts the match again.
+func can_restart() -> bool:
+	return true
+
+
+## Who the rival is, in words ("the rival", or an online friend's name).
+func rival_title() -> String:
+	return "the rival"
+
+
+## The link to the other PC for the HUD's connection chip: {"state": 0 good, 1 slow, 2 lost,
+## "ping_ms": int}. Empty when there is no other PC.
+func connection() -> Dictionary:
+	return {}
+
+
+## The pause menu opened or closed over a match that can't pause (online).
+func set_menu_open(_open: bool) -> void:
+	pass
+
+
+## What the gear check says after you are ready while the match waits for someone else
+## (online: your friend). Empty when nothing is waited for.
+func waiting_text() -> String:
+	return ""
 
 
 ## The name a flyer's nosedive penalty is kept under (Game.add_penalty / take_penalty):
@@ -279,6 +329,17 @@ func _add_ai(flyer: Flyer, opponent: Flyer) -> AIPilot:
 func _physics_process(delta: float) -> void:
 	_clock += delta
 	phase_time += delta
+	_advance_phase(delta)
+	# New kites for flyers whose wait is over (also during the countdown).
+	for flyer: Flyer in respawn_at.keys():
+		if _clock >= float(respawn_at[flyer]) and phase != Phase.FINISHED:
+			respawn_at.erase(flyer)
+			_relaunch(flyer)
+
+
+## Moves the match through its phases: both kites up ends the launch, the countdown runs
+## out, the clock runs during the fight and time-up finishes it. Also counts air time.
+func _advance_phase(delta: float) -> void:
 	match phase:
 		Phase.LAUNCH:
 			var up := func(f: Flyer) -> bool:
@@ -296,11 +357,6 @@ func _physics_process(delta: float) -> void:
 				rival_air_time += delta
 			if time_left <= 0.0:
 				_finish()
-	# New kites for flyers whose wait is over (also during the countdown).
-	for flyer: Flyer in respawn_at.keys():
-		if _clock >= float(respawn_at[flyer]) and phase != Phase.FINISHED:
-			respawn_at.erase(flyer)
-			_relaunch(flyer)
 
 
 ## Seconds until this flyer gets a new kite, or -1 when it isn't waiting.
@@ -383,11 +439,16 @@ func _relaunch(flyer: Flyer) -> void:
 
 func _finish() -> void:
 	if player_cuts > rival_cuts:
-		result = Result.PLAYER_WIN
+		_end(Result.PLAYER_WIN)
 	elif rival_cuts > player_cuts:
-		result = Result.RIVAL_WIN
+		_end(Result.RIVAL_WIN)
 	else:
-		result = Result.DRAW
+		_end(Result.DRAW)
+
+
+## The match is over with this result: controls lock and both flyers pack up.
+func _end(r: Result) -> void:
+	result = r
 	respawn_at.clear()
 	_set_phase(Phase.FINISHED)
 	player.start_pack_up()
@@ -396,5 +457,5 @@ func _finish() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Esc (menu) belongs to the pause menu and the result screen.
-	if event.is_action_pressed("restart"):
+	if event.is_action_pressed("restart") and can_restart():
 		Game.restart_match()

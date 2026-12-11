@@ -223,9 +223,13 @@ func _build_panel(i: int, two: bool) -> Control:
 	if i == 0:
 		var back := Button.new()
 		back.theme_type_variation = &"QuietButton"
-		back.text = "Main menu"
 		back.focus_mode = Control.FOCUS_NONE
-		back.pressed.connect(Game.go_to_menu)
+		if game.is_online():
+			back.text = "Leave match"  # back to the friends list, as in the pause menu
+			back.pressed.connect(Game.open_online)
+		else:
+			back.text = "Main menu"
+			back.pressed.connect(Game.go_to_menu)
 		buttons.add_child(back)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -409,6 +413,12 @@ func _on_ready_pressed(i: int) -> void:
 		get_tree().create_timer(launch_delay).timeout.connect(game.begin_launch)
 	else:
 		game.begin_launch()
+		# Online the launch waits for the friend's gear check too: say so on the button.
+		var wait := game.waiting_text()
+		if wait != "":
+			var go: Button = _players[i]["ready_button"]
+			go.disabled = true
+			go.text = wait.to_upper()
 
 
 func _unhandled_input(event: InputEvent) -> void:

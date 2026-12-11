@@ -7,6 +7,10 @@ extends Node3D
 ## other line's manja sharpness. A line whose material moves along its own
 ## length (being reeled in or let out) spreads the wear over fresh line and loses
 ## less, so pulling while crossed wins. Slack lines are harder to cut.
+##
+## Online, the friend's flyer is a puppet: its line is held off and hooked here like any
+## other, but it is sawed and cut only on the friend's own PC (their cut arrives through
+## apply_remote_cut). This PC saws and cuts only its own line.
 
 signal line_cut(victim: Flyer, attacker: Flyer, point: Vector3)
 signal contact_started(a: Flyer, b: Flyer)
@@ -22,6 +26,8 @@ var effects_enabled := true
 var sound_enabled := DisplayServer.get_name() != "headless"
 ## Print contact start/end events (for tuning).
 var log_events := false
+## Slow motion on a cut (cut_slowmo_*). Off online: it would slow this PC's kite alone.
+var slowmo_enabled := true
 
 ## Read-only state for the HUD and AI.
 var contact_active := false
@@ -258,13 +264,17 @@ func _saw(a: Flyer, b: Flyer, best: Closest, normal: Vector3, dt: float) -> floa
 	var dmg_a := _damage(a, b, slide_speed)
 	var dmg_b := _damage(b, a, slide_speed)
 	var r := settings.randomness
-	la.health -= dmg_a * dt * _rng.randf_range(1.0 - r, 1.0 + r)
-	lb.health -= dmg_b * dt * _rng.randf_range(1.0 - r, 1.0 + r)
-	if la.health <= 0.0 or lb.health <= 0.0:
-		if la.health <= lb.health:
-			_cut(a, b, best.seg_a)
-		else:
-			_cut(b, a, best.seg_b)
+	# A puppet's line (online) wears on its owner's PC; its health arrives from there.
+	if not a.puppet:
+		la.health -= dmg_a * dt * _rng.randf_range(1.0 - r, 1.0 + r)
+	if not b.puppet:
+		lb.health -= dmg_b * dt * _rng.randf_range(1.0 - r, 1.0 + r)
+	var cut_a := not a.puppet and la.health <= 0.0
+	var cut_b := not b.puppet and lb.health <= 0.0
+	if cut_a and (not cut_b or la.health <= lb.health):
+		_cut(a, b, best.seg_a)
+	elif cut_b:
+		_cut(b, a, best.seg_b)
 	return clampf((dmg_a + dmg_b) / (settings.base_cut_rate * 8.0), 0.0, 1.0)
 
 
@@ -288,6 +298,25 @@ func debug_cut(victim: Flyer, attacker: Flyer) -> void:
 	_cut(victim, attacker, seg)
 
 
+## Online: the friend's PC cut their own line (`victim`, a puppet here) near `point`. Split
+## this PC's copy of it there, with the sparks and the snap. False when there is no line.
+func apply_remote_cut(victim: Flyer, attacker: Flyer, point: Vector3) -> bool:
+	if not victim.has_kite_in_air():
+		return false
+	var pts := victim.line.points
+	var seg := 0
+	var best := INF
+	for i in pts.size() - 1:
+		var q := Geometry3D.get_closest_point_to_segment(point, pts[i], pts[i + 1])
+		var d := q.distance_squared_to(point)
+		if d < best:
+			best = d
+			seg = i
+	contact_point = point
+	_cut(victim, attacker, seg)
+	return true
+
+
 func _cut(victim: Flyer, attacker: Flyer, seg: int) -> void:
 	var point := contact_point
 	victim.cut_line(seg)
@@ -304,7 +333,7 @@ func _cut(victim: Flyer, attacker: Flyer, seg: int) -> void:
 		_snap_player.volume_db = settings.snap_volume_db
 		if sound_enabled:
 			_snap_player.play()
-		if settings.cut_slowmo_seconds > 0.0 and settings.cut_slowmo_scale < 1.0:
+		if slowmo_enabled and settings.cut_slowmo_seconds > 0.0 and settings.cut_slowmo_scale < 1.0:
 			Engine.time_scale = settings.cut_slowmo_scale
 			get_tree().create_timer(settings.cut_slowmo_seconds, true, false, true).timeout.connect(
 				func() -> void: Engine.time_scale = 1.0)

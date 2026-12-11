@@ -125,6 +125,8 @@ static func outcome_for(result: Match.Result, index: int) -> PlayerRecord.Outcom
 			return PlayerRecord.Outcome.WIN if index == 0 else PlayerRecord.Outcome.LOSS
 		Match.Result.RIVAL_WIN:
 			return PlayerRecord.Outcome.LOSS if index == 0 else PlayerRecord.Outcome.WIN
+		Match.Result.NONE:
+			return PlayerRecord.Outcome.NO_CONTEST  # an online match called off
 	return PlayerRecord.Outcome.DRAW
 
 

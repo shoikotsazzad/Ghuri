@@ -169,6 +169,38 @@ func _push(i: int, move: Vector3, dir: Vector3) -> void:
 	prev_points[i] = points[i] - step
 
 
+## Online: draw this copy of the friend's line toward where their PC says it lies. `targets`
+## run evenly from the hand end to the kite end; each free particle moves `weight` (0..1) of
+## the way to its matching point. It moves without gaining speed, so the chain stays calm.
+func pull_toward(targets: PackedVector3Array, weight: float) -> void:
+	var n := segment_count()
+	var m := targets.size() - 1
+	if n < 1 or m < 1 or weight <= 0.0:
+		return
+	for i in n + 1:
+		if (i == 0 and pin_start) or (i == n and pin_end):
+			continue
+		var f := float(i) / n * m
+		var k := mini(int(f), m - 1)
+		var move := (targets[k].lerp(targets[k + 1], f - k) - points[i]) * weight
+		points[i] += move
+		prev_points[i] += move
+
+
+## The particles at `count` evenly spaced places from the hand end to the kite end (for
+## sending the line's shape).
+func sample_points(count: int) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var n := segment_count()
+	if n < 1 or count < 2:
+		return out
+	for k in count:
+		var f := float(k) / (count - 1) * n
+		var i := mini(int(f), n - 1)
+		out.append(points[i].lerp(points[i + 1], f - i))
+	return out
+
+
 ## Split the string at segment `seg`. This node keeps the start side (its end
 ## becomes free); a new KiteLine holding the end side (its start free) is
 ## returned. The caller adds it to the tree.

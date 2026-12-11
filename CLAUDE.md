@@ -65,21 +65,25 @@ src/
   ai/                  AIPilot: drives a Flyer's pull/steer like a player would
   combat/              CutManager: line contact, hooking, sawing damage, cuts, sparks
   match/               Match scene: timer, score, respawns, camera rig, the walk to the spot;
-                       LocalMatch (two players on one PC)
+                       LocalMatch (two players on one PC); online_match.tscn (script in online/)
   online/              Online autoload (Nakama login and session, friends, invites, the match
-                       socket, pings) and NetProtocol (op and notification codes)
+                       socket, pings), NetProtocol (op and notification codes), OnlineMatch (the
+                       online match controller), NetSnapshot (packets), NetPuppet (plays back
+                       the friend's flyer)
   ui/                  Main menu, kite shop, two-player setup, gear check, pause menu, result screen,
                        HUD, the theme, the UiFx autoload (button motion, sounds, screen wipes) and widgets drawn
                        in code (title, level ring, tier frame, segment bar, status chip...)
   ui/online/           The online screen: login, friends, invites, the waiting screen
-tests/                 Headless simulation tests (run_tests.sh)
+tests/                 Headless simulation tests (run_tests.sh); the online loopback (a stand-in
+                       server and two net ends) and online_view.tscn (online play with no server)
 tools/                 One-off editor scripts (e.g. writing the Input Map)
   blender/             Blender Python that builds the characters; outfit texture painter
   textures/            Painters for the foliage cards and the noise texture
   ui/                  Theme generator (make_theme.gd), icon painter (make_icons.py) and the
                        toggle/slider texture painter
   nakama/              The local Nakama server (Docker Compose), its settings and Lua modules
-                       (invites, the match referee); README.md says how to run and test it
+                       (invites, the match referee), export_tuning.gd (the referee's numbers from
+                       tuning/); README.md says how to run and test it
 ```
 
 ## Phase 1 scope (current sprint)
@@ -174,6 +178,9 @@ final art, music.
     when the friend is in (the match loads), says no, the invite runs out, or the link drops.
     Menu code only: it talks to `Online` and `Game`, never to a match.
   - Test accounts (`--online-login=NAME`) and `--online-login` runs never save the profile.
+- **C, the online match (done; the server run waits for Docker Desktop):** see Online match
+  below. What changed from the plan, and the issue log with repro steps, are in
+  `docs/sprint6-online.md` (Part C).
 - Local testing only (Docker on the dev Mac): no online hosting, no paid services.
 - Still no props or new kite models.
 
@@ -471,6 +478,64 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
     trigger Player 2's actions.
   - The mouse pulls only in single player.
 
+## Online match
+
+- **OnlineMatch** (`src/online/online_match.gd`; `src/match/online_match.tscn` inherits
+  `match.tscn`). It talks only to `net`: the `Online` autoload in the game, a loopback stand-in
+  in the tests. It overrides these Match hooks:
+  - `_take_prep()`: always the gear check (no walk). With nobody at the keys (`--autopilot`)
+    it sends "ready" at once.
+  - `_place_flyers()`: the host (who invited) at the player spot, the guest at the rival spot,
+    on both PCs. So it is one shared world: you are always `player` (the boy, red line) and
+    the friend is `rival` (the rival kid, violet line).
+  - `_setup_gear()`, `_setup_pilots()` and `_advance_phase()`.
+  - `is_online()`, `can_restart()` (false), `rival_title()` (the friend's username),
+    `connection()`, `set_menu_open()` and `waiting_text()`.
+- **Each PC owns its kite and line.** It simulates them, decides their cuts and crashes, and
+  sends STATE (72 B, 20 Hz) and LINE (7 points, 10 Hz) (`NetSnapshot`).
+  - `CutManager` wears and cuts only owned lines. Your cut goes out as an event; the
+    friend's arrives as one (`apply_remote_cut`), and their kite drifts away from where it
+    was drawn.
+  - Respawns are local; the friend's new kite shows when its life number changes.
+- **The friend is a puppet** (`Flyer.puppet`: no physics or input, `Flyer.mirror()` copies a
+  state onto it). `NetPuppet` plays it back:
+  - a little in the past (`interp_delay_min` to `interp_delay_max`, following how late
+    snapshots arrive), on a cubic curve through their velocities, extrapolating for up to
+    `extrapolate_limit`;
+  - never blending into a snapshot whose kite has gone;
+  - the friend's line is simulated here and pulled toward their points
+    (`KiteLine.pull_toward`);
+  - cuts and crashes apply when playback reaches their time. At the finish any still waiting
+    apply at once, so the winning cut shows before the result.
+- **The referee** is `tools/nakama/modules/ghuri_match.lua` (rules copied in
+  `tests/loopback_referee.gd`: change both together).
+  - **Phases:** prep, launch (both gear checks done), countdown (both kites up, or after
+    `launch_time_limit`), playing, finished.
+  - Each phase change carries a time on the server clock, `phase_lead` ahead, so both PCs
+    change together.
+  - It counts one point per cut and ends at `cuts_to_win` or time-up.
+  - **A player leaving** ends the match with no result: NO CONTEST, so no result XP, but cuts
+    and time up count.
+  - **Its numbers** come from `ghuri_tuning.lua`, written by `tools/nakama/export_tuning.gd`.
+    Rerun it after changing `tuning/match.tres` or `tuning/online.tres`.
+- **Clock and wind:** the shared clock is the server clock minus the START time. The fight
+  counts down from the playing phase's start and length. The wind uses the server's seed and
+  follows the shared clock. No cut slow motion online.
+- **Connection:**
+  - Pings run every `1 / ping_rate` s and give the round trip and the clock offset.
+  - Silence from the friend for `friend_gone_after` ends the match. Then, or when the friend
+    leaves or the link drops, their kite and helper are put away (`Flyer.puppet_pack()`).
+- **Screens** (all tuning in `tuning/online.tres`):
+  - **HUD:** the friend's name on the scoreboard and their card, and their status from STATE.
+    A connection chip under their card shows the ping, turns amber ("Slow") over
+    `slow_round_trip` or after `quiet_after` of silence, and red ("Connection lost") after
+    `lost_after`. A NO CONTEST banner shows with the reason.
+  - **Gear check:** "Waiting for NAME" after Start; Leave Match instead of Main Menu.
+  - **Pause menu:** it doesn't stop the world; your hands come off the line. It has Resume,
+    Leave Match and Quit.
+  - **Result screen:** Friends instead of Play Again, no Change Kite, and the friend's name.
+  - No restart key.
+
 ## How the simulation works
 
 - **Wind** (`src/world/wind.gd`): base speed and heading, gusts and direction wander from
@@ -650,6 +715,12 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/online/online_menu.tscn -- --online-login=test1
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/online/online_menu.tscn -- --online-login=test2
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/online/online_menu.tscn -- --online-demo
+# Online with no server: two PCs in one process over the tests' loopback, you in the window,
+# the friend flown by the AI (--friend-view: their screen in an inset; --friend-delay=S,
+# --friend-leaves=S, --latency=MS, --jitter=MS, --match-seconds=S; nothing saved)
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://tests/online_view.tscn -- --location=field --autopilot --friend-view
+# After changing tuning/match.tres or tuning/online.tres: rewrite the referee's numbers
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script tools/nakama/export_tuning.gd
 # Rebuild the UI theme after changing tools/ui/make_theme.gd (and the icons, toggle/slider
 # textures; new icons need mipmaps on in their .import files)
 python3 tools/ui/make_icons.py
@@ -664,7 +735,8 @@ python3 tools/blender/paint_outfits.py [faces]
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=field --autopilot --hide-hud --face=happy --camera=0.12,1.38,-0.75,0,1.31,0,24 --screenshot=14 --screenshot-dir=/tmp/shots --quit-at=14.5
 # Headless tests (physics sims, faster than real time): flight, line, cut, ai, launch, match, menus,
 # prep, local (two players: input routing, both gear checks, launch, helpers, pause, fight, cut,
-# result for both, pack-up)
+# result for both, pack-up), online (packets, playback, the clock, own-line cuts, a whole match
+# between two PCs over a loopback, a cut that wins, a friend leaving)
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test
 # One test with options (--verbose, --seed=N, --ai-debug):

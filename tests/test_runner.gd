@@ -12,6 +12,9 @@ const WIND_FIELD := preload("res://tuning/wind_field.tres")
 const WIND_ROOFTOP := preload("res://tuning/wind_rooftop.tres")
 const CUT_SETTINGS := preload("res://tuning/cut.tres")
 const AI_SETTINGS := preload("res://tuning/ai_rival.tres")
+const ONLINE_SETTINGS := preload("res://tuning/online.tres")
+const LOOPBACK_NET := preload("res://tests/loopback_net.gd")
+const LOOPBACK_REFEREE := preload("res://tests/loopback_referee.gd")
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -46,6 +49,8 @@ func _ready() -> void:
 			await test_prep()
 		"local":
 			await test_local()
+		"online":
+			await test_online()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -1580,3 +1585,339 @@ func test_local() -> void:
 		_check(to_setup, "local (%s): Change Kite on the result screen goes back to the two-player setup" % id)
 		m.queue_free()
 		await get_tree().physics_frame
+
+
+
+# ---------------------------------------------------------------- online
+
+## Online play without a server: the packets, playback of the friend's kite, the server
+## clock, cutting only your own line, and whole matches between two OnlineMatches (each in its
+## own physics world) over a loopback stand-in for the server with delay and jitter.
+func test_online() -> void:
+	print("-- online: packets")
+	await _new_world(WIND_FIELD)
+	var f := _new_flyer(Vector3.ZERO, LINE_PLAYER)
+	f.launch_kite()
+	await _run(2.0)
+	f.pull = true
+	f.steer = -0.5
+	await get_tree().physics_frame
+	var data := NetSnapshot.encode_state(f, 12.5)
+	var s := NetSnapshot.decode_state(data)
+	var q := f.kite.global_transform.basis.orthonormalized().get_rotation_quaternion()
+	var same := (not s.is_empty() and (s["pos"] as Vector3).distance_to(f.kite.global_position) < 1e-3
+		and rad_to_deg((s["rot"] as Quaternion).angle_to(q)) < 0.1
+		and (s["vel"] as Vector3).distance_to(f.kite.linear_velocity) < 1e-3
+		and is_equal_approx(float(s["t"]), 12.5) and int(s["life"]) == f.kite_life
+		and int(s["state"]) == Flyer.KiteState.FLYING and bool(s["pull"]) and bool(s["has_line"])
+		and absf(float(s["steer"]) + 0.5) < 0.01 and absf(float(s["line_length"]) - f.line_length) < 1e-3)
+	_check(data.size() == NetSnapshot.STATE_SIZE and same,
+		"online: a STATE packet (%d bytes) carries the kite and flyer exactly" % data.size())
+	var l := NetSnapshot.decode_line(NetSnapshot.encode_line(f.line, 12.5, f.kite_life))
+	var pts: PackedVector3Array = l.get("points", PackedVector3Array())
+	_check(pts.size() == NetSnapshot.LINE_POINTS and pts[0].distance_to(f.line.points[0]) < 1e-3
+		and pts[-1].distance_to(f.line.points[-1]) < 1e-3,
+		"online: a LINE packet carries %d points from hand to kite" % pts.size())
+	_check(NetSnapshot.decode_state(data.slice(0, 40)).is_empty(), "online: a short packet is refused")
+
+	print("-- online: playback of the friend's kite")
+	var np := NetPuppet.new()
+	np.settings = ONLINE_SETTINGS
+	np.clock = func() -> float: return 0.0
+	# A kite going round a 10 m circle at 2 rad/s, sent 20 times a second.
+	var circle := func(t: float) -> Vector3: return Vector3(10.0 * cos(2.0 * t), 20.0, 10.0 * sin(2.0 * t))
+	var circle_v := func(t: float) -> Vector3: return Vector3(-20.0 * sin(2.0 * t), 0.0, 20.0 * cos(2.0 * t))
+	for i in 41:
+		var t := i * 0.05
+		np.push_snapshot(_snapshot(t, circle.call(t), circle_v.call(t)))
+	var worst := 0.0
+	var rt := 0.1
+	while rt < 1.95:
+		worst = maxf(worst, (np.sample(rt)["pos"] as Vector3).distance_to(circle.call(rt)))
+		rt += 0.013
+	_check(worst < 0.05, "online: between snapshots the kite follows its path (worst %.3f m)" % worst)
+	var last: Vector3 = circle.call(2.0)
+	var ahead := (np.sample(2.1)["pos"] as Vector3).distance_to(last + circle_v.call(2.0) * 0.1)
+	var held := (np.sample(3.0)["pos"] as Vector3).distance_to(last + circle_v.call(2.0) * ONLINE_SETTINGS.extrapolate_limit)
+	_check(ahead < 1e-3 and held < 1e-3, "online: late snapshots: it carries on for %.2f s, then holds" %
+		ONLINE_SETTINGS.extrapolate_limit)
+	np.free()
+
+	print("-- online: the server clock from pings")
+	var now := Time.get_unix_time_from_system()
+	Online._best_trip = INF
+	Online._on_pong(now - 0.08, now - 0.04 + 5.0)
+	var first := Online.clock_offset
+	now = Time.get_unix_time_from_system()
+	Online._on_pong(now - 0.4, now - 0.2 + 5.3)  # a slow, skewed sample
+	_check(absf(first - 5.0) < 0.01 and absf(Online.clock_offset - 5.0) < 0.01,
+		"online: the clock offset comes from the quick pings (%.3f s), slow ones are ignored" % Online.clock_offset)
+	Online._best_trip = INF
+	Online.clock_offset = 0.0
+	Online.round_trip = -1.0
+
+	print("-- online: each PC saws and cuts only its own line")
+	await _new_world(WIND_FIELD)
+	var mine := _new_flyer(Vector3(0, 0, 40), LINE_PLAYER)
+	var theirs := _new_flyer(Vector3(40, 0, 0), LINE_PLAYER)
+	mine.launch_kite()
+	theirs.launch_kite()
+	await get_tree().physics_frame
+	for fl: Flyer in [mine, theirs]:
+		fl.set_physics_process(false)
+		fl.kite.freeze = true
+	theirs.puppet = true
+	var cm := _new_cut_manager(mine, theirs)
+	var cut_victims: Array[Flyer] = []
+	cm.line_cut.connect(func(v: Flyer, _a: Flyer, _p: Vector3) -> void: cut_victims.append(v))
+	_place_line(mine, Vector3(-20, 20, 0), Vector3(20, 20, 0))
+	_place_line(theirs, Vector3(0, 20.02, 20), Vector3(0, 20.02, -20))
+	for fl: Flyer in [mine, theirs]:
+		fl.tension = 10.0
+		fl.line_rate = -3.0
+	theirs.line.health = 0.4
+	await _run(1.0)
+	var mine_h := CutManager.line_health(mine)
+	_check(cm.contact_active and mine_h < 1.0 and is_equal_approx(CutManager.line_health(theirs), 0.4),
+		"online: crossed lines saw this PC's line (health %.2f) but not the friend's (%.2f, from their PC)" % [
+			mine_h, CutManager.line_health(theirs)])
+	theirs.line.health = 0.0
+	await _run(0.3)
+	_check(cut_victims.is_empty() and theirs.has_kite_in_air(), "online: the friend's line isn't cut here, even at no health")
+	_check(cm.apply_remote_cut(theirs, mine, Vector3(0, 20.01, 5.0)) and cut_victims == [theirs]
+		and not theirs.has_kite_in_air(), "online: their PC's cut splits their line here")
+
+	await _online_fight()
+	await _online_winning_cut()
+	await _online_friend_leaves()
+
+
+## A decoded STATE for the playback test (a flying kite).
+func _snapshot(t: float, pos: Vector3, vel: Vector3) -> Dictionary:
+	return {"t": t, "life": 1, "state": Flyer.KiteState.FLYING, "pull": false, "reel": false,
+		"ratchet": false, "helper": false, "packing": false, "controls": true, "launching": false,
+		"nosedive": false, "has_line": true, "steer": 0.0, "pos": pos, "rot": Quaternion.IDENTITY,
+		"vel": vel, "line_length": 40.0, "line_rate": 0.0, "tension": 5.0, "health": 1.0, "lift": 0.0,
+		"shrink": 1.0, "helper_pos": Vector3.ZERO, "helper_yaw": 0.0}
+
+
+## Two OnlineMatches (host and guest, each in its own world) and a loopback referee.
+func _online_pair(location: String) -> Dictionary:
+	if _world:
+		_world.queue_free()
+		_world = null
+		await get_tree().physics_frame
+	Game.autopilot = true
+	Game.selected_location = location
+	var referee := LOOPBACK_REFEREE.new()
+	add_child(referee)
+	var ends: Array = []
+	for i in 2:
+		var e := LOOPBACK_NET.new()
+		e.user_id = "host-id" if i == 0 else "guest-id"
+		e.user_name = "hosty" if i == 0 else "guesty"
+		e.clock_error = 0.008 if i == 0 else -0.006  # each PC's server clock is a little off
+		add_child(e)
+		ends.append(e)
+	referee.begin(ends[0], ends[1], location, 4242)
+	var matches: Array[OnlineMatch] = []
+	for e: Node in ends:
+		var vp := SubViewport.new()
+		vp.own_world_3d = true
+		vp.size = Vector2i(320, 180)
+		add_child(vp)
+		var m := (load("res://src/match/online_match.tscn") as PackedScene).instantiate() as OnlineMatch
+		m.net = e
+		vp.add_child(m)
+		matches.append(m)
+	return {"referee": referee, "ends": ends, "matches": matches}
+
+
+func _free_pair(pair: Dictionary) -> void:
+	for m: OnlineMatch in pair["matches"]:
+		m.get_parent().queue_free()
+	for e: Node in pair["ends"]:
+		e.queue_free()
+	(pair["referee"] as Node).queue_free()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
+func _online_fight() -> void:
+	print("-- online: a whole match between two PCs (the AI flies each side; 40 ms each way, jitter)")
+	var pair: Dictionary = await _online_pair("field")
+	var a: OnlineMatch = pair["matches"][0]
+	var b: OnlineMatch = pair["matches"][1]
+	var referee: Node = pair["referee"]
+	await get_tree().physics_frame
+	_check(a.player.global_position.distance_to(b.rival.global_position) < 0.01
+		and a.rival.global_position.distance_to(b.player.global_position) < 0.01 and a.rival.puppet and b.rival.puppet,
+		"online: one shared world: each PC's puppet stands where the other PC's player does")
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	var t := 0.0
+	var phase_frames := [{}, {}]
+	var clock_gap := 0.0
+	var wind_gap := 0.0
+	# Each side's own kite over its shared clock, to check the other side's puppet against.
+	var history := [[], []]
+	var track_err := [0.0, 0.0]
+	var tracked := [0, 0]
+	var own_cuts := [0, 0]
+	var puppet_cuts := [0, 0]
+	for i in 2:
+		var m: OnlineMatch = [a, b][i]
+		var idx := i
+		m.cuts.line_cut.connect(func(v: Flyer, _att: Flyer, _p: Vector3) -> void:
+			if v == m.player:
+				own_cuts[idx] += 1
+			else:
+				puppet_cuts[idx] += 1)
+	var limit := 300.0
+	while not (a.phase == Match.Phase.FINISHED and b.phase == Match.Phase.FINISHED) and t < limit:
+		await get_tree().physics_frame
+		t += dt
+		for i in 2:
+			var m: OnlineMatch = [a, b][i]
+			if not phase_frames[i].has(m.phase):
+				phase_frames[i][m.phase] = t
+			if m.player.has_kite_in_air():
+				history[i].append([m.shared_time(), m.player.kite.global_position, m.player.kite_life])
+				if history[i].size() > 600:
+					history[i].pop_front()
+		if a.phase == Match.Phase.PLAYING and b.phase == Match.Phase.PLAYING:
+			clock_gap = maxf(clock_gap, absf(a.time_left - b.time_left))
+		wind_gap = maxf(wind_gap, absf(a.wind.time - b.wind.time))
+		# The puppet on each side against the other side's kite, at the time it plays back.
+		for i in 2:
+			var viewer: OnlineMatch = [a, b][i]
+			var puppet := viewer.rival
+			var hist: Array = history[1 - i]
+			if not puppet.has_kite_in_air() or hist.size() < 2:
+				continue
+			var at := viewer.shared_time() - (puppet.get_node("NetPuppet") as NetPuppet).delay()
+			var real := _history_at(hist, at, puppet.kite_life)
+			if real.is_finite():
+				track_err[i] = maxf(track_err[i], puppet.kite.global_position.distance_to(real))
+				tracked[i] += 1
+		if int(t / dt) % 1200 == 0:
+			print("  t=%5.1f  host %s %d-%d  guest %s %d-%d  server %s" % [t, Match.Phase.keys()[a.phase],
+				a.player_cuts, a.rival_cuts, Match.Phase.keys()[b.phase], b.player_cuts, b.rival_cuts, referee.phase])
+	var steps := ""
+	for ph: Match.Phase in [Match.Phase.LAUNCH, Match.Phase.COUNTDOWN, Match.Phase.PLAYING, Match.Phase.FINISHED]:
+		steps += "  %s %.2f/%.2f" % [Match.Phase.keys()[ph], phase_frames[0].get(ph, -1.0), phase_frames[1].get(ph, -1.0)]
+	print("  phases (host/guest, s):" + steps)
+	print("  finished at %.1f s: host %d-%d, guest %d-%d, server says %s" % [t, a.player_cuts, a.rival_cuts,
+		b.player_cuts, b.rival_cuts, referee.result])
+	print("  cuts of own line: host %d guest %d; of the puppet's: host %d guest %d" % [own_cuts[0], own_cuts[1],
+		puppet_cuts[0], puppet_cuts[1]])
+	print("  puppet vs the real kite: host sees guest within %.2f m (%d frames), guest sees host within %.2f m (%d)" % [
+		track_err[0], tracked[0], track_err[1], tracked[1]])
+	var together := true
+	for ph: Match.Phase in [Match.Phase.LAUNCH, Match.Phase.COUNTDOWN, Match.Phase.PLAYING]:
+		together = together and phase_frames[0].has(ph) and phase_frames[1].has(ph) \
+			and absf(float(phase_frames[0][ph]) - float(phase_frames[1][ph])) <= 2.5 * dt
+	_check(together, "online: both PCs launch, count down and start the fight together")
+	_check(clock_gap < 0.05, "online: both clocks agree during the fight (within %.3f s)" % clock_gap)
+	_check(wind_gap < 0.05, "online: both PCs fly in the same wind at the same time (within %.3f s)" % wind_gap)
+	_check(tracked[0] > 600 and tracked[1] > 600 and track_err[0] < 0.8 and track_err[1] < 0.8,
+		"online: each puppet kite follows the friend's real kite (within %.2f / %.2f m)" % [track_err[0], track_err[1]])
+	_check(a.phase == Match.Phase.FINISHED and b.phase == Match.Phase.FINISHED, "online: both PCs finish the match")
+	_check(a.player_cuts + a.rival_cuts >= 1, "online: at least one cut happens (%d)" % (a.player_cuts + a.rival_cuts))
+	_check(own_cuts[0] == puppet_cuts[1] and own_cuts[1] == puppet_cuts[0],
+		"online: every cut decided on one PC is shown on the other")
+	_check(a.player_cuts == b.rival_cuts and a.rival_cuts == b.player_cuts and a.rival_cuts == own_cuts[0]
+		and b.rival_cuts == own_cuts[1], "online: both PCs show the same score, one point per cut (%d-%d)" % [
+			a.player_cuts, a.rival_cuts])
+	var mirrored := ((a.result == Match.Result.PLAYER_WIN and b.result == Match.Result.RIVAL_WIN)
+		or (a.result == Match.Result.RIVAL_WIN and b.result == Match.Result.PLAYER_WIN)
+		or (a.result == Match.Result.DRAW and b.result == Match.Result.DRAW))
+	_check(mirrored, "online: both PCs agree on the result (host %s, guest %s)" % [
+		Match.Result.keys()[a.result], Match.Result.keys()[b.result]])
+	var t_end := t
+	print("  at the end: host kite %s on %.1f m, guest kite %s on %.1f m" % [Flyer.KiteState.keys()[a.player.kite_state],
+		a.player.line_length, Flyer.KiteState.keys()[b.player.kite_state], b.player.line_length])
+	while not (a.all_packed and b.all_packed) and t - t_end < 90.0:
+		await get_tree().physics_frame
+		t += dt
+	_check(a.all_packed and b.all_packed, "online: both pack up, and each sees the friend's kite packed (%.1f s)" % (t - t_end))
+	await _free_pair(pair)
+
+
+## Where a kite was at shared time `at` (life `life`), from its history; INF when unknown.
+func _history_at(hist: Array, at: float, life: int) -> Vector3:
+	for k in range(hist.size() - 1, 0, -1):
+		var h0: Array = hist[k - 1]
+		var h1: Array = hist[k]
+		if float(h0[0]) <= at and at <= float(h1[0]):
+			if int(h0[2]) != life or int(h1[2]) != life:
+				return Vector3.INF
+			var u := (at - float(h0[0])) / maxf(float(h1[0]) - float(h0[0]), 1e-6)
+			return (h0[1] as Vector3).lerp(h1[1], u)
+	return Vector3.INF
+
+
+## The cut that wins the match: the server's finish comes right behind the cut, before the
+## other PC's playback reaches it. The cut must still show there, and before the result.
+func _online_winning_cut() -> void:
+	print("-- online: a cut wins the match (first to one cut)")
+	var pair: Dictionary = await _online_pair("field")
+	var a: OnlineMatch = pair["matches"][0]
+	var b: OnlineMatch = pair["matches"][1]
+	var referee: Node = pair["referee"]
+	referee.match_settings = (referee.match_settings as MatchSettings).duplicate()
+	referee.match_settings.cuts_to_win = 1
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	var t := 0.0
+	while not (a.phase == Match.Phase.PLAYING and b.phase == Match.Phase.PLAYING and b.player.has_kite_in_air()
+			and a.rival.has_kite_in_air()) and t < 90.0:
+		await get_tree().physics_frame
+		t += dt
+	var shown := []  # the host's phase when its copy of the guest's line was cut
+	a.cuts.line_cut.connect(func(v: Flyer, _att: Flyer, _p: Vector3) -> void:
+		if v == a.rival:
+			shown.append(a.phase))
+	b.cuts.debug_cut(b.player, b.rival)  # the guest's PC cuts the guest's own line
+	t = 0.0
+	while not (a.phase == Match.Phase.FINISHED and b.phase == Match.Phase.FINISHED) and t < 3.0:
+		await get_tree().physics_frame
+		t += dt
+	print("  finished after %.2f s: host %s %d-%d, guest %s %d-%d; the host saw the cut %s" % [t,
+		Match.Result.keys()[a.result], a.player_cuts, a.rival_cuts, Match.Result.keys()[b.result], b.player_cuts,
+		b.rival_cuts, "before the result" if shown == [Match.Phase.PLAYING] else str(shown)])
+	_check(a.result == Match.Result.PLAYER_WIN and b.result == Match.Result.RIVAL_WIN and a.player_cuts == 1
+		and b.rival_cuts == 1, "online: the cut wins the match on both PCs")
+	_check(shown == [Match.Phase.PLAYING] and not a.rival.has_kite(),
+		"online: the winning cut shows on the friend's PC, before the result")
+	var t_end := t
+	while not (a.all_packed and b.all_packed) and t - t_end < 90.0:
+		await get_tree().physics_frame
+		t += dt
+	_check(a.all_packed and b.all_packed and a.rival.kite_state == Flyer.KiteState.PACKED,
+		"online: both pack up; the cut flyer counts as packed on both PCs (%.1f s)" % (t - t_end))
+	await _free_pair(pair)
+
+
+func _online_friend_leaves() -> void:
+	print("-- online: the friend leaves mid-match")
+	var pair: Dictionary = await _online_pair("rooftop")
+	var a: OnlineMatch = pair["matches"][0]
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	var t := 0.0
+	while a.phase != Match.Phase.LAUNCH and t < 10.0:
+		await get_tree().physics_frame
+		t += dt
+	await _run(3.0)
+	(pair["ends"][1] as Node).leave_match()  # the guest closes the game
+	t = 0.0
+	while a.phase != Match.Phase.FINISHED and t < 3.0:
+		await get_tree().physics_frame
+		t += dt
+	print("  host: %s, result %s, \"%s\" after %.2f s" % [Match.Phase.keys()[a.phase], Match.Result.keys()[a.result],
+		a.end_reason, t])
+	_check(a.phase == Match.Phase.FINISHED and a.result == Match.Result.NONE and a.end_reason.begins_with("Guesty left"),
+		"online: the host's match ends with no result when the guest leaves")
+	_check(Profile.outcome_for(a.result, 0) == PlayerRecord.Outcome.NO_CONTEST,
+		"online: it counts as no contest (no result XP)")
+	_check(a.rival.kite_state == Flyer.KiteState.PACKED and not a.rival.has_kite() and not a.rival.helper.visible,
+		"online: the guest's kite and helper are put away on the host's PC")
+	await _free_pair(pair)

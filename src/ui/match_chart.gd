@@ -44,12 +44,12 @@ func _draw() -> void:
 	for i in shown.size():
 		var h: Dictionary = shown[i]
 		var outcome := int(h.get("outcome", 1))
-		var c: Color = [WIN, DRAW, LOSS][clampi(outcome, 0, 2)]
+		var c: Color = [WIN, DRAW, LOSS, Color(dim, 0.8)][clampi(outcome, 0, 3)]
 		var cx := x0 + (i + 0.5) * step
 		var cuts := int(h.get("cuts", 0))
 		var bh := maxf(plot.size.y * cuts / float(top), 3.0)
 		var r := Rect2(cx - bar * 0.5, plot.end.y - bh, bar, bh)
 		draw_rect(r, Color(c, 0.9))
 		draw_rect(Rect2(r.position, Vector2(r.size.x, minf(4.0, r.size.y))), Color(1, 1, 1, 0.25))
-		var letter: String = ["W", "D", "L"][clampi(outcome, 0, 2)]
+		var letter: String = ["W", "D", "L", "-"][clampi(outcome, 0, 3)]
 		draw_string(font, Vector2(cx - 10.0, size.y - 4.0), letter, HORIZONTAL_ALIGNMENT_CENTER, 20.0, fs, c)

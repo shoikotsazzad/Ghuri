@@ -56,6 +56,7 @@ const ICONS := {
 	"kite": preload("res://assets/ui/icons/kite.png"),
 	"clock": preload("res://assets/ui/icons/clock.png"),
 	"wind": preload("res://assets/ui/icons/wind.png"),
+	"signal": preload("res://assets/ui/icons/signal.png"),
 }
 
 var game: Match
@@ -75,6 +76,8 @@ var _callout_on_top := false
 ## (icon, line, tension_title, tension_bar, health, chips), prompt toast (toast, status,
 ## shown, tween), hint toast (hint_toast, hints, hint_tween) and "nosedived".
 var _cards: Array[Dictionary] = []
+## Online: the connection chip under the friend's card (round trip, or "connection lost").
+var _net_chip: StatusChip
 
 @onready var clock: Label = %Clock
 @onready var player_score: Label = %PlayerScore
@@ -130,9 +133,12 @@ func setup(m: Match) -> void:
 	player_icon.top_color = m.player.kite_top_color
 	rival_icon.body_color = m.rival.kite_body_color
 	rival_icon.top_color = m.rival.kite_top_color
-	hints.text = "%s: pull   ·   %s / %s: steer   ·   %s: reel in   ·   %s: helper   ·   %s: restart   ·   %s: pause" % [
-		_keys("pull", 1), _keys("steer_left", 1), _keys("steer_right", 1), _keys("reel", 1),
-		_keys("helper_launch", 1), _keys("restart", 1), _keys("menu", 1)]
+	var keys := ["%s: pull" % _keys("pull", 1), "%s / %s: steer" % [_keys("steer_left", 1), _keys("steer_right", 1)],
+		"%s: reel in" % _keys("reel", 1), "%s: helper" % _keys("helper_launch", 1)]
+	if m.can_restart():  # no restart online
+		keys.append("%s: restart" % _keys("restart", 1))
+	keys.append("%s: pause" % _keys("menu", 1))
+	hints.text = "   ·   ".join(keys)
 	if Game.autopilot:
 		hints.text = "Autopilot: the AI is flying your kite   ·   " + hints.text
 	banner_box.modulate.a = 0.0
@@ -140,6 +146,8 @@ func setup(m: Match) -> void:
 	hint_toast.modulate.a = 0.0
 	if m.is_two_player():
 		_setup_two_players()
+	elif m.is_online():
+		_setup_online()
 	# The match enters its first phase in its own _ready, before this HUD hooks on,
 	# so catch up on it here (LAUNCH banner and control hints).
 	if m.phase == Match.Phase.LAUNCH:
@@ -160,6 +168,8 @@ func _process(_delta: float) -> void:
 	clock.add_theme_color_override("font_color", player_color if warn else text_color)
 	player_score.text = str(game.player_cuts)
 	rival_score.text = str(game.rival_cuts)
+	if _net_chip:
+		_update_connection()
 	if not _cards.is_empty():
 		_process_two_players()
 		return
@@ -230,6 +240,10 @@ func _on_phase_changed(phase: Match.Phase) -> void:
 		Match.Phase.FINISHED:
 			var title := "DRAW"
 			var c := text_color
+			if game.end_reason != "" and game.result == Match.Result.NONE:
+				# Online: the match was called off (the friend left, the link dropped).
+				_show_banner("NO CONTEST", game.end_reason, text_color, banner_seconds * 1.5)
+				return
 			if game.result == Match.Result.PLAYER_WIN:
 				title = "YOU WIN!"
 				c = accent_color
@@ -250,7 +264,7 @@ func _on_scored(attacker: Flyer, _victim: Flyer) -> void:
 		_show_banner("CUT!", "Player %d cut Player %d's kite" % [a + 1, 2 - a], _team_text(a), banner_seconds)
 		return
 	if attacker == game.player:
-		_show_banner("CUT!", "You cut the rival's kite", accent_color, banner_seconds)
+		_show_banner("CUT!", "You cut %s's kite" % game.rival_title(), accent_color, banner_seconds)
 	else:
 		_show_banner("CUT!", "Your kite was cut", rival_color, banner_seconds)
 
@@ -271,6 +285,68 @@ func _on_kite_crashed(flyer: Flyer) -> void:
 
 func _on_nosedive(_flyer: Flyer) -> void:
 	_nosedived = true
+
+
+# --- Online ---------------------------------------------------------------------------
+
+## Online: the friend's name on the scoreboard and their card, and a connection chip under
+## the card.
+func _setup_online() -> void:
+	var friend := game.rival_title().to_upper()
+	if friend.length() > 12:
+		friend = friend.left(11) + "."
+	($Root/ScoreCenter/TopPanel/Top/RivalName as Label).text = friend
+	($Root/RivalPanel/Row/Col/Title as Label).text = "%s'S LINE" % friend
+	_net_chip = StatusChip.new()
+	_net_chip.name = "Connection"
+	_net_chip.icon = ICONS["signal"]
+	_net_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$Root.add_child(_net_chip)
+	# Against the right edge under the friend's card, as wide as its words: an empty rect
+	# there that grows left and down to the chip's size (set every offset: the preset alone
+	# keeps the chip where it was).
+	_net_chip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_net_chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_net_chip.grow_vertical = Control.GROW_DIRECTION_END
+	var top := ($Root/RivalPanel as Control).offset_bottom + 10.0
+	_net_chip.offset_left = -16.0
+	_net_chip.offset_right = -16.0
+	_net_chip.offset_top = top
+	_net_chip.offset_bottom = top
+	_update_connection()
+
+
+## The connection chip: the round trip in ms (green), slow (amber), or lost (red, pulsing).
+func _update_connection() -> void:
+	var c := game.connection()
+	var ping := int(c.get("ping_ms", -1))
+	var ms := ("%d MS" % ping) if ping >= 0 else "..."
+	match int(c.get("state", 0)):
+		0:
+			_net_chip.kind = StatusChip.Kind.INFO
+			_net_chip.text = ms
+			_net_chip.alert = false
+		1:
+			_net_chip.kind = StatusChip.Kind.WARN
+			_net_chip.text = "Slow  %s" % ms
+			_net_chip.alert = false
+		_:
+			_net_chip.kind = StatusChip.Kind.DANGER
+			_net_chip.text = "Connection lost"
+			_net_chip.alert = game.phase != Match.Phase.FINISHED
+
+
+## Online: what the friend is doing, from the state their PC sends: [words, icon name].
+func _puppet_status(f: Flyer) -> Array:
+	if game.cuts.is_engaged(f):
+		return ["Lines crossed!", "hooked"]
+	if f.reel:
+		return ["Reeling in", "reel_in"]
+	if f.pull:
+		return ["Pulling", "target"]
+	if f.line_rate > 0.5:
+		return ["Letting line out", "let_out"]
+	return ["Flying", "kite"]
 
 
 # --- Local two-player ---------------------------------------------------------------
@@ -619,7 +695,7 @@ func _rival_status() -> Array:
 		return ["Launching", "kite"]
 	var ai := game.rival.get_node_or_null("AIPilot") as AIPilot
 	if ai == null:
-		return ["", "info"]
+		return _puppet_status(game.rival) if game.is_online() else ["", "info"]
 	match ai.state:
 		AIPilot.State.APPROACH:
 			return ["Coming for your line", "target"]

@@ -20,6 +20,10 @@ extends Node3D
 ##             no line tied yet. lay_kite_down() puts it on the ground for the gear check
 ##             (GROUNDED with no line); ground_kite() ties the line on.
 ## Line tension is a spring-damper on path length vs. paid-out length.
+##
+## Online, the friend's flyer is a puppet: nothing above is simulated for it. A NetPuppet
+## mirrors what the friend's PC sends (mirror(), puppet_crash(), cut_line()), and only the
+## drawing (kite size, the line between hand and kite, the spool, cut-away pieces) runs here.
 
 signal kite_launched(flyer: Flyer)
 signal kite_crashed(flyer: Flyer)
@@ -87,6 +91,19 @@ var spool_type: SpoolType:
 var sharpness_scale := 1.0
 ## The brass ratchet is locked: the line can't slip or be let out; reeling in still works.
 var ratchet_engaged := false
+
+## Online: the friend's flyer, flown on their PC (see the class notes). Set by the match.
+var puppet := false
+## A puppet's line is pulled toward these points (the friend's line, evenly spaced from hand
+## to kite), set by the NetPuppet every physics frame. Empty = no pull.
+var puppet_line_targets := PackedVector3Array()
+## How fast a puppet's line follows puppet_line_targets, 1/s.
+var puppet_line_follow := 8.0
+## A puppet kite's velocity, m/s (it drifts on with it after a cut).
+var puppet_velocity := Vector3.ZERO
+## Counts the kites this flyer has had: each new kite gets the next number (online, a cut or
+## crash names the kite it happened to).
+var kite_life := 0
 
 var kite_state := KiteState.NONE
 var kite: Kite
@@ -251,6 +268,8 @@ func face_downwind() -> void:
 
 ## Spawn a kite already flying on start_length of line (tests and debugging).
 func launch_kite() -> void:
+	if puppet:
+		return
 	_spawn_kite()
 	var down := _downwind()
 	var elevation := deg_to_rad(line_settings.launch_elevation_deg)
@@ -268,6 +287,8 @@ func launch_kite() -> void:
 ## line on. A carried kite is put down from the hand. With use_helper the helper picks it
 ## up and walks it out downwind.
 func ground_kite() -> void:
+	if puppet:
+		return
 	ratchet_engaged = false
 	# A kite from the walk (carried, or laid down for the gear check) is the one that goes up.
 	var from_hand := has_kite() and not is_instance_valid(line) and (
@@ -292,6 +313,8 @@ func ground_kite() -> void:
 
 ## Before the match: a fresh kite in the flyer's hand, carried at their side (no line yet).
 func carry_kite() -> void:
+	if puppet:
+		return
 	ratchet_engaged = false
 	_spawn_kite()
 	kite.set_held(true)
@@ -305,7 +328,7 @@ func carry_kite() -> void:
 ## At the spot before the match: put the carried kite on the ground in front of the feet,
 ## downwind, for the gear check (no line yet; controls are off until the launch).
 func lay_kite_down() -> void:
-	if kite_state != KiteState.CARRIED or not has_kite():
+	if puppet or kite_state != KiteState.CARRIED or not has_kite():
 		return
 	_rest_nose = _downwind()
 	_rest_point = _ground_spot()
@@ -321,13 +344,13 @@ func keep_helper_clear_of(point: Vector3) -> void:
 
 ## Lock or free the brass ratchet (only on a spool that has one).
 func toggle_ratchet() -> void:
-	if spool_type and spool_type.ratchet and controls_enabled:
+	if spool_type and spool_type.ratchet and controls_enabled and not puppet:
 		ratchet_engaged = not ratchet_engaged
 
 
 ## Call the helper to take the kite out (from the ground), or send them back with it.
 func toggle_helper() -> void:
-	if packing:
+	if packing or puppet:
 		return
 	match kite_state:
 		KiteState.GROUNDED:
@@ -340,7 +363,7 @@ func toggle_helper() -> void:
 
 ## After the match: land the kite and wind the line onto the spool.
 func start_pack_up() -> void:
-	if packing:
+	if packing or puppet:
 		return
 	packing = true
 	_pack_wait = launch_settings.pack_up_delay
@@ -365,6 +388,8 @@ func remove_kite() -> void:
 func cut_line(seg: int) -> void:
 	if not has_kite_in_air():
 		return
+	if kite.held:
+		kite.set_held(false, puppet_velocity)  # a puppet's kite: it drifts from here on this PC
 	var piece := line.cut_at(seg)
 	piece.name = "CutPiece"
 	add_child(piece)
@@ -387,6 +412,9 @@ func clear_debris() -> void:
 
 func _physics_process(delta: float) -> void:
 	_update_debris(delta)
+	if puppet:
+		_puppet_step(delta)
+		return
 	var live := controls_enabled and not packing
 	var in_pull := live and pull
 	var in_reel := live and reel
@@ -433,16 +461,101 @@ func _physics_process(delta: float) -> void:
 				_finish_pack()
 	if kite_state != KiteState.FLYING:
 		warning = Warning.NONE
-	if has_kite():
-		# Drawn near its real size close to the flyer, bigger (readable) further out.
-		var grow := 0.0
-		if kite_state == KiteState.FLYING:
-			grow = smoothstep(kite_settings.near_scale_distance, kite_settings.far_scale_distance,
-				kite.global_position.distance_to(hand_position()))
-		kite.visual_boost = move_toward(kite.visual_boost, grow, delta / kite_settings.visual_grow_time)
+	_update_kite_size(delta)
 	_update_line(delta)
+	_spin_spool(delta)
+
+
+## Drawn near its real size close to the flyer, bigger (readable) further out.
+func _update_kite_size(delta: float) -> void:
+	if not has_kite():
+		return
+	var grow := 0.0
+	if kite_state == KiteState.FLYING:
+		grow = smoothstep(kite_settings.near_scale_distance, kite_settings.far_scale_distance,
+			kite.global_position.distance_to(hand_position()))
+	kite.visual_boost = move_toward(kite.visual_boost, grow, delta / kite_settings.visual_grow_time)
+
+
+func _spin_spool(delta: float) -> void:
 	if absf(line_rate) > 0.01:
 		spool.rotate_object_local(Vector3.UP, line_rate * delta / SPOOL_RADIUS)
+
+
+# --- Online puppet --------------------------------------------------------------
+
+## Online (a puppet): show this flyer as the friend's PC last reported it. Called by the
+## NetPuppet every physics frame, before this flyer's own step. `s` is a decoded STATE
+## (NetSnapshot): "state", "life", the input flags, "line_length", "line_rate", "tension",
+## "health", "lift", "shrink", "has_line", "helper", "helper_pos", "helper_yaw". `pose` is the kite's
+## (played back) transform. A new "life" is a new kite.
+func mirror(s: Dictionary, pose: Transform3D) -> void:
+	var was := kite_state
+	var state := int(s["state"]) as KiteState
+	var wants_kite := state != KiteState.NONE and state != KiteState.PACKED
+	if wants_kite and (not has_kite() or int(s["life"]) != kite_life):
+		_spawn_kite()
+		kite_life = int(s["life"])
+		kite.set_held(true)
+		kite.global_transform = pose
+	elif not wants_kite and has_kite():
+		remove_kite()
+	kite_state = state
+	pull = bool(s["pull"])
+	reel = bool(s["reel"])
+	steer = float(s["steer"])
+	ratchet_engaged = bool(s["ratchet"])
+	packing = bool(s["packing"])
+	controls_enabled = bool(s["controls"])
+	_launching = bool(s["launching"])
+	line_length = float(s["line_length"])
+	line_rate = float(s["line_rate"])
+	tension = float(s["tension"])
+	_lift = float(s["lift"])
+	if has_kite():
+		kite.move_to(pose)
+		kite.pack_shrink = float(s["shrink"])
+		kite.nosedive = bool(s["nosedive"])
+	if bool(s["has_line"]) and has_kite() and not is_instance_valid(line):
+		_make_line()
+	elif not bool(s["has_line"]) and is_instance_valid(line):
+		line.queue_free()
+		line = null
+	if is_instance_valid(line) and line.is_fighting():
+		line.health = float(s["health"])
+	helper.visible = bool(s["helper"])
+	if helper.visible:
+		helper.global_transform = NetSnapshot.helper_transform(s)
+	if state == KiteState.PACKED and was != KiteState.PACKED:
+		kite_packed.emit(self)
+
+
+## Online (a puppet): the friend has gone, so their kite is put away here at once.
+func puppet_pack() -> void:
+	if kite_state == KiteState.PACKED:
+		return
+	remove_kite()
+	kite_state = KiteState.PACKED
+	line_length = 0.0
+	helper.visible = false
+	kite_packed.emit(self)
+
+
+## Online (a puppet): the friend's kite crashed (dust where it is now, the crash signal).
+## A nosedive's handling penalty is the friend's own, kept on their PC.
+func puppet_crash() -> void:
+	if not has_kite():
+		return
+	_spawn_dust(kite.global_position)
+	kite_crashed.emit(self)
+
+
+func _puppet_step(delta: float) -> void:
+	_update_kite_size(delta)
+	_update_line(delta)
+	if is_instance_valid(line) and line.is_fighting() and not puppet_line_targets.is_empty():
+		line.pull_toward(puppet_line_targets, 1.0 - exp(-puppet_line_follow * delta))
+	_spin_spool(delta)
 
 
 # --- Ground, hands and helper ---------------------------------------------------
@@ -928,6 +1041,7 @@ func _update_line(delta: float) -> void:
 
 func _spawn_kite() -> void:
 	remove_kite()
+	kite_life += 1
 	kite = KITE_SCENE.instantiate() as Kite
 	kite.settings = kite_settings
 	kite.body_color = kite_body_color

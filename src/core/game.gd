@@ -228,16 +228,13 @@ func open_online() -> void:
 
 
 ## An online match with the friend in Online.current_match (both are in). Both check their
-## gear at the spot first; there is no walk online. False if this build has no online match.
-func start_online_match() -> bool:
-	if not ResourceLoader.exists(ONLINE_MATCH_SCENE):
-		return false
+## gear at the spot first; there is no walk online.
+func start_online_match() -> void:
 	var location := String(Online.current_match.get("location", ""))
 	if LOCATIONS.has(location):
 		selected_location = location
 	next_prep = Prep.GEAR
 	_change_scene(ONLINE_MATCH_SCENE)
-	return true
 
 
 ## The same match again, straight to the launch (no walk, no gear check).

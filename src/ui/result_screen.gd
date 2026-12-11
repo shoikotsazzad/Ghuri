@@ -4,7 +4,9 @@ extends CanvasLayer
 ## early still counts), then after a short delay shows the winner, the final score, the
 ## time your kite survived, the XP earned and the level bar filling up, with Play Again,
 ## Change Kite, Main Menu and Quit. In a local two-player match it records both players and
-## shows a column for each. Menu code only: it finds its match and only reads it.
+## shows a column for each. Online, Play Again becomes Friends (back to the online screen),
+## the friend is named, and a match called off shows "No contest". Menu code only: it finds
+## its match and only reads it.
 
 ## Seconds after the result before this screen appears (the result banner shows first).
 @export var show_delay := 2.2
@@ -43,7 +45,14 @@ func _ready() -> void:
 	game = get_parent() as Match
 	if game:
 		game.phase_changed.connect(_on_phase_changed)
-	_play_again.pressed.connect(Game.restart_match)
+	if game and game.is_online():
+		# No rematch online: back to the friends list.
+		_play_again.text = "Friends"
+		_play_again.icon = UiFx.framed_icon(_play_again, load("res://assets/ui/icons/online.png"))
+		_play_again.pressed.connect(Game.open_online)
+		%ChangeKiteButton.visible = false
+	else:
+		_play_again.pressed.connect(Game.restart_match)
 	if game and game.is_two_player():
 		# Both players pick again, at the same place.
 		%ChangeKiteButton.pressed.connect(Game.open_local_setup.bind(""))
@@ -126,11 +135,17 @@ func _fill() -> void:
 		Match.Result.PLAYER_WIN:
 			title.text = "You win!"
 			title.add_theme_color_override("font_color", win_color)
-			%Winner.text = "You cut the rival's kite %s." % _times(pc) if rc == 0 else "You won the fight %d - %d." % [pc, rc]
+			%Winner.text = ("You cut %s's kite %s." % [game.rival_title(), _times(pc)] if rc == 0
+				else "You won the fight %d - %d." % [pc, rc])
 		Match.Result.RIVAL_WIN:
 			title.text = "You lose"
 			title.add_theme_color_override("font_color", loss_color)
-			%Winner.text = "The rival won %d - %d. Keep your line out of their way!" % [rc, pc]
+			%Winner.text = "%s won %d - %d. Keep your line out of their way!" % [
+				_capital(game.rival_title()), rc, pc]
+		Match.Result.NONE:
+			title.text = "No contest"
+			title.add_theme_color_override("font_color", draw_color)
+			%Winner.text = "%s. No result, but your cuts and time up still count." % game.end_reason
 		_:
 			title.text = "Draw"
 			title.add_theme_color_override("font_color", draw_color)
@@ -139,6 +154,9 @@ func _fill() -> void:
 	%RivalScore.text = str(rc)
 	%PlayerScore.add_theme_color_override("font_color", player_color)
 	%RivalScore.add_theme_color_override("font_color", rival_color)
+	if game.is_online():
+		var friend := game.rival_title().to_upper()
+		(%RivalScore.get_parent().get_node("Rival") as Label).text = friend if friend.length() <= 12 else friend.left(11) + "."
 	var survived := game.player_air_time
 	%Survived.text = _clock(survived)
 	%SurvivedNote.text = "Your kite was up for %s of the fight." % _clock(survived)
@@ -148,6 +166,11 @@ func _fill() -> void:
 	%News.text = "   ".join(news_lines(report))
 	%News.visible = not %News.text.is_empty()
 	%NotSaved.visible = not bool(report["saved"])
+
+
+## `s` with a capital first letter (a username can start a sentence).
+static func _capital(s: String) -> String:
+	return s if s.is_empty() else s[0].to_upper() + s.substr(1)
 
 
 ## Two-player: the winner in their team colour, the score as Player 1 - Player 2, and a column
@@ -288,6 +311,8 @@ static func breakdown_lines(r: Dictionary, outcome: PlayerRecord.Outcome, my_cut
 			lines.append("Win  +%d" % int(r["result"]))
 		PlayerRecord.Outcome.LOSS:
 			lines.append("Played  +%d" % int(r["result"]))
+		PlayerRecord.Outcome.NO_CONTEST:
+			lines.append("No contest  +%d" % int(r["result"]))
 		_:
 			lines.append("Draw  +%d" % int(r["result"]))
 	lines.append("%s  +%d" % [_count(my_cuts, "cut"), int(r["cuts"])])

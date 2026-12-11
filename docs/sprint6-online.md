@@ -141,8 +141,9 @@ About 1.9 KB/s each way during a fight.
 - **Server:** Nakama 3.42.0 (3 Nov 2026) with PostgreSQL 16, from
   `tools/nakama/docker-compose.yml`. Ports are bound to 127.0.0.1 and it keeps the default
   development keys: local testing only.
-- **Docker** is not installed on the dev Mac yet. Colima (free, open source, through Homebrew)
-  gives the `docker` command without Docker Desktop.
+- **Docker:** the owner picked Docker Desktop (free for personal use). It is not installed on
+  the dev Mac yet, so every server run waits for it; until then the headless tests run the
+  match against a GDScript copy of the referee (see Part C).
 
 ### Testing plan
 
@@ -155,3 +156,163 @@ About 1.9 KB/s each way during a fight.
 - A headless test for what needs no server: packet encoding, interpolation, the clock offset,
   the offline queue.
 - Every issue goes in this file with steps to reproduce it and the fix.
+
+## Part B: accounts and friends (done)
+
+The local server (`tools/nakama/`, see its README), the `Online` autoload, the online screen
+(login, friends, invites, the waiting screen) and test accounts (`--online-login=NAME`).
+
+## Part C: the online match (done; the server run waits for Docker Desktop)
+
+### What was built
+
+- **`OnlineMatch`** (`src/online/online_match.gd`; `src/match/online_match.tscn` inherits
+  `match.tscn`, and the friend's line uses `line_player.tres`). It talks only to `net`, the
+  `Online` autoload in the game and a loopback stand-in in the tests.
+- **Match refactor** (behaviour unchanged for single player and local two-player): the phase
+  checks moved into `_advance_phase()`, the spots into `_place_flyers()`, the prep choice into
+  `_take_prep()` and the end into `_end()`. New hooks with plain defaults: `is_online()`,
+  `can_restart()`, `rival_title()`, `connection()`, `set_menu_open()`, `waiting_text()`.
+- **Packets** (`NetSnapshot`, little-endian, with a version byte):
+  - STATE, 72 B at 20 Hz: time, kite life, kite state, flags (pull, reel, ratchet, helper,
+    packing, controls, launching, nosedive, line), steer, kite position, rotation (four 16-bit
+    numbers), velocity, line out, line rate, tension, line health, lift and pack-up shrink (a
+    byte each), the helper's position and heading.
+  - LINE, 92 B at 10 Hz while the line is out: time, kite life and 7 points along the line.
+  - About 2.4 KB/s of payload each way, plus the socket's envelope.
+- **The friend's flyer is a puppet** (`Flyer.puppet`): no physics or input. `NetPuppet`
+  plays it back:
+  - Playback runs a little in the past: one send interval plus how late snapshots arrive
+    plus twice their jitter, kept between 60 and 200 ms and changing slowly.
+  - Between snapshots the kite follows a cubic curve through their velocities. Past the
+    newest one it carries on for up to 250 ms, then holds.
+  - The friend's line is simulated here between their hand and their drawn kite, and pulled
+    toward their 7 points (`KiteLine.pull_toward`).
+  - Cuts and crashes are events stamped with the shared clock, applied when playback reaches
+    them. A cut kite's life number is never shown again.
+- **Ownership:** `CutManager` wears and cuts only lines this PC owns. Your cut goes out as an
+  event; the friend's cut arrives as one (`apply_remote_cut`), and their kite drifts away here
+  from where it was drawn.
+- **The referee** (`tools/nakama/modules/ghuri_match.lua`):
+  - The phases are prep, launch (both ready), countdown (both kites up, or the launch time
+    limit runs out), playing and finished.
+  - Each phase change carries its time on the server clock, `phase_lead` ahead, so both PCs
+    change on the same frame.
+  - It counts one point per cut (a repeated life is ignored) and ends the match at
+    `cuts_to_win` or time-up.
+  - If a player leaves, it ends the match with no result.
+  - Its numbers come from `ghuri_tuning.lua`, written from the `.tres` files by
+    `tools/nakama/export_tuning.gd`.
+- **One clock and one wind:** the shared clock is the server clock minus the START time. Each
+  PC counts the fight down from the playing phase's start and length. The wind uses the
+  server's seed, and its time follows the shared clock every frame.
+- **Screens:**
+  - **HUD:** the friend's name on the scoreboard and their card. A connection chip shows the
+    ping, turns amber ("Slow") over `slow_round_trip` or after `quiet_after` of silence, and
+    red ("Connection lost") after `lost_after`. The friend's status comes from their STATE.
+    "NO CONTEST" shows with the reason.
+  - **Gear check:** "Waiting for NAME" after Start, and Leave Match instead of Main Menu.
+  - **Pause menu:** it doesn't stop the world; your hands come off the line. It has Resume,
+    Leave Match and Quit.
+  - **Result screen:** Friends instead of Play Again, no Change Kite, the friend's name, and
+    No contest with the reason.
+- **No contest** (`PlayerRecord.Outcome.NO_CONTEST`) gives no result XP, but cuts and time up
+  still count.
+- **Tests:** the `online` group (23 checks):
+  - packets, playback, the clock offset and own-line sawing;
+  - a whole match between two PCs, each in its own world, wired through
+    `tests/loopback_net.gd` and `tests/loopback_referee.gd` (40 ms each way with jitter, each
+    PC's clock a little off);
+  - a friend leaving mid-match.
+  - **Dev view:** `tests/online_view.tscn` shows the same pair in a window, for looking at
+    online play without a server.
+
+### Changes from the plan
+
+| Plan | Built | Why |
+|---|---|---|
+| CLOCK message at 2 Hz | None | The playing phase carries its start and length on the server clock; each PC counts down from that, so the clock never jumps |
+| Events for HELPER, TUG, LAUNCHED, RELAUNCHED and PACKED | In STATE | The helper (shown, where, facing) and the kite's state and life ride in every STATE, so nothing is missed; the only events are ready, up, cut and crash |
+| The server times respawns | Each PC respawns its own kite | The friend's new kite shows when a new life number arrives |
+| The server ends the match after 15 s without the friend | It ends at once when a player leaves; each PC ends it after `friend_gone_after` (15 s) of silence | No rejoin this sprint |
+| The wind shares a seed and start time | Its time follows the shared clock every frame | Nothing drifts over a long match |
+| Slow motion on a cut | Off online | One PC can't slow down the other's world |
+| Pause | The world keeps going | Your hands come off the line; the friend keeps flying |
+
+### Issues found
+
+Most were found by the headless loopback test (`tests/run_tests.sh online`) and the dev view
+(`tests/online_view.tscn`). Two were found in review (6 and 7).
+
+1. **The server never left prep when both PCs ran under `--autopilot`.**
+   - Repro: before the fix, run `tests/run_tests.sh online`. Both PCs reach LAUNCH at
+     0.02 s, but the server says "prep" for the whole 300 s.
+   - Cause: `Game.take_prep()` returns NONE under autopilot, so the match skipped the gear
+     check and never sent "ready".
+   - Fix: a `Match._take_prep()` hook. Online there is always a gear check, and with nobody at
+     the keys the match sends "ready" itself.
+2. **The friend's kite slid toward the middle of the field for a moment when their line was
+   cut.**
+   - Repro: in the loopback fight before the fix, the puppet's error jumped from about 0.3 m
+     to between 5.9 and 10 m in the frames just before a cut.
+   - Cause: after a cut the owner's STATE has no kite (state NONE, position at the world
+     origin) but the same life number, and playback blended into it.
+   - Fix: never blend between a snapshot with a kite and one without. Hold or extrapolate the
+     last pose until the cut event arrives.
+3. **"All packed" never came.**
+   - Repro: before the fix, wait 90 s after the result in the loopback fight; `all_packed`
+     stays false on both PCs.
+   - Cause: the friend's kite went to PACKED from a snapshot, but nothing emitted
+     `kite_packed`.
+   - Fix: `Flyer.mirror()` emits it on the change to PACKED.
+4. **The friend's kite hung in the sky after they left.**
+   - Repro: `tests/online_view.tscn -- --autopilot --friend-leaves=34` before the fix.
+   - Fix: when the friend leaves, the link drops or the friend goes quiet, their kite and
+     helper are put away (`Flyer.puppet_pack()`) and their playback stops.
+5. **The connection chip stretched across the screen.**
+   - Repro: `tests/online_view.tscn -- --autopilot --screenshot=36` before the fix.
+   - Cause: `set_anchors_preset()` keeps a control in place by rewriting its offsets, so the
+     chip's left edge stayed at x = 0.
+   - Fix: set all four offsets, giving an empty rect at the right edge that grows left to the
+     chip's size.
+6. **A cut arriving in the server tick where the fight starts would have been dropped.**
+   - Found in review.
+   - Fix: the referee advances its phases before it reads that tick's messages.
+7. **A nosedive by the friend would have cost your next match handling.**
+   - Found in review.
+   - Fix: the puppet's crash shows dust and the crash, but the handling penalty stays on the
+     friend's PC.
+8. **Online, the screens offered things that don't exist.**
+   - The control hints offered "R: restart", the result screen named the friend "RIVAL", and
+     the gear check offered Main Menu.
+   - Fix: restart is listed only when `can_restart()`, the result screen shows the friend's
+     name, and the gear check has Leave Match.
+9. **The winning cut never showed on the winner's PC, and that PC never finished packing up.**
+   - Repro: before the fix, a loopback fight that ends 3-0 on a cut (the full suite hit it
+     once, `tests/run_tests.sh`). The host's puppet showed only 2 of the guest's 3 cuts, and
+     `all_packed` stayed false on the host for 90 s. Every time: the new check "a cut wins the
+     match" (first to one cut, the guest's line cut on the guest's PC).
+   - Cause: the server sends the finish right behind the cut (cut first, same link). The
+     finish takes effect at once, but playback runs about 0.1 s behind, so it hadn't reached
+     the cut yet. The friend's later snapshots (no kite, then PACKED) kept the cut kite's life
+     number, and the "a cut kite never shows again" rule turned PACKED into NONE, so
+     `kite_packed` never came.
+   - Fix: at the finish the puppet plays every cut and crash that has already arrived, before
+     the result (`NetPuppet.play_pending_events()`). The same order as a local match: the cut,
+     then the result in the same frame. The rule now hides only snapshots that still show a
+     kite.
+
+### Still to check on the real server (Docker Desktop)
+
+The Lua referee hasn't run yet: the tests use a GDScript copy of its rules.
+
+1. Start the server (`docker compose up -d` in `tools/nakama`) and read its log for Lua errors.
+2. Two windows (`--online-login=test1` and `test2`):
+   1. invite and join;
+   2. both gear checks (with the waiting text);
+   3. a full match, plus one with `--autopilot` on both;
+   4. a cut each way, a crash, time-up;
+   5. Leave Match mid-fight;
+   6. closing a window mid-fight;
+   7. stopping the server mid-match.
+3. Check the ping and the clock offset on a real socket.

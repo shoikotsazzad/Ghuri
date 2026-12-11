@@ -48,6 +48,7 @@ var _client: NakamaClient
 var _session: NakamaSession
 var _socket: NakamaSocket
 var _best_trip := INF
+var _ping_left := 0.0
 
 
 func _ready() -> void:
@@ -58,6 +59,17 @@ func _ready() -> void:
 		login_test_account.call_deferred(String(Game.flags["online-login"]))
 	elif _may_save() and has_saved_session():
 		restore.call_deferred()
+
+
+func _process(delta: float) -> void:
+	# While in a match (the lobby or the game), ping now and then: the round trip for the
+	# connection icon, and the server clock that times the phases and the snapshots.
+	if not in_match():
+		return
+	_ping_left -= delta
+	if _ping_left <= 0.0:
+		_ping_left = 1.0 / SETTINGS.ping_rate
+		ping()
 
 
 func is_online() -> bool:
@@ -485,6 +497,8 @@ func _join(match_id: String, role: String, friend_info: Dictionary, location: St
 	var rec := Profile.player(0)
 	var meta := {"level": str(rec.level()), "kite": rec.kite_id, "spool": rec.spool_id}
 	current_match = {"id": match_id, "role": role, "friend": friend_info, "location": location}
+	_best_trip = INF
+	_ping_left = 0.0
 	var joined = await _socket.join_match_async(match_id, meta)
 	if joined.is_exception():
 		current_match = {}
@@ -554,6 +568,9 @@ func _on_match_state(state) -> void:
 				NetProtocol.LEFT: "left", NetProtocol.LOBBY: "lobby"}[op] as String
 			if op == NetProtocol.START:
 				current_match["start"] = info
+				# A first guess at the server clock until the pings settle it.
+				if _best_trip == INF and info.has("server_time"):
+					clock_offset = float(info["server_time"]) / 1000.0 - Time.get_unix_time_from_system()
 			lobby_event.emit(kind, info)
 			if op == NetProtocol.DECLINED or op == NetProtocol.EXPIRED:
 				current_match = {}
