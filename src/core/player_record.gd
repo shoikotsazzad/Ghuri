@@ -3,7 +3,7 @@ extends RefCounted
 ## One player's saved progress: XP and level, match stats, the last few matches, badges, the
 ## chosen kite and spool, which unlocks they have already seen, and a nosedive penalty carried
 ## into their next match. The Profile autoload keeps two of these (Player 1 and Player 2) in
-## one save file.
+## one save file. Player 1's can also come from their online account (apply_account()).
 
 ## NO_CONTEST: an online match called off (the friend left, the link dropped): no result
 ## XP, but cuts and time up still count.
@@ -14,15 +14,19 @@ const KITES: KiteCatalog = preload("res://tuning/kites.tres")
 const SPOOLS: SpoolCatalog = preload("res://tuning/spools.tres")
 ## How many recent matches are kept for the profile chart.
 const HISTORY_SIZE := 10
-## Badges for the profile. "icon" is a file in assets/ui/icons.
+## Badges for the profile. "icon" is a file in assets/ui/icons. The numbers in "about" come
+## from tuning/progression.tres (badge_about()). The server awards the same badges
+## (tools/nakama/modules/ghuri_profile.lua, ids in this order).
 const BADGES := [
 	{"id": "first_win", "name": "First Win", "about": "Win a match", "icon": "trophy"},
 	{"id": "first_cut", "name": "First Cut", "about": "Cut a rival's kite", "icon": "cut"},
-	{"id": "hat_trick", "name": "Hat-trick", "about": "Cut 3 kites in one match", "icon": "flame"},
-	{"id": "survivor", "name": "Survivor", "about": "Keep your kite up for 90 s in one fight", "icon": "clock"},
-	{"id": "regular", "name": "Regular", "about": "Play 10 matches", "icon": "medal"},
+	{"id": "hat_trick", "name": "Hat-trick", "about": "Cut %d kites in one match", "icon": "flame"},
+	{"id": "survivor", "name": "Survivor", "about": "Keep your kite up for %d s in one fight", "icon": "clock"},
+	{"id": "regular", "name": "Regular", "about": "Play %d matches", "icon": "medal"},
 	{"id": "collector", "name": "Collector", "about": "Unlock every kite", "icon": "kite"},
 ]
+## Outcome names in the online account's records (tools/nakama/modules/ghuri_profile.lua).
+const OUTCOME_NAMES := ["win", "draw", "loss", "none"]
 
 var label := "Player 1"
 var xp := 0
@@ -90,6 +94,39 @@ func has_badge(id: String) -> bool:
 	return badges.has(id)
 
 
+## The badge with this id ({} if there is none).
+static func badge(id: String) -> Dictionary:
+	for b in BADGES:
+		if b["id"] == id:
+			return b
+	return {}
+
+
+## A badge's description, with its number from tuning/progression.tres.
+static func badge_about(b: Dictionary) -> String:
+	var about := String(b.get("about", ""))
+	match String(b.get("id", "")):
+		"hat_trick":
+			return about % PROGRESSION.hat_trick_cuts
+		"survivor":
+			return about % roundi(PROGRESSION.survivor_seconds)
+		"regular":
+			return about % PROGRESSION.regular_matches
+	return about
+
+
+## Kites and spools that unlock between these two XP totals.
+static func unlocks_between(old_xp: int, new_xp: int) -> Array[Resource]:
+	var out: Array[Resource] = []
+	for k in KITES.kites:
+		if not k.is_unlocked(old_xp) and k.is_unlocked(new_xp):
+			out.append(k)
+	for s in SPOOLS.spools:
+		if not s.is_unlocked(old_xp) and s.is_unlocked(new_xp):
+			out.append(s)
+	return out
+
+
 ## XP a finished match is worth for this player, by part: {"result", "cuts", "survival",
 ## "snaps", "total"}. `early_snaps` counts this player's lines cut too soon on a
 ## glass-coated spool.
@@ -124,14 +161,7 @@ func record(outcome: Outcome, my_cuts: int, against: int, survival: float, early
 	report["old_level"] = level()
 	report["new_xp"] = new_xp
 	report["new_level"] = PROGRESSION.level_for_xp(new_xp)
-	var unlocked: Array[Resource] = []
-	for k in KITES.kites:
-		if not k.is_unlocked(old_xp) and k.is_unlocked(new_xp):
-			unlocked.append(k)
-	for s in SPOOLS.spools:
-		if not s.is_unlocked(old_xp) and s.is_unlocked(new_xp):
-			unlocked.append(s)
-	report["unlocked"] = unlocked
+	report["unlocked"] = unlocks_between(old_xp, new_xp)
 	var earned: Array[Dictionary] = []
 	var new_matches := matches + 1
 	var new_wins := wins + (1 if outcome == Outcome.WIN else 0)
@@ -139,9 +169,11 @@ func record(outcome: Outcome, my_cuts: int, against: int, survival: float, early
 	var all_kites := true
 	for k in KITES.kites:
 		all_kites = all_kites and k.is_unlocked(new_xp)
+	var p := PROGRESSION
 	var checks := {
-		"first_win": new_wins >= 1, "first_cut": new_cuts >= 1, "hat_trick": my_cuts >= 3,
-		"survivor": survival >= 90.0, "regular": new_matches >= 10, "collector": all_kites}
+		"first_win": new_wins >= 1, "first_cut": new_cuts >= 1, "hat_trick": my_cuts >= p.hat_trick_cuts,
+		"survivor": survival >= p.survivor_seconds, "regular": new_matches >= p.regular_matches,
+		"collector": all_kites}
 	for b in BADGES:
 		if checks.get(b["id"], false) and not badges.has(b["id"]):
 			earned.append(b)
@@ -165,6 +197,61 @@ func record(outcome: Outcome, my_cuts: int, against: int, survival: float, early
 		for b in earned:
 			badges[b["id"]] = true
 	return report
+
+
+## This player's totals, for an online account that takes over the matches played on this
+## PC before there was one (a "carry" entry, sent once).
+func carry_totals() -> Dictionary:
+	return {"xp": xp, "matches": matches, "wins": wins, "losses": losses, "draws": draws, "cuts": cuts,
+		"best_survival": best_survival, "total_survival": total_survival, "badges": badges.keys()}
+
+
+## Adds totals carried from another record (carry_totals()) as the server does: the counts add
+## up, the best time is the better one, the badges join.
+func add_totals(c: Dictionary) -> void:
+	xp += int(c.get("xp", 0))
+	matches += int(c.get("matches", 0))
+	wins += int(c.get("wins", 0))
+	losses += int(c.get("losses", 0))
+	draws += int(c.get("draws", 0))
+	cuts += int(c.get("cuts", 0))
+	best_survival = maxf(best_survival, float(c.get("best_survival", 0.0)))
+	total_survival += float(c.get("total_survival", 0.0))
+	var b: Variant = c.get("badges", [])
+	if b is Array:
+		for id in b:
+			badges[String(id)] = true
+
+
+## Takes over the progress kept on the online account (the server's profile/progress): XP,
+## stats, recent matches, badges and the chosen kite and spool. What only matters on this PC
+## stays: which unlocks have been seen, and a nosedive penalty for the next match. (An empty
+## list can arrive from the server as {}.)
+func apply_account(d: Dictionary) -> void:
+	xp = maxi(int(d.get("xp", 0)), 0)
+	matches = int(d.get("matches", 0))
+	wins = int(d.get("wins", 0))
+	losses = int(d.get("losses", 0))
+	draws = int(d.get("draws", 0))
+	cuts = int(d.get("cuts", 0))
+	best_survival = float(d.get("best_survival", 0.0))
+	total_survival = float(d.get("total_survival", 0.0))
+	kite_id = String(d.get("kite", KITES.starter().id))
+	spool_id = String(d.get("spool", SPOOLS.starter().id))
+	history.clear()
+	var h: Variant = d.get("history", [])
+	if h is Array:
+		for e: Variant in h:
+			if e is Dictionary:
+				history.append({"outcome": int(e.get("outcome", 0)), "cuts": int(e.get("cuts", 0)),
+					"against": int(e.get("against", 0)), "survival": float(e.get("survival", 0.0)),
+					"xp": int(e.get("xp", 0))})
+	badges.clear()
+	var b: Variant = d.get("badges", [])
+	if b is Array:
+		for id: Variant in b:
+			badges[String(id)] = true
+	_mark_unlocked_seen(false)
 
 
 func reset() -> void:

@@ -233,12 +233,13 @@ theme_type_variation = &"TealLabel"
 text = "LEVEL UP!"
 horizontal_alignment = 1
 
-[node name="NotSaved" type="Label" parent="Root/Center/Panel/Col"]
+[node name="SaveNote" type="Label" parent="Root/Center/Panel/Col"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"CaptionLabel"
-text = "DEMO MATCH (AUTOPILOT): XP NOT SAVED"
+text = "XP SAVED ON THIS PC"
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="Sep2" type="HSeparator" parent="Root/Center/Panel/Col"]
 layout_mode = 2

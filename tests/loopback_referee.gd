@@ -4,10 +4,19 @@ extends Node
 ## delay with jitter (in order on each link, as over TCP), and the same referee rules:
 ## prep, then the launch when both are ready, the countdown and the fight when both kites
 ## are up (or the launch runs out), scores from cuts, the result at time-up or on
-## cuts_to_win, and no result when a player leaves. Keep it in step with the Lua module.
+## cuts_to_win, and no result when a player leaves. Like the Lua module it records both
+## players' match on their accounts when a match whose fight began ends (profiles, a copy of
+## ghuri_profile.lua; time up from the "air" events) and sends each player still in their
+## RESULT. Keep it in step with the Lua modules.
+
+const LOOPBACK_PROFILES := preload("res://tests/loopback_profiles.gd")
 
 var match_settings: MatchSettings = preload("res://tuning/match.tres")
 var online_settings: OnlineSettings = preload("res://tuning/online.tres")
+## The accounts' progress (the server's storage); tests may share one between matches.
+var profiles: RefCounted = LOOPBACK_PROFILES.new()
+## RESULT is never sent: the server records the match, but the answers are lost.
+var lose_results := false
 ## One-way delay, s, and its random spread.
 var latency := 0.04
 var jitter := 0.015
@@ -21,6 +30,15 @@ var _ready_set: Dictionary = {}
 var _up_set: Dictionary = {}
 var _score: Dictionary = {}
 var _cut_lives: Dictionary = {}
+var match_id := ""
+## The server clock at START, s: the players' shared clock counts from here.
+var _started_at := 0.0
+## User id -> {"total" (s up in the fight), "since" (when the kite went up, or -1), "last"}.
+var _air: Dictionary = {}
+## User id -> cuts of their line too soon on a glass spool.
+var _early: Dictionary = {}
+## Users who left.
+var _gone: Dictionary = {}
 ## The server clock, s (looks like Unix time).
 var _time := 1.8e9
 var _queue: Array[Dictionary] = []
@@ -43,15 +61,20 @@ func server_time() -> float:
 func begin(host: Node, guest: Node, location: String, seed: int) -> void:
 	ends = [host, guest]
 	_score = {host.user_id: 0, guest.user_id: 0}
+	match_id = "loopback-%d" % _rng.randi()
+	_started_at = _time
+	for e: Node in ends:
+		_air[e.user_id] = {"total": 0.0, "since": -1.0, "last": 0.0}
+		_early[e.user_id] = 0
 	var start := {"seed": seed, "location": location, "server_time": _time * 1000.0,
-		"host": {"id": host.user_id, "name": host.user_name, "level": 1, "kite": "", "spool": ""},
-		"guest": {"id": guest.user_id, "name": guest.user_name, "level": 1, "kite": "", "spool": ""}}
+		"host": {"id": host.user_id, "name": host.username, "level": 1, "kite": "", "spool": host.spool_id},
+		"guest": {"id": guest.user_id, "name": guest.username, "level": 1, "kite": "", "spool": guest.spool_id}}
 	for i in 2:
 		var e: Node = ends[i]
 		var other: Node = ends[1 - i]
 		e.referee = self
-		e.current_match = {"id": "loopback", "role": "host" if i == 0 else "guest",
-			"friend": {"id": other.user_id, "name": other.user_name}, "location": location, "start": start}
+		e.current_match = {"id": match_id, "role": "host" if i == 0 else "guest",
+			"friend": {"id": other.user_id, "name": other.username}, "location": location, "start": start}
 	_set_phase("prep", _time)
 
 
@@ -89,6 +112,7 @@ func _at_server(m: Dictionary) -> void:
 	var op := int(m["op"])
 	if op == -1:
 		# A player left.
+		_gone[uid] = true
 		if phase != "finished":
 			_send(other, NetProtocol.LEFT, {"user_id": uid})
 			_finish("none", "left")
@@ -111,11 +135,15 @@ func _on_event(uid: String, e: Dictionary) -> void:
 		_up_set[uid] = true
 		if _up_set.size() == 2:
 			_countdown(maxf(_time, phase_at) + online_settings.phase_lead)
+	elif kind == "air" and phase in ["launch", "countdown", "playing"]:
+		_air_event(uid, bool(e.get("up", false)), float(e.get("t", 0.0)))
 	elif kind == "cut" and phase == "playing":
 		var life := int(e.get("life", -1))
 		if _cut_lives.get(uid, -2) == life:
 			return
 		_cut_lives[uid] = life
+		if bool(e.get("early", false)):
+			_early[uid] = int(_early[uid]) + 1
 		var attacker := String(ends[1].user_id) if uid == ends[0].user_id else String(ends[0].user_id)
 		_score[attacker] = int(_score[attacker]) + 1
 		_broadcast(NetProtocol.SCORE, {"host": _score[ends[0].user_id], "guest": _score[ends[1].user_id],
@@ -146,8 +174,70 @@ func _finish(r: String, reason: String) -> void:
 	if phase == "finished":
 		return
 	result = r
+	for uid: String in _air:
+		var a: Dictionary = _air[uid]
+		if float(a["since"]) >= 0.0:
+			_count_air(uid, float(a["since"]), _time)
+			a["since"] = -1.0
 	_set_phase("finished", _time, {"result": r, "reason": reason,
 		"host_cuts": _score[ends[0].user_id], "guest_cuts": _score[ends[1].user_id]})
+	_record_results(r)
+
+
+## Adds the part of [from, to] (server s) inside the fight to a player's time up.
+func _count_air(uid: String, from: float, to: float) -> void:
+	if playing_at <= 0.0:
+		return
+	var lo := maxf(from, playing_at)
+	var hi := minf(to, playing_at + match_settings.duration)
+	if hi > lo:
+		_air[uid]["total"] = float(_air[uid]["total"]) + (hi - lo)
+
+
+## A player's kite went up or came down at `t` (s on the shared clock).
+func _air_event(uid: String, up: bool, t: float) -> void:
+	var a: Dictionary = _air[uid]
+	var at := maxf(minf(_started_at + t, _time + 1.0), float(a["last"]))
+	a["last"] = at
+	if up and float(a["since"]) < 0.0:
+		a["since"] = at
+	elif not up and float(a["since"]) >= 0.0:
+		_count_air(uid, float(a["since"]), at)
+		a["since"] = -1.0
+
+
+func _entry(uid: String, r: String) -> Dictionary:
+	var outcome := "none"
+	if r == "draw":
+		outcome = "draw"
+	elif r == "host" or r == "guest":
+		outcome = "win" if uid == String((ends[0] if r == "host" else ends[1]).user_id) else "loss"
+	var other := String(ends[1].user_id) if uid == ends[0].user_id else String(ends[0].user_id)
+	var against := int(_score[other])
+	var spool := ""
+	for e: Node in ends:
+		if e.user_id == uid:
+			spool = String(e.spool_id)
+	return {"outcome": outcome, "cuts": int(_score[uid]), "against": against,
+		"survival": minf(float(_air[uid]["total"]), match_settings.duration),
+		"early_snaps": mini(int(_early[uid]), against), "spool": spool}
+
+
+## Both players' match on their accounts, and RESULT to each one still in.
+func _record_results(r: String) -> void:
+	if playing_at <= 0.0 or _time < playing_at:
+		return
+	for e: Node in ends:
+		var uid := String(e.user_id)
+		var entry := _entry(uid, r)
+		var saved: Dictionary = profiles.record(uid, match_id, entry)
+		if saved["report"] == null or _gone.has(uid) or lose_results:
+			continue
+		var report: Dictionary = saved["report"]
+		_send(e, NetProtocol.RESULT, {"match_id": match_id, "outcome": entry["outcome"], "cuts": entry["cuts"],
+			"against": entry["against"], "survival": entry["survival"], "early_snaps": entry["early_snaps"],
+			"xp": report["xp"], "old_xp": report["old_xp"], "new_xp": report["new_xp"], "badges": report["badges"],
+			"profile": profiles.public(saved["progress"])})
 
 
 func _set_phase(p: String, at: float, extra := {}) -> void:

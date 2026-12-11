@@ -6,7 +6,9 @@ signal match_message(op: int, data: PackedByteArray, user_id: String)
 signal lobby_event(kind: String, data: Dictionary)
 
 var user_id := ""
-var user_name := ""
+var username := ""
+## The spool this player flies (what the game sends when it joins a match).
+var spool_id := ""
 var current_match: Dictionary = {}
 var round_trip := 0.08
 ## This PC's error in its estimate of the server clock, s.

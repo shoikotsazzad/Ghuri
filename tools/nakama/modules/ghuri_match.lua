@@ -14,15 +14,22 @@
 -- ("at", ms) so both PCs change together. If a player leaves, the match ends with no result.
 -- The numbers come from ghuri_tuning.lua (made by tools/nakama/export_tuning.gd).
 --
+-- XP: when a match whose fight began ends, both players' match goes on their accounts
+-- (ghuri_profile.lua, once per match id) and each player still here gets RESULT with the XP.
+-- Time up comes from each player's "air" events (their kite went up or came down, at time
+-- `t` on the shared clock), counted only during the fight; a cut marked "early" (too soon on
+-- a glass spool) costs its owner the spool's penalty. A match called off after the fight
+-- began counts as no contest: no result XP, but cuts and time up count.
+--
 -- Op codes (the same numbers are in src/online/net_protocol.gd):
 local OP = {
   STATE = 1,     -- client: kite pose and flyer state (binary), relayed to the other player
   LINE = 2,      -- client: line shape (binary), relayed
-  EVENT = 3,     -- client: {kind = ready|up|cut|crash, t, life, point} (JSON), relayed and read
+  EVENT = 3,     -- client: {kind = ready|up|air|cut|crash, t, life, point, up, early} (JSON), relayed and read
   PHASE = 4,     -- server: {phase, at, duration, result, reason}
   CLOCK = 5,     -- (not used: the clock follows the "playing" phase's start time)
   SCORE = 6,     -- server: {host, guest, victim, attacker}
-  RESULT = 7,    -- server: the result and XP (Part D)
+  RESULT = 7,    -- server: your match as recorded on your account {match_id, outcome, xp, old_xp, new_xp, badges, profile...}
   LEFT = 8,      -- server: {user_id}, a player left
   PING = 9,      -- client: {t}
   PONG = 10,     -- server: {t, s} (the client's time back, and the server's in ms)
@@ -34,6 +41,7 @@ local OP = {
 
 local nk = require("nakama")
 local T = require("ghuri_tuning")
+local profile = require("ghuri_profile")
 
 local TICK_RATE = 10          -- loops per second
 local INVITE_SECONDS = 120    -- how long the host waits for the guest
@@ -87,14 +95,86 @@ local function start_countdown(dispatcher, state, at)
     phase = "playing", at = state.playing_at, duration = T.match.duration}))
 end
 
+-- Adds the part of [from_ms, to_ms] that falls in the fight to a player's time up.
+local function count_air(state, uid, from_ms, to_ms)
+  if state.playing_at <= 0 then
+    return
+  end
+  local lo = math.max(from_ms, state.playing_at)
+  local hi = math.min(to_ms, state.playing_at + T.match.duration * 1000)
+  if hi > lo then
+    state.air[uid].total = state.air[uid].total + (hi - lo)
+  end
+end
+
+-- A player's kite went up or came down at `t` (s on the shared clock, since START).
+local function air_event(state, uid, up, t, now)
+  local a = state.air[uid]
+  local at = math.min(state.started_at + t * 1000, now + 1000)  -- never far ahead of the server
+  at = math.max(at, a.last or 0)
+  a.last = at
+  if up and a.since == nil then
+    a.since = at
+  elseif not up and a.since ~= nil then
+    count_air(state, uid, a.since, at)
+    a.since = nil
+  end
+end
+
+-- One player's match, as their account records it.
+local function match_entry(state, uid, result)
+  local outcome = "none"
+  if result == "draw" then
+    outcome = "draw"
+  elseif result == "host" or result == "guest" then
+    local winner = result == "host" and state.host.id or state.guest.id
+    outcome = uid == winner and "win" or "loss"
+  end
+  local against = state.score[other_id(state, uid)]
+  local lobby = state.lobby[uid] or {}
+  return {outcome = outcome, cuts = state.score[uid], against = against,
+    survival = math.min(state.air[uid].total / 1000, T.match.duration),
+    early_snaps = math.min(state.early[uid], against), spool = lobby.spool or ""}
+end
+
+-- Both players' match goes on their accounts, and each player still here gets RESULT. A match
+-- called off before the fight began gives nothing.
+local function record_results(dispatcher, state, result, now)
+  if state.playing_at <= 0 or now < state.playing_at then
+    return
+  end
+  for _, who in ipairs({state.host, state.guest}) do
+    local e = match_entry(state, who.id, result)
+    local ok, report, p = pcall(profile.record, who.id, state.match_id, e)
+    if not ok then
+      nk.logger_error(("ghuri_match: couldn't save the match for %s: %s"):format(who.id, tostring(report)))
+    elseif report ~= nil and state.presences[who.id] ~= nil then
+      dispatcher.broadcast_message(OP.RESULT, nk.json_encode({
+        match_id = state.match_id, outcome = e.outcome, cuts = e.cuts, against = e.against,
+        survival = e.survival, early_snaps = e.early_snaps,
+        xp = report.xp, old_xp = report.old_xp, new_xp = report.new_xp, badges = report.badges,
+        profile = profile.public(p),
+      }), {state.presences[who.id]})
+    end
+  end
+end
+
 local function finish(dispatcher, state, result, reason)
   if state.phase == "finished" then
     return
   end
+  local now = nk.time()
   state.result = result
-  set_phase(dispatcher, state, "finished", nk.time(), {
+  for uid, a in pairs(state.air) do
+    if a.since ~= nil then
+      count_air(state, uid, a.since, now)
+      a.since = nil
+    end
+  end
+  set_phase(dispatcher, state, "finished", now, {
     result = result, reason = reason,
     host_cuts = state.score[state.host.id], guest_cuts = state.score[state.guest.id]})
+  record_results(dispatcher, state, result, now)
 end
 
 local function result_by_score(state)
@@ -124,6 +204,8 @@ local function on_event(dispatcher, state, uid, e)
     if both(state.up, state) then
       start_countdown(dispatcher, state, math.max(now, state.phase_at) + lead_ms())
     end
+  elseif e.kind == "air" and (state.phase == "launch" or state.phase == "countdown" or state.phase == "playing") then
+    air_event(state, uid, e.up == true, tonumber(e.t) or 0, now)
   elseif e.kind == "cut" and state.phase == "playing" then
     -- The owner of a line decides its cut; a kite (life) is cut only once.
     local life = tonumber(e.life) or -1
@@ -131,6 +213,9 @@ local function on_event(dispatcher, state, uid, e)
       return
     end
     state.cut_lives[uid] = life
+    if e.early == true then
+      state.early[uid] = state.early[uid] + 1  -- too soon on a glass spool: the owner's XP penalty
+    end
     local attacker = other_id(state, uid)
     state.score[attacker] = state.score[attacker] + 1
     dispatcher.broadcast_message(OP.SCORE, nk.json_encode({
@@ -161,6 +246,10 @@ function M.match_init(context, params)
     score = {[params.host_id] = 0, [params.guest_id] = 0},
     cut_lives = {},
     result = nil,
+    match_id = context.match_id,
+    started_at = 0,   -- server ms of START: the players' shared clock counts from here
+    air = {[params.host_id] = {total = 0}, [params.guest_id] = {total = 0}},  -- ms up in the fight
+    early = {[params.host_id] = 0, [params.guest_id] = 0},  -- cuts too soon on a glass spool
   }
   return state, TICK_RATE, nk.json_encode({host = params.host_id, guest = params.guest_id})
 end
@@ -194,6 +283,8 @@ function M.match_join(context, dispatcher, tick, state, presences)
   if not state.started and state.presences[state.host.id] and state.presences[state.guest.id] then
     state.started = true
     local now = nk.time()
+    state.started_at = now
+    state.match_id = state.match_id or context.match_id
     dispatcher.broadcast_message(OP.START, nk.json_encode({
       seed = state.seed, location = state.location, server_time = now,
       host = player_info(state, state.host), guest = player_info(state, state.guest),

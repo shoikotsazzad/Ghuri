@@ -14,6 +14,14 @@ extends Resource
 ## For each second your kite was up during the fight (not cut, not crashed).
 @export_range(0.0, 20.0, 0.05) var xp_per_survival_second := 0.5
 
+@export_group("Badges")
+## Hat-trick: cut this many kites in one match.
+@export_range(1, 20, 1) var hat_trick_cuts := 3
+## Survivor: keep your kite up this long in one fight, s.
+@export_range(10.0, 600.0, 5.0) var survivor_seconds := 90.0
+## Regular: play this many matches.
+@export_range(1, 1000, 1) var regular_matches := 10
+
 @export_group("Levels")
 ## XP needed to go from level 1 to level 2.
 @export_range(10, 100000, 10) var first_level_xp := 200

@@ -54,3 +54,8 @@ extends Resource
 @export_range(1.0, 30.0, 0.5) var lost_after := 5.0
 ## No packet from the friend for this long ends the match with no result, s.
 @export_range(5.0, 120.0, 1.0) var friend_gone_after := 15.0
+
+@export_group("Progress")
+## After an online match, how long the result screen waits (beyond its own delay) for the
+## server's record of it before saving it on this PC instead (to sync later), s.
+@export_range(0.5, 30.0, 0.5) var result_wait := 4.0

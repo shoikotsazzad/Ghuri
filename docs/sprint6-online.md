@@ -316,3 +316,96 @@ The Lua referee hasn't run yet: the tests use a GDScript copy of its rules.
    6. closing a window mid-fight;
    7. stopping the server mid-match.
 3. Check the ping and the clock offset on a real socket.
+
+## Part D: XP and unlocks on the account (done; the server run waits for Docker Desktop)
+
+### What was built
+
+- **Progress on the server** (`tools/nakama/modules/ghuri_profile.lua`): one storage object
+  per account (`profile` / `progress`; its owner reads it, only the server writes it) with XP,
+  stats, the last 10 matches, badges, the chosen kite and spool, and the ids of the matches
+  already counted. The XP and badge rules are `PlayerRecord`'s; the numbers come from
+  `ghuri_tuning.lua`, which `export_tuning.gd` now also fills with the XP rules, the badges and
+  what each kite and spool needs to unlock.
+  - `profile_get` reads it.
+  - `profile_merge` adds matches played away from the server. Each is capped at what one
+    match can give (3 cuts, the fight's length), a result that can't be right is refused (a
+    win without more cuts), and each id counts once. It also takes, once per PC, the
+    progress made there before it had an account (a "carry", capped by its number of
+    matches), and the chosen kite and spool if they are unlocked.
+- **The match handler records the match.** When a match whose fight began ends, both
+  players' match goes on their accounts (once per match id) and each player still in gets
+  RESULT (op 7): the outcome, cuts, time up, the XP by part, old and new XP, badges and the
+  account's progress. For time up each PC sends "air" events (its kite went up or came down,
+  at a time on the shared clock) and the server counts the part inside the fight. A cut sent
+  with "early" (too soon on a glass spool) costs its owner the spool's penalty. A match called
+  off in the gear check gives nothing; one called off after the fight began is a no contest
+  (cuts and time up count).
+- **The game:**
+  - `Profile` links Player 1 to the account that logged in, keeps the matches waiting for
+    it in `user://offline_queue.cfg`, and takes the account's progress
+    (`take_account()`) with the waiting matches played on top, so none disappears from the
+    screen. Reports say where the XP went. Player 2 stays on this PC.
+  - `ProgressSync` (`src/online/progress_sync.gd`) does one sync: link the account, send the
+    queue (and a kite or spool changed here), drop what the server took, take the account's
+    progress.
+  - `Online` syncs after every login, and whenever matches are waiting or the kite changes
+    while online. `reconnect()` logs back in quietly when the link dropped (the main menu
+    and the result screen call it), so waiting matches go up as soon as the server is back.
+  - The result screen: online it waits for RESULT (up to `result_wait` past its own delay,
+    `tuning/online.tres`), then saves the match on this PC with the match id. A note under
+    the XP says where it went: "XP saved to your online account (NAME)", "XP saved on this PC:
+    it syncs to your account when you're online", "XP saved on this PC", or why it wasn't
+    saved (a demo, a test run, a fight that never started). Local two-player names both
+    players.
+  - The badge numbers moved into `tuning/progression.tres` (`hat_trick_cuts`,
+    `survivor_seconds`, `regular_matches`) so the server reads the same ones; the badge texts
+    follow them.
+- **Tests** (`tests/run_tests.sh online`, now 45 checks): against `tests/loopback_profiles.gd`
+  (a copy of the Lua progress rules), the first login's carry, the queue while the server is
+  down and the merge when it's back, a match sent twice (its answer lost) counted once, the
+  caps, a match finished during a sync, an online match saved here while its RESULT was lost,
+  the kite choice (a locked one refused), a second account, the queue file and the notes. In
+  the loopback matches: RESULT on both PCs with the right XP, the server's time up within
+  0.07 s of each PC's own, the result screens showing it, the fallback when RESULT is lost,
+  and nothing recorded when the friend leaves before the fight.
+
+### Changes from the plan
+
+| Plan | Now | Why |
+|---|---|---|
+| A `profile_choose` RPC | Folded into `profile_merge`, which carries the kite and spool only when they were changed on this PC | One call writes everything, and a stale choice isn't pushed over one made on another PC |
+| The local Player 1 record is replaced by the account's | Replaced, then the matches still waiting are played on top | A match finished during a sync, or while the server is down, never vanishes from the screen |
+| Merge the matches played offline | Also a one-time "carry" of the progress a PC made before its first account | Otherwise the first login would replace that progress with an empty account |
+| The server writes the XP at the end of every online match | Only when the fight began | A match called off in the gear check would count as a match played |
+| (not planned) | "Air" events for time up, and "early" on cuts | The server only knows what the PCs tell it; these are a few small events per match |
+
+### Issues found
+
+1. **A saved session was forgotten when the server was down.**
+   - Found in review (Part B code).
+   - Repro: log in with Stay logged in, quit, stop the server, wait out the 2 h token and
+     start the game. The token refresh fails because nothing answers, and `restore()` erased
+     the saved session, so the player had to log in again once the server was back.
+   - Fix: only a refusal from the server forgets it (`Online._unreachable()`).
+2. **The Lua hasn't run.**
+   - There is no Lua on the dev Mac, and a Lua runtime in a scratch Python environment wasn't
+     allowed, so `ghuri_profile.lua` and the new parts of `ghuri_match.lua` are checked by
+     reading only. The tests run the GDScript copies. See below.
+3. **The online dev view runs both PCs on one Profile.**
+   - In `tests/online_view.tscn` both result screens take their RESULT, so Player 1 ends
+     up with whichever came last (in memory only; the view saves nothing). The tests let only
+     the host's screen record.
+
+### Still to check on the real server (Docker Desktop)
+
+1. The server log after `docker compose up -d`: `ghuri_profile.lua` and `ghuri_match.lua` load,
+   and `profile_get` and `profile_merge` are registered.
+2. A full match in two windows: both result screens say "XP saved to your online account",
+   and the console shows both accounts' `profile` / `progress` with the same numbers.
+3. A match ending on 3 cuts, one ending at time-up, a Leave Match after the fight began (no
+   contest, cuts and time up count) and one in the gear check (nothing recorded).
+4. Stop the server mid-match: the result screen saves the match on the PC with its match id;
+   start it again: it is merged, and counted once.
+5. The offline steps in `tools/nakama/README.md` ("Progress without the server"), and a
+   first login with progress already on the PC (the carry, once).

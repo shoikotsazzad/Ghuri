@@ -61,6 +61,8 @@ var result := Result.NONE
 var respawn_at: Dictionary = {}
 ## True once both flyers have packed up after the match.
 var all_packed := false
+## True once the fight began (an online match can end before it: a friend left in the gear check).
+var fight_started := false
 ## Seconds the player's kite was up during the fight (for the result screen and XP).
 var player_air_time := 0.0
 ## Seconds the rival's kite was up during the fight (player 2's XP in a local match).
@@ -369,6 +371,7 @@ func _set_phase(p: Phase) -> void:
 	phase_time = 0.0
 	if p == Phase.PLAYING:
 		_fight_start = _clock
+		fight_started = true
 	for f in flyers():
 		f.controls_enabled = p != Phase.FINISHED and p != Phase.PREP
 	cuts.enabled = p == Phase.PLAYING

@@ -7,7 +7,7 @@ extends RefCounted
 const STATE := 1
 ## Client: the line's shape (binary), relayed.
 const LINE := 2
-## Client: launch, helper, cut, crash... (JSON), relayed.
+## Client: ready, up, air (kite up or down), cut, crash (JSON), relayed; the server reads them.
 const EVENT := 3
 ## Server: a phase change.
 const PHASE := 4
@@ -15,7 +15,7 @@ const PHASE := 4
 const CLOCK := 5
 ## Server: both scores.
 const SCORE := 6
-## Server: the result and XP.
+## Server: your match as recorded on your online account (the XP, your progress after it).
 const RESULT := 7
 ## Server: the other player left.
 const LEFT := 8

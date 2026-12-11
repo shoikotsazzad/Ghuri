@@ -15,6 +15,7 @@ const AI_SETTINGS := preload("res://tuning/ai_rival.tres")
 const ONLINE_SETTINGS := preload("res://tuning/online.tres")
 const LOOPBACK_NET := preload("res://tests/loopback_net.gd")
 const LOOPBACK_REFEREE := preload("res://tests/loopback_referee.gd")
+const LOOPBACK_PROFILES := preload("res://tests/loopback_profiles.gd")
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -1687,9 +1688,164 @@ func test_online() -> void:
 	_check(cm.apply_remote_cut(theirs, mine, Vector3(0, 20.01, 5.0)) and cut_victims == [theirs]
 		and not theirs.has_kite_in_air(), "online: their PC's cut splits their line here")
 
+	await _online_progress()
 	await _online_fight()
 	await _online_winning_cut()
 	await _online_friend_leaves()
+
+
+## XP on the online account (Part D), against the stand-in server: the first login takes this
+## PC's progress, matches wait in the queue while the server is down and merge when it is
+## back, a match sent twice counts once, the server's caps, a match finished during a sync,
+## an online match saved here while its RESULT was missing, the kite choice, another account,
+## the queue file, and the result screen's note. Player 1 records in memory (no file written).
+func _online_progress() -> void:
+	print("-- online: XP on the account, the offline queue and the merge")
+	var server: RefCounted = LOOPBACK_PROFILES.new()
+	var sync := ProgressSync.new()
+	sync.call_server = server.caller("acc-a")
+	var me := Profile.player(0)
+	var win := PlayerRecord.Outcome.WIN
+	Profile.record_in_memory = true
+	me.reset()
+	Profile.account_id = ""
+	Profile.carried = false
+	Profile.gear_dirty = false
+	Profile.queue.clear()
+	var stored := func(account: String, key: String) -> Variant:
+		return (server.store.get(account, {}) as Dictionary).get(key, -1)
+
+	var r := Profile.record_for(0, win, 2, 1, 80.0)  # 100 + 2 x 30 + 40 = 200
+	_check(r["where"] == "pc" and Profile.queue.is_empty() and me.xp == 200,
+		"online: before any account, a match is saved on this PC only (%d XP)" % me.xp)
+	var ok: bool = await sync.sync("acc-a", true)
+	_check(ok and stored.call("acc-a", "xp") == 200 and stored.call("acc-a", "matches") == 1 and me.xp == 200
+		and Profile.queue.is_empty() and Profile.carried and Profile.account_id == "acc-a",
+		"online: the first login takes this PC's progress to the account (%s XP there, once)" % stored.call("acc-a", "xp"))
+
+	server.down = true
+	r = Profile.record_for(0, PlayerRecord.Outcome.LOSS, 0, 2, 30.0)  # 15 + 15
+	ok = await sync.sync("acc-a", true)
+	_check(not ok and r["where"] == "queued" and Profile.is_queued(r["entry"]) and me.xp == 230
+		and stored.call("acc-a", "xp") == 200,
+		"online: with the server down the match waits in the queue (%d XP here, 200 there)" % me.xp)
+	server.down = false
+	ok = await sync.sync("acc-a", true)
+	_check(ok and Profile.queue.is_empty() and stored.call("acc-a", "xp") == 230 and me.xp == 230 and me.matches == 2,
+		"online: back online, the queue merges into the account (%s XP there)" % stored.call("acc-a", "xp"))
+
+	server.lose_answers = true
+	r = Profile.record_for(0, win, 3, 0, 120.0)  # 100 + 90 + 60 = 250: a hat-trick
+	var lost_ok: bool = await sync.sync("acc-a", true)
+	var queued_after_loss := Profile.is_queued(r["entry"])
+	server.lose_answers = false
+	ok = await sync.sync("acc-a", true)
+	_check(not lost_ok and queued_after_loss and ok and Profile.queue.is_empty() and stored.call("acc-a", "xp") == 480
+		and me.xp == 480, "online: a match sent twice (its answer lost) counts once (%s XP)" % stored.call("acc-a", "xp"))
+	_check((stored.call("acc-a", "badges") as Array).has("hat_trick") and me.has_badge("hat_trick")
+		and me.has_badge("first_win") and me.has_badge("first_cut"),
+		"online: badges are earned on the account (first win, first cut, hat-trick)")
+
+	var capped: Dictionary = server.call_rpc("acc-a", "profile_merge", {"entries": [
+		{"id": "x1", "outcome": "win", "cuts": 9, "against": 0, "survival": 900.0, "early_snaps": 0, "spool": "plain"},
+		{"id": "x2", "outcome": "win", "cuts": 0, "against": 2, "survival": 10.0, "early_snaps": 0, "spool": "plain"}]})
+	var res: Array = capped.get("results", [])
+	_check(res.size() == 2 and res[0]["status"] == "added" and int(res[0]["xp"]) == 250 and res[1]["status"] == "refused",
+		"online: the server caps a match at what one can give (3 cuts, 120 s: 250 XP) and refuses a win without the cuts")
+	Profile.take_account(capped["profile"])
+
+	# A match finished while a sync is on its way stays queued, and still counts here.
+	var before := me.xp
+	sync.call_server = func(rpc_name: String, payload: Dictionary) -> Dictionary:
+		await get_tree().physics_frame
+		return server.call_rpc("acc-a", rpc_name, payload)
+	var done := [false]
+	var run := func() -> void:
+		await sync.sync("acc-a", true)
+		done[0] = true
+	run.call()
+	r = Profile.record_for(0, PlayerRecord.Outcome.DRAW, 1, 1, 60.0)  # 40 + 30 + 30 = 100
+	while not done[0]:
+		await get_tree().physics_frame
+	var during_ok: bool = Profile.is_queued(r["entry"]) and me.xp == before + 100 and stored.call("acc-a", "xp") == before
+	ok = await sync.sync("acc-a", true)
+	_check(during_ok and ok and Profile.queue.is_empty() and stored.call("acc-a", "xp") == before + 100,
+		"online: a match finished during a sync stays queued and still counts here, then goes up")
+	sync.call_server = server.caller("acc-a")
+
+	# An online match whose RESULT went missing: the server recorded it, this PC saved it with
+	# the match id, and the account counts it once.
+	before = int(stored.call("acc-a", "xp"))
+	var on_server: Dictionary = server.record("acc-a", "match-1", {"outcome": "win", "cuts": 1, "against": 0,
+		"survival": 50.0, "early_snaps": 0, "spool": "plain"})  # 100 + 30 + 25 = 155
+	r = Profile.record_for(0, win, 1, 0, 50.0, 0, "online", "match-1")
+	ok = await sync.sync("acc-a", true)
+	_check(on_server["report"] != null and r["entry"] == "match-1" and ok and stored.call("acc-a", "xp") == before + 155
+		and me.xp == before + 155, "online: an online match saved here while its RESULT was missing counts once")
+
+	# The server's RESULT: it becomes Player 1's progress and the result screen's report.
+	before = me.xp
+	var rec: Dictionary = server.record("acc-a", "match-2", {"outcome": "loss", "cuts": 0, "against": 3,
+		"survival": 40.0, "early_snaps": 0, "spool": "plain"})  # 15 + 20 = 35
+	var report: Dictionary = rec["report"]
+	var result := {"match_id": "match-2", "outcome": "loss", "xp": report["xp"], "old_xp": report["old_xp"],
+		"new_xp": report["new_xp"], "badges": report["badges"], "profile": server.public(rec["progress"])}
+	result = JSON.parse_string(JSON.stringify(result))
+	var shown := Profile.apply_online_result(result)
+	_check(shown["where"] == "account" and int(shown["total"]) == 35 and int(shown["old_xp"]) == before
+		and me.xp == before + 35 and me.history[-1]["xp"] == 35,
+		"online: the server's RESULT becomes Player 1's progress and the result screen's numbers (+35 XP)")
+
+	# The kite: a new one goes to the account; a locked one is refused there.
+	Profile.select_kite(Profile.KITES.find("twin_eyes"))
+	ok = await sync.sync("acc-a", true)
+	var chose: bool = ok and stored.call("acc-a", "kite") == "twin_eyes" and not Profile.gear_dirty
+	me.kite_id = "night_hawk"  # a tampered save: the server checks the unlock
+	Profile.gear_dirty = true
+	ok = await sync.sync("acc-a", true)
+	_check(chose and ok and stored.call("acc-a", "kite") == "twin_eyes" and me.kite_id == "twin_eyes",
+		"online: a new kite goes to the account; a locked one is refused there")
+
+	# Another account on this PC: it takes over Player 1, and the first account's waiting match
+	# stays queued for it (no second carry).
+	server.down = true
+	r = Profile.record_for(0, win, 1, 0, 20.0)
+	server.down = false
+	sync.call_server = server.caller("acc-b")
+	ok = await sync.sync("acc-b", true)
+	_check(ok and me.xp == 0 and Profile.queued_for("acc-a").size() == 1 and stored.call("acc-b", "matches") == 0,
+		"online: another account takes over Player 1; the first account's waiting match stays queued for it")
+	sync.call_server = server.caller("acc-a")
+	before = int(stored.call("acc-a", "xp"))
+	ok = await sync.sync("acc-a", true)
+	_check(ok and Profile.queue.is_empty() and stored.call("acc-a", "xp") == before + 140 and me.xp == before + 140,
+		"online: back on the first account, its match goes up (+140 XP)")
+
+	# The queue file, and the note on the result screen.
+	r = Profile.record_for(0, win, 2, 0, 10.0)
+	var path := "user://test_offline_queue.cfg"
+	var wrote := Profile.write_queue(path) == OK
+	var ids := Profile.queue.map(func(e: Dictionary) -> String: return e["id"])
+	Profile.read_queue(path)
+	_check(wrote and Profile.queue.map(func(e: Dictionary) -> String: return e["id"]) == ids and ids.size() == 1,
+		"online: the queue is kept in a file and read back")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var notes := [ResultScreen.save_note({"where": "account"}, {}, "rafi"),
+		ResultScreen.save_note({"where": "queued"}, {}, "rafi"), ResultScreen.save_note({"where": "pc"}, {}, ""),
+		ResultScreen.save_note({"where": "none", "why": "autopilot"}, {}, ""),
+		ResultScreen.save_note({"where": "account"}, {"where": "pc"}, "rafi")]
+	print("  notes: " + "  |  ".join(notes))
+	_check(notes[0] == "XP SAVED TO YOUR ONLINE ACCOUNT (RAFI)" and notes[1].begins_with("XP SAVED ON THIS PC: IT SYNCS")
+		and notes[2] == "XP SAVED ON THIS PC" and notes[3].begins_with("DEMO MATCH") and notes[4].begins_with("PLAYER 1: XP SAVED TO")
+		and notes[4].ends_with("PLAYER 2: XP SAVED ON THIS PC"),
+		"online: the result screen says where the XP went (the account, the queue, this PC, not saved)")
+
+	Profile.record_in_memory = false
+	Profile.account_id = ""
+	Profile.carried = false
+	Profile.gear_dirty = false
+	Profile.queue.clear()
+	me.reset()
 
 
 ## A decoded STATE for the playback test (a flying kite).
@@ -1715,8 +1871,9 @@ func _online_pair(location: String) -> Dictionary:
 	for i in 2:
 		var e := LOOPBACK_NET.new()
 		e.user_id = "host-id" if i == 0 else "guest-id"
-		e.user_name = "hosty" if i == 0 else "guesty"
+		e.username = "hosty" if i == 0 else "guesty"
 		e.clock_error = 0.008 if i == 0 else -0.006  # each PC's server clock is a little off
+		e.spool_id = Game.player_spool(0).id  # both PCs fly Player 1's spool here (one Profile)
 		add_child(e)
 		ends.append(e)
 	referee.begin(ends[0], ends[1], location, 4242)
@@ -1840,6 +1997,31 @@ func _online_fight() -> void:
 		await get_tree().physics_frame
 		t += dt
 	_check(a.all_packed and b.all_packed, "online: both pack up, and each sees the friend's kite packed (%.1f s)" % (t - t_end))
+	# XP: the server recorded both players' match and sent each their RESULT, which each result
+	# screen shows.
+	var xp_ok := true
+	var air_gap := 0.0
+	var got: Array[int] = []
+	for m: OnlineMatch in [a, b]:
+		var r := m.server_result
+		var outcome := Profile.outcome_for(m.result, 0)
+		if r.is_empty():
+			xp_ok = false
+			continue
+		var want := PlayerRecord.new().xp_for_match(outcome, int(r["cuts"]), float(r["survival"]), int(r["early_snaps"]),
+			Game.player_spool(0))
+		xp_ok = xp_ok and String(r["outcome"]) == PlayerRecord.OUTCOME_NAMES[outcome] and int(r["cuts"]) == m.player_cuts \
+			and int(r["against"]) == m.rival_cuts and int((r["xp"] as Dictionary)["total"]) == int(want["total"])
+		air_gap = maxf(air_gap, absf(float(r["survival"]) - m.player_air_time))
+		got.append(int((r["xp"] as Dictionary)["total"]))
+		var screen := m.get_node("ResultScreen") as ResultScreen
+		xp_ok = xp_ok and screen.report.get("where", "") == "account" and int(screen.report.get("total", -1)) == got[-1]
+	print("  RESULT: host %s, guest %s; time up %.1f / %.1f s on the server, %.1f / %.1f s on the PCs" % [
+		str(got[0]) if got.size() > 0 else "-", str(got[1]) if got.size() > 1 else "-",
+		float(a.server_result.get("survival", -1.0)), float(b.server_result.get("survival", -1.0)), a.player_air_time,
+		b.player_air_time])
+	_check(xp_ok and got.size() == 2, "online: the server records both players' match, and each result screen shows its XP")
+	_check(xp_ok and air_gap < 0.5, "online: the server's time up matches each PC's own count (within %.2f s)" % air_gap)
 	await _free_pair(pair)
 
 
@@ -1866,6 +2048,13 @@ func _online_winning_cut() -> void:
 	var referee: Node = pair["referee"]
 	referee.match_settings = (referee.match_settings as MatchSettings).duplicate()
 	referee.match_settings.cuts_to_win = 1
+	# The server records the match but RESULT never arrives: the host saves it here, for the
+	# account. (One Profile serves both PCs in this process, so only the host's screen records.)
+	referee.lose_results = true
+	Profile.record_in_memory = true
+	Profile.account_id = "host-id"
+	Profile.queue.clear()
+	b.get_node("ResultScreen").queue_free()
 	var dt := 1.0 / Engine.physics_ticks_per_second
 	var t := 0.0
 	while not (a.phase == Match.Phase.PLAYING and b.phase == Match.Phase.PLAYING and b.player.has_kite_in_air()
@@ -1894,6 +2083,23 @@ func _online_winning_cut() -> void:
 		t += dt
 	_check(a.all_packed and b.all_packed and a.rival.kite_state == Flyer.KiteState.PACKED,
 		"online: both pack up; the cut flyer counts as packed on both PCs (%.1f s)" % (t - t_end))
+	while t - t_end < 7.0:  # past the result screen's wait for RESULT
+		await get_tree().physics_frame
+		t += dt
+	var screen := a.get_node("ResultScreen") as ResultScreen
+	var saved_here: bool = screen.report.get("where", "") == "queued" and screen.report.get("entry", "") == referee.match_id \
+		and Profile.is_queued(referee.match_id)
+	var sync := ProgressSync.new()
+	sync.call_server = referee.profiles.caller("host-id")
+	var account_xp := int((referee.profiles.store["host-id"] as Dictionary)["xp"])
+	var ok: bool = await sync.sync("host-id", false)
+	_check(saved_here and ok and Profile.queue.is_empty() and Profile.player(0).xp == account_xp
+		and int((referee.profiles.store["host-id"] as Dictionary)["xp"]) == account_xp,
+		"online: with RESULT lost the match is saved here with its id, and the account counts it once (%d XP)" % account_xp)
+	Profile.record_in_memory = false
+	Profile.account_id = ""
+	Profile.queue.clear()
+	Profile.player(0).reset()
 	await _free_pair(pair)
 
 
@@ -1920,4 +2126,9 @@ func _online_friend_leaves() -> void:
 		"online: it counts as no contest (no result XP)")
 	_check(a.rival.kite_state == Flyer.KiteState.PACKED and not a.rival.has_kite() and not a.rival.helper.visible,
 		"online: the guest's kite and helper are put away on the host's PC")
+	await _run(0.3)
+	var screen := a.get_node("ResultScreen") as ResultScreen
+	_check(screen.report.get("why", "") == "no_fight" and a.server_result.is_empty()
+		and ((pair["referee"] as Node).get("profiles").store as Dictionary).is_empty(),
+		"online: called off before the fight, nothing is recorded and the result screen says so")
 	await _free_pair(pair)

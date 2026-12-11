@@ -67,23 +67,25 @@ src/
   match/               Match scene: timer, score, respawns, camera rig, the walk to the spot;
                        LocalMatch (two players on one PC); online_match.tscn (script in online/)
   online/              Online autoload (Nakama login and session, friends, invites, the match
-                       socket, pings), NetProtocol (op and notification codes), OnlineMatch (the
-                       online match controller), NetSnapshot (packets), NetPuppet (plays back
-                       the friend's flyer)
+                       socket, pings, syncing progress), NetProtocol (op and notification codes),
+                       OnlineMatch (the online match controller), NetSnapshot (packets),
+                       NetPuppet (plays back the friend's flyer), ProgressSync (Player 1's
+                       progress and the online account)
   ui/                  Main menu, kite shop, two-player setup, gear check, pause menu, result screen,
                        HUD, the theme, the UiFx autoload (button motion, sounds, screen wipes) and widgets drawn
                        in code (title, level ring, tier frame, segment bar, status chip...)
   ui/online/           The online screen: login, friends, invites, the waiting screen
 tests/                 Headless simulation tests (run_tests.sh); the online loopback (a stand-in
-                       server and two net ends) and online_view.tscn (online play with no server)
+                       server: the referee, the progress store, two net ends) and online_view.tscn
+                       (online play with no server)
 tools/                 One-off editor scripts (e.g. writing the Input Map)
   blender/             Blender Python that builds the characters; outfit texture painter
   textures/            Painters for the foliage cards and the noise texture
   ui/                  Theme generator (make_theme.gd), icon painter (make_icons.py) and the
                        toggle/slider texture painter
   nakama/              The local Nakama server (Docker Compose), its settings and Lua modules
-                       (invites, the match referee), export_tuning.gd (the referee's numbers from
-                       tuning/); README.md says how to run and test it
+                       (invites, the match referee, progress on the account), export_tuning.gd
+                       (the server's numbers from tuning/); README.md says how to run and test it
 ```
 
 ## Phase 1 scope (current sprint)
@@ -181,6 +183,9 @@ final art, music.
 - **C, the online match (done; the server run waits for Docker Desktop):** see Online match
   below. What changed from the plan, and the issue log with repro steps, are in
   `docs/sprint6-online.md` (Part C).
+- **D, XP and unlocks on the account (done; the server run waits for Docker Desktop):** see
+  Online account under Menus and progression, and Online match (XP). Details, changes from
+  the plan and issues: `docs/sprint6-online.md` (Part D).
 - Local testing only (Docker on the dev Mac): no online hosting, no paid services.
 - Still no props or new kite models.
 
@@ -367,8 +372,25 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   `selected_kite()`...) are Player 1's. Saved with Godot's ConfigFile in `user://profile.cfg`
   (version 2; a version-1 file moves into Player 1). Never saved under `--autopilot`, in tests
   (`--test`) or with `--dev-xp`.
-- **Badges** (`PlayerRecord.BADGES`): First Win, First Cut, Hat-trick (3 cuts in a match),
-  Survivor (90 s up in a fight), Regular (10 matches), Collector (every kite).
+- **Online account** (Sprint 6 D): once an account has logged in on this PC, Player 1's record
+  is a copy of the account's progress, kept on the server (`tools/nakama/modules/
+  ghuri_profile.lua`, written only by the server). Player 2 stays on this PC.
+  - Matches Player 1 finishes away from the server (single player, local two-player, an online
+    match whose RESULT didn't come) wait in `Profile.queue` (`user://offline_queue.cfg`), each
+    with an id. `ProgressSync` sends them with `profile_merge` after every login and as soon as
+    the server can be reached (`Online.reconnect()`, from the main menu and the result screen).
+    The server caps each at what one match can give and counts each id once.
+  - `Profile.take_account()` makes the account's progress Player 1's, with the matches still
+    waiting played on top. What only matters on this PC stays: seen unlocks, the nosedive
+    penalty.
+  - The first account to log in on a PC also takes the progress made there before (a "carry",
+    once). Test accounts never do, and never save anything.
+  - A kite or spool picked here goes to the account with the next sync (`Profile.gear_dirty`);
+    the server checks it is unlocked.
+- **Badges** (`PlayerRecord.BADGES`): First Win, First Cut, Hat-trick (`hat_trick_cuts` cuts in a
+  match), Survivor (`survivor_seconds` up in a fight), Regular (`regular_matches` matches),
+  Collector (every kite). The numbers are in `tuning/progression.tres`; the server awards the
+  same badges.
 - **XP** (`tuning/progression.tres`, `ProgressionSettings`): points for a win, draw or loss, per
   cut, and per second your kite was up during the fight. Level n needs
   `first_level_xp * (n-1) + level_xp_step * (n-1)(n-2)/2` XP in total.
@@ -402,7 +424,9 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 - **Result screen** (`src/ui/result_screen.tscn`): on FINISHED it records the match in Profile,
   then after `show_delay` shows the winner, score, time survived, an XP breakdown (with any
   early-snap penalty), level-ups, unlocked kites and spools, and badges earned. Play Again,
-  Change Kite, Main Menu, Quit.
+  Change Kite, Main Menu, Quit. A note under the XP says where it was saved: to the online
+  account (named), on this PC and on its way to the account, on this PC, or not saved (a demo,
+  a test run, an online fight that never started). It changes when a sync lands.
 - **Focus after a pull:** a pull (Space, Enter, pad A) is also `ui_accept`. So the pause
   menu and the result screen give a button keyboard focus only after `focus_delay` (0.5 s and
   1.0 s). Otherwise a pull pressed as they open would take Resume or Play Again.
@@ -517,7 +541,15 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   - **A player leaving** ends the match with no result: NO CONTEST, so no result XP, but cuts
     and time up count.
   - **Its numbers** come from `ghuri_tuning.lua`, written by `tools/nakama/export_tuning.gd`.
-    Rerun it after changing `tuning/match.tres` or `tuning/online.tres`.
+    Rerun it after changing `tuning/match.tres`, `online.tres`, `progression.tres`,
+    `kites.tres` or `spools.tres`.
+- **XP:** when a match whose fight began ends, the server records both players' match on their
+  accounts (once per match id) and sends each their RESULT (`OnlineMatch.server_result`: the
+  XP by part, old and new XP, badges, the account's progress). Time up comes from "air" events
+  (your kite went up or came down, at a shared-clock time); a cut of your line sent with
+  "early" costs the glass spool's penalty. The result screen waits up to `result_wait` past its
+  delay for RESULT, then saves the match on this PC with the match id (merged later, counted
+  once). A match called off in the gear check gives nothing.
 - **Clock and wind:** the shared clock is the server clock minus the START time. The fight
   counts down from the playing phase's start and length. The wind uses the server's seed and
   follows the shared clock. No cut slow motion online.
@@ -736,7 +768,8 @@ python3 tools/blender/paint_outfits.py [faces]
 # Headless tests (physics sims, faster than real time): flight, line, cut, ai, launch, match, menus,
 # prep, local (two players: input routing, both gear checks, launch, helpers, pause, fight, cut,
 # result for both, pack-up), online (packets, playback, the clock, own-line cuts, a whole match
-# between two PCs over a loopback, a cut that wins, a friend leaving)
+# between two PCs over a loopback, a cut that wins, a friend leaving; XP on the account: the
+# offline queue, the merge, repeats, the caps, RESULT, the save note)
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test
 # One test with options (--verbose, --seed=N, --ai-debug):

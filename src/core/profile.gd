@@ -8,10 +8,19 @@ extends Node
 ## The short names (xp, wins, kite_id, selected_kite()...) are Player 1's, so single-player
 ## code reads the profile as before. Menus and the result screens read and change it.
 ## Gameplay code only asks which kite and spool a player flies (through Game).
+##
+## Online account (Sprint 6 D): once an account has logged in here, Player 1's progress is a
+## copy of the account's (kept on the server, tools/nakama/modules/ghuri_profile.lua).
+## Matches finished while the account can't be reached wait in a queue (QUEUE_PATH) and are
+## merged at the next sync (ProgressSync); until then they are played on top of the account's
+## copy, so nothing shows as lost. The first account to log in on a PC also takes the
+## progress made there before (once). Player 2 stays on this PC.
 
 signal changed
 
 const SAVE_PATH := "user://profile.cfg"
+## Matches waiting to reach the online account (queue).
+const QUEUE_PATH := "user://offline_queue.cfg"
 ## Save format. 1 = the Sprint 3B file (one player, sections progress/kites/settings).
 const SAVE_VERSION := 2
 const PROGRESSION: ProgressionSettings = preload("res://tuning/progression.tres")
@@ -41,6 +50,21 @@ var total_survival: float:
 var kite_id: String:
 	get: return players[0].kite_id
 	set(v): players[0].kite_id = v
+
+## The online account Player 1's progress belongs to ("" until an account logs in here).
+var account_id := ""
+## True once the progress made on this PC before any account has gone to one (it goes once).
+var carried := false
+## Player 1 changed kite or spool since the account last heard (the next sync sends it).
+var gear_dirty := false
+## Matches Player 1 finished that haven't reached their account yet, oldest first: {"id",
+## "account", "mode" ("single", "local" or "online"), "outcome" ("win", "draw", "loss" or
+## "none"), "cuts", "against", "survival", "early_snaps", "spool"}; or the progress made here
+## before there was an account, once: {"id", "account", "kind": "carry", and
+## PlayerRecord.carry_totals()}. Saved in QUEUE_PATH.
+var queue: Array[Dictionary] = []
+## Tests: records and the queue change in memory as in a normal run (no file is written).
+var record_in_memory := false
 
 # Settings.
 var master_volume := 1.0
@@ -85,6 +109,8 @@ func select_kite(k: KiteType, index := 0) -> bool:
 	var p := player(index)
 	if k == null or not k.is_unlocked(p.xp):
 		return false
+	if index == 0 and p.kite_id != k.id:
+		gear_dirty = true
 	p.kite_id = k.id
 	p.mark_seen(k.id)
 	save_profile()
@@ -97,6 +123,8 @@ func select_spool(s: SpoolType, index := 0) -> bool:
 	var p := player(index)
 	if s == null or not s.is_unlocked(p.xp):
 		return false
+	if index == 0 and p.spool_id != s.id:
+		gear_dirty = true
 	p.spool_id = s.id
 	p.mark_seen(s.id)
 	save_profile()
@@ -131,24 +159,186 @@ static func outcome_for(result: Match.Result, index: int) -> PlayerRecord.Outcom
 
 
 ## Adds a finished single-player match to Player 1 and saves. Returns the XP breakdown plus
-## "old_xp", "new_xp", "old_level", "new_level", "unlocked", "badges" and "saved" (false for
-## autopilot and test runs, which never touch the profile).
+## "old_xp", "new_xp", "old_level", "new_level", "unlocked", "badges", "saved" (false for
+## autopilot and test runs, which never touch the profile) and where it went (record_for).
 func record_match(result: Match.Result, player_cuts: int, survival: float, early_snaps := 0,
 		rival_cuts := 0) -> Dictionary:
 	return record_for(0, outcome_for(result, 0), player_cuts, rival_cuts, survival, early_snaps)
 
 
-## Adds a finished match to one player's record and saves.
+## Adds a finished match to one player's record and saves. Player 1's also waits in the queue
+## for their online account, once there is one. `mode`: "single", "local", or "online" (an
+## online match whose result the server didn't send, `id` its match id). The report says
+## where it went: "where" is "queued" (here, and on its way to the account; "entry" is its
+## queue id), "pc" (here only) or "none" (not saved; "why" is "autopilot" or "test").
 func record_for(index: int, outcome: PlayerRecord.Outcome, my_cuts: int, against: int, survival: float,
-		early_snaps := 0) -> Dictionary:
+		early_snaps := 0, mode := "single", id := "") -> Dictionary:
 	var p := player(index)
-	var saved := can_save()
-	var report := p.record(outcome, my_cuts, against, survival, early_snaps, p.selected_spool(), saved)
+	var saved := records_change()
+	var spool := p.selected_spool()
+	var report := p.record(outcome, my_cuts, against, survival, early_snaps, spool, saved)
 	report["saved"] = saved
+	report["where"] = "pc" if saved else "none"
+	report["why"] = "" if saved else ("autopilot" if Game.autopilot else "test")
+	report["entry"] = ""
+	if saved and index == 0 and account_id != "":
+		var entry := {"id": id if id != "" else _new_id("m"), "account": account_id, "mode": mode,
+			"outcome": PlayerRecord.OUTCOME_NAMES[outcome], "cuts": my_cuts, "against": against,
+			"survival": survival, "early_snaps": early_snaps, "spool": spool.id}
+		queue.append(entry)
+		_save_queue()
+		report["where"] = "queued"
+		report["entry"] = entry["id"]
 	if saved:
 		save_profile()
 		changed.emit()
 	return report
+
+
+## Player 1's online match as the server recorded it on their account (RESULT): the report
+## comes from the server's numbers, and the account's progress becomes Player 1's.
+func apply_online_result(r: Dictionary) -> Dictionary:
+	var report := {}
+	var parts: Variant = r.get("xp", {})
+	for k: String in ["result", "cuts", "survival", "snaps", "total"]:
+		report[k] = int((parts as Dictionary).get(k, 0)) if parts is Dictionary else 0
+	var old_xp := int(r.get("old_xp", xp))
+	var new_xp := int(r.get("new_xp", old_xp + int(report["total"])))
+	report["old_xp"] = old_xp
+	report["new_xp"] = new_xp
+	report["old_level"] = PROGRESSION.level_for_xp(old_xp)
+	report["new_level"] = PROGRESSION.level_for_xp(new_xp)
+	report["unlocked"] = PlayerRecord.unlocks_between(old_xp, new_xp)
+	var earned: Array[Dictionary] = []
+	var ids: Variant = r.get("badges", [])
+	if ids is Array:
+		for id: Variant in ids:
+			var b := PlayerRecord.badge(String(id))
+			if not b.is_empty():
+				earned.append(b)
+	report["badges"] = earned
+	report["saved"] = true
+	report["where"] = "account"
+	report["why"] = ""
+	report["entry"] = String(r.get("match_id", ""))
+	drop_queued([report["entry"]])  # saved here first while the result was late
+	var progress: Variant = r.get("profile", {})
+	if progress is Dictionary and not (progress as Dictionary).is_empty():
+		take_account(progress)
+	return report
+
+
+## A match that gives nothing (an online match called off before the fight began).
+func empty_report(why: String) -> Dictionary:
+	var lv := level()
+	return {"result": 0, "cuts": 0, "survival": 0, "snaps": 0, "total": 0, "old_xp": xp, "new_xp": xp,
+		"old_level": lv, "new_level": lv, "unlocked": [], "badges": [], "saved": false, "where": "none",
+		"why": why, "entry": ""}
+
+
+# --- The online account ----------------------------------------------------------------
+
+## An account logged in. The first account ever on this PC also gets the progress made here
+## before, queued once, when `carry` is true (normal runs; never for test accounts).
+func link_account(account: String, carry: bool) -> void:
+	if account == account_id:
+		return
+	if account_id == "" and carry and not carried:
+		carried = true
+		if players[0].matches > 0:
+			var c := players[0].carry_totals()
+			c["id"] = _new_id("carry")
+			c["account"] = account
+			c["kind"] = "carry"
+			queue.append(c)
+			_save_queue()
+	if account_id != "":
+		gear_dirty = false  # another account: its own kite and spool apply
+	account_id = account
+	save_profile()
+
+
+## The online account's progress becomes Player 1's (after a sync or an online match). The
+## matches still waiting for that account are played on top, so none of them shows as lost;
+## a kite or spool picked since the last sync is kept.
+func take_account(progress: Dictionary) -> void:
+	var p := players[0]
+	var kite := p.kite_id
+	var spool := p.spool_id
+	p.apply_account(progress)
+	if gear_dirty:
+		p.kite_id = kite
+		p.spool_id = spool
+	for e in queued_for(account_id):
+		_replay(p, e)
+	save_profile()
+	changed.emit()
+
+
+## The queued entries of this account.
+func queued_for(account: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e in queue:
+		if String(e.get("account", "")) == account:
+			out.append(e)
+	return out
+
+
+func is_queued(id: String) -> bool:
+	for e in queue:
+		if String(e.get("id", "")) == id:
+			return true
+	return false
+
+
+## The account took these entries (by id): they leave the queue.
+func drop_queued(ids: Array) -> void:
+	var keep: Array[Dictionary] = []
+	for e in queue:
+		if not ids.has(String(e.get("id", ""))):
+			keep.append(e)
+	if keep.size() != queue.size():
+		queue = keep
+		_save_queue()
+
+
+## Writes the queue to `path` (QUEUE_PATH, or a test's own file).
+func write_queue(path: String) -> Error:
+	var cfg := ConfigFile.new()
+	cfg.set_value("queue", "entries", queue)
+	return cfg.save(path)
+
+
+## Reads the queue from `path` (none if there is no file).
+func read_queue(path: String) -> void:
+	queue.clear()
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return
+	for e: Variant in cfg.get_value("queue", "entries", []):
+		if e is Dictionary:
+			queue.append(e)
+
+
+func _save_queue() -> void:
+	if can_save():
+		write_queue(QUEUE_PATH)
+
+
+## A queued entry played on Player 1's record, as the server will add it.
+func _replay(p: PlayerRecord, e: Dictionary) -> void:
+	if String(e.get("kind", "")) == "carry":
+		p.add_totals(e)
+		return
+	var outcome := PlayerRecord.OUTCOME_NAMES.find(String(e.get("outcome", "none")))
+	if outcome < 0:
+		outcome = PlayerRecord.Outcome.NO_CONTEST
+	p.record(outcome as PlayerRecord.Outcome, int(e.get("cuts", 0)), int(e.get("against", 0)),
+		float(e.get("survival", 0.0)), int(e.get("early_snaps", 0)), SPOOLS.find(String(e.get("spool", ""))), true)
+
+
+static func _new_id(prefix: String) -> String:
+	return "%s-%s" % [prefix, Crypto.new().generate_random_bytes(12).hex_encode()]
 
 
 ## A nosedive crash: this player handles worse in their next match (the bigger penalty wins).
@@ -173,6 +363,11 @@ func take_penalty(index: int) -> float:
 func can_save() -> bool:
 	return (not Game.autopilot and not Game.flags.has("test") and not Game.flags.has("dev-xp")
 		and not Game.flags.has("online-login"))
+
+
+## Finished matches change the records (saved or, in tests with record_in_memory, in memory).
+func records_change() -> bool:
+	return can_save() or record_in_memory
 
 
 ## Erase one player's progress (both with index -1).
@@ -219,6 +414,7 @@ func apply_settings() -> void:
 
 
 func load_profile() -> void:
+	read_queue(QUEUE_PATH)
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) != OK:
 		return
@@ -235,6 +431,9 @@ func load_profile() -> void:
 	else:
 		players[0].load_from(cfg, "player1")
 		players[1].load_from(cfg, "player2")
+	account_id = String(cfg.get_value("account", "id", ""))
+	carried = bool(cfg.get_value("account", "carried", false))
+	gear_dirty = bool(cfg.get_value("account", "gear_dirty", false))
 	master_volume = float(cfg.get_value("settings", "master_volume", 1.0))
 	fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
 	show_hints = bool(cfg.get_value("settings", "show_hints", true))
@@ -248,6 +447,9 @@ func save_profile() -> void:
 	cfg.set_value("meta", "version", SAVE_VERSION)
 	players[0].save_to(cfg, "player1")
 	players[1].save_to(cfg, "player2")
+	cfg.set_value("account", "id", account_id)
+	cfg.set_value("account", "carried", carried)
+	cfg.set_value("account", "gear_dirty", gear_dirty)
 	cfg.set_value("settings", "master_volume", master_volume)
 	cfg.set_value("settings", "fullscreen", fullscreen)
 	cfg.set_value("settings", "show_hints", show_hints)

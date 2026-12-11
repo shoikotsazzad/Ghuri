@@ -18,6 +18,13 @@ extends Match
 ## and the score and ends the match. Phase changes carry a time on the server clock, so both
 ## PCs change together. If the friend leaves, or nothing arrives from them for
 ## friend_gone_after, the match ends with no result.
+##
+## XP: the server records the match on both accounts when it ends and sends each player their
+## RESULT (server_result). For that it hears when your kite goes up and comes down ("air"
+## events) and whether a cut of your line came too soon on a glass spool ("early").
+
+## The server recorded this match on your account (RESULT; server_result has it).
+signal result_saved
 
 ## Phase names the server uses.
 const PHASES := {"launch": Phase.LAUNCH, "countdown": Phase.COUNTDOWN, "playing": Phase.PLAYING,
@@ -26,11 +33,17 @@ const SETTINGS: OnlineSettings = preload("res://tuning/online.tres")
 
 ## Where messages go and come from: the Online autoload (the Nakama server). The headless
 ## tests put a loopback stand-in here before the match enters the tree. It needs
-## current_match, round_trip, in_match(), server_time(), send_bytes(), send_json(),
+## current_match, username, round_trip, in_match(), server_time(), send_bytes(), send_json(),
 ## leave_match() and the match_message and lobby_event signals.
 var net: Node
+## The server's record of this match for you (RESULT), empty until it arrives: "match_id",
+## "outcome", "cuts", "against", "survival", "early_snaps", "xp" (by part, as
+## PlayerRecord.xp_for_match), "old_xp", "new_xp", "badges" (ids earned) and "profile" (your
+## account's progress after it).
+var server_result: Dictionary = {}
 
 var _host := true
+var _match_id := ""
 ## The server clock when the match began (START), s since 1970.
 var _epoch := 0.0
 ## The friend: {"id", "name", "level", "kite", "spool"}.
@@ -42,6 +55,8 @@ var _line_left := 0.0
 var _schedule: Array[Dictionary] = []
 var _ready_sent := false
 var _up_sent := false
+## Whether the server was last told your kite is up ("air" events).
+var _air_sent := false
 var _playing_at := 0.0
 var _duration := 0.0
 
@@ -52,6 +67,7 @@ func _ready() -> void:
 	var cm: Dictionary = net.current_match
 	var start: Dictionary = cm.get("start", {})
 	_host = String(cm.get("role", "host")) == "host"
+	_match_id = String(cm.get("id", ""))
 	_epoch = float(start.get("server_time", 0.0)) / 1000.0
 	_friend = start.get("guest" if _host else "host", {})
 	if _friend.is_empty():
@@ -201,6 +217,10 @@ func _advance_phase(delta: float) -> void:
 	wind.time = now - _epoch
 	while not _schedule.is_empty() and now >= float(_schedule[0]["at"]):
 		_apply_phase(_schedule.pop_front())
+	if phase in [Phase.LAUNCH, Phase.COUNTDOWN, Phase.PLAYING] and player.has_kite_in_air() != _air_sent:
+		# The server times your kite's air time in the fight from these (your XP).
+		_air_sent = not _air_sent
+		_send_event({"kind": "air", "up": _air_sent})
 	match phase:
 		Phase.LAUNCH:
 			if not _up_sent and player.is_kite_up(settings.launch_ready_line, settings.launch_ready_height):
@@ -294,6 +314,11 @@ func _on_message(op: int, data: PackedByteArray, _from: String) -> void:
 			_schedule.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["at"]) < float(b["at"]))
 		NetProtocol.SCORE:
 			_on_score(_json(data))
+		NetProtocol.RESULT:
+			var r := _json(data)
+			if not r.is_empty():
+				server_result = r
+				result_saved.emit()
 
 
 func _on_lobby(kind: String, _data: Dictionary) -> void:
@@ -340,8 +365,10 @@ func _on_line_cut(victim: Flyer, _attacker: Flyer, point: Vector3) -> void:
 	if phase != Phase.PLAYING:
 		return
 	if victim == player:
-		_send_event({"kind": "cut", "life": player.kite_life, "point": [point.x, point.y, point.z]})
-		if _snapped_early(player):
+		var early := _snapped_early(player)
+		_send_event({"kind": "cut", "life": player.kite_life, "point": [point.x, point.y, point.z],
+			"early": early})
+		if early:
 			player_early_snaps += 1
 		respawn_at[player] = _clock + settings.respawn_delay
 	else:
@@ -391,6 +418,12 @@ func _send_snapshots(delta: float) -> void:
 func _send_event(e: Dictionary) -> void:
 	e["t"] = shared_time()
 	net.send_json(NetProtocol.EVENT, e)
+
+
+## The server's id for this match (kept after the link drops). A result saved on this PC
+## while the server's RESULT is missing carries it, so the account counts the match once.
+func match_id() -> String:
+	return _match_id
 
 
 func _json(data: PackedByteArray) -> Dictionary:

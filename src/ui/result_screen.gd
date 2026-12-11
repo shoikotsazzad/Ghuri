@@ -7,6 +7,11 @@ extends CanvasLayer
 ## shows a column for each. Online, Play Again becomes Friends (back to the online screen),
 ## the friend is named, and a match called off shows "No contest". Menu code only: it finds
 ## its match and only reads it.
+##
+## A note under the XP says where it was saved: on the online account, on this PC (and on its
+## way to the account), or not at all (demo and test runs). Online the server records the
+## match and sends the numbers (RESULT); the screen waits for them a little (result_wait in
+## tuning/online.tres), then saves the match on this PC to sync later.
 
 ## Seconds after the result before this screen appears (the result banner shows first).
 @export var show_delay := 2.2
@@ -33,6 +38,8 @@ var report: Dictionary = {}
 var reports: Array[Dictionary] = []
 
 var _shown := false
+## The show delay has passed: the screen shows as soon as there is a report.
+var _due := false
 ## Two-player columns: {"bar", "level", "xp_text"} for each player.
 var _columns: Array[Dictionary] = []
 
@@ -69,23 +76,132 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _shown:
 		Game.go_to_menu()
 	else:
+		_due = true
+		if report.is_empty() and game.is_online():
+			_save_here()  # don't keep the player waiting for the server
 		show_result()
+
+
+func _exit_tree() -> void:
+	# The game closes before the server's result came: keep the match on this PC.
+	if game and game.is_online() and game.phase == Match.Phase.FINISHED and report.is_empty():
+		_save_here(false)
 
 
 func _on_phase_changed(phase: Match.Phase) -> void:
 	if phase != Match.Phase.FINISHED:
 		return
-	if game.is_two_player():
+	if game.is_online():
+		_record_online()
+	elif game.is_two_player():
 		reports = [
 			Profile.record_for(0, Profile.outcome_for(game.result, 0), game.player_cuts,
-				game.rival_cuts, game.player_air_time, game.player_early_snaps),
+				game.rival_cuts, game.player_air_time, game.player_early_snaps, "local"),
 			Profile.record_for(1, Profile.outcome_for(game.result, 1), game.rival_cuts,
-				game.player_cuts, game.rival_air_time, game.rival_early_snaps)]
+				game.player_cuts, game.rival_air_time, game.rival_early_snaps, "local")]
 		report = reports[0]
 	else:
 		report = Profile.record_match(game.result, game.player_cuts, game.player_air_time,
 			game.player_early_snaps, game.rival_cuts)
-	get_tree().create_timer(show_delay).timeout.connect(show_result)
+	if not game.is_online():
+		_reach_account()
+	get_tree().create_timer(show_delay).timeout.connect(func() -> void:
+		_due = true
+		show_result())
+
+
+## Online the server records the match on your account and sends the numbers (RESULT). Until
+## they come the screen waits, up to result_wait past its delay; then the match is saved on
+## this PC with the match id, so the account counts it once whichever way it arrives.
+func _record_online() -> void:
+	var om := game as OnlineMatch
+	if not game.fight_started:
+		report = Profile.empty_report("no_fight")
+		return
+	if not om.server_result.is_empty():
+		report = Profile.apply_online_result(om.server_result)
+		return
+	om.result_saved.connect(_on_result_saved)
+	get_tree().create_timer(show_delay + OnlineMatch.SETTINGS.result_wait).timeout.connect(_save_here)
+
+
+func _on_result_saved() -> void:
+	var late := not report.is_empty()
+	var from_server := Profile.apply_online_result((game as OnlineMatch).server_result)
+	if late:
+		# It was saved on this PC first; the account has it now.
+		report["where"] = "account"
+		if _shown:
+			_update_save_note()
+		return
+	report = from_server
+	if _due:
+		show_result()
+
+
+## The server's numbers didn't come: the match goes on this PC and waits for the account.
+func _save_here(show := true) -> void:
+	if not report.is_empty():
+		return
+	report = Profile.record_for(0, Profile.outcome_for(game.result, 0), game.player_cuts, game.rival_cuts,
+		game.player_air_time, game.player_early_snaps, "online", (game as OnlineMatch).match_id())
+	if not show:
+		return
+	_reach_account()
+	if _due:
+		show_result()
+
+
+## Player 1's match is waiting for their account: Online sends it if it can (Profile.changed),
+## or logs back in first. The note changes when the account has it.
+func _reach_account() -> void:
+	if String(report.get("where", "")) != "queued":
+		return
+	if not Online.progress_synced.is_connected(_on_progress_synced):
+		Online.progress_synced.connect(_on_progress_synced)
+	if not Online.is_online():
+		Online.reconnect()
+
+
+func _on_progress_synced(ok: bool) -> void:
+	if ok and String(report.get("where", "")) == "queued" and not Profile.is_queued(String(report["entry"])):
+		report["where"] = "account"
+		if _shown:
+			_update_save_note()
+
+
+## Where the XP went, under the XP (both players' in a local match).
+func _update_save_note() -> void:
+	var note := %SaveNote as Label
+	var account: String = (game as OnlineMatch).net.username if game.is_online() else Online.username
+	note.text = save_note(report, reports[1] if reports.size() > 1 else {}, account)
+	note.visible = note.text != ""
+
+
+## The note for Player 1's report `r` (and Player 2's `p2` in a local match): saved to the
+## online account (named), on this PC and on its way there, on this PC, or not saved and why.
+static func save_note(r: Dictionary, p2: Dictionary, account_name: String) -> String:
+	var mine := _where_text(r, account_name)
+	if p2.is_empty():
+		return mine
+	var theirs := _where_text(p2, "")
+	return mine if mine == theirs else "PLAYER 1: %s   ·   PLAYER 2: %s" % [mine, theirs]
+
+
+static func _where_text(r: Dictionary, account_name: String) -> String:
+	match String(r.get("where", "pc")):
+		"account":
+			return "XP SAVED TO YOUR ONLINE ACCOUNT" + (" (%s)" % account_name.to_upper() if account_name != "" else "")
+		"queued":
+			return "XP SAVED ON THIS PC: IT SYNCS TO YOUR ACCOUNT WHEN YOU'RE ONLINE"
+		"none":
+			match String(r.get("why", "")):
+				"autopilot":
+					return "DEMO MATCH (AUTOPILOT): XP NOT SAVED"
+				"no_fight":
+					return "THE FIGHT NEVER STARTED: NO XP"
+			return "TEST RUN: XP NOT SAVED"
+	return "XP SAVED ON THIS PC"
 
 
 func show_result() -> void:
@@ -165,7 +281,7 @@ func _fill() -> void:
 		game.player_early_snaps))
 	%News.text = "   ".join(news_lines(report))
 	%News.visible = not %News.text.is_empty()
-	%NotSaved.visible = not bool(report["saved"])
+	_update_save_note()
 
 
 ## `s` with a capital first letter (a username can start a sentence).
@@ -218,7 +334,7 @@ func _fill_two_players() -> void:
 	var snaps: Array[int] = [game.player_early_snaps, game.rival_early_snaps]
 	for i in 2:
 		row.add_child(_player_column(i, flyers[i], reports[i], cuts[i], air[i], snaps[i]))
-	%NotSaved.visible = not bool(report["saved"])
+	_update_save_note()
 
 
 ## One player's column: their name and kite, time up, XP earned (and how), the level bar

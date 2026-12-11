@@ -7,6 +7,10 @@ extends Node
 ## Join Friend: invite_friend() asks the server (ghuri.lua) to make a match for the two of
 ## you and joins it; the friend gets an invite (invites) and accept_invite() joins it too.
 ## When both are in, lobby_event "start" carries the wind seed, the place and both players.
+##
+## Progress: after logging in, and whenever Player 1 has matches waiting for the account or
+## a new kite or spool, it syncs them with the account (ProgressSync). reconnect() logs back
+## in quietly after the link dropped, so waiting matches go up as soon as the server is back.
 
 ## Logged in or out, connecting, or an error (last_error).
 signal status_changed
@@ -21,6 +25,8 @@ signal lobby_event(kind: String, data: Dictionary)
 signal match_message(op: int, data: PackedByteArray, user_id: String)
 ## A ping came back: the round trip, s.
 signal pinged(round_trip: float)
+## Player 1's progress was synced with the account (true), or the server couldn't take it.
+signal progress_synced(ok: bool)
 
 enum Status { OFFLINE, CONNECTING, ONLINE }
 
@@ -43,17 +49,24 @@ var current_match: Dictionary = {}
 var round_trip := -1.0
 ## Server clock minus this computer's clock, s (from the pings with the shortest round trips).
 var clock_offset := 0.0
+## True while Player 1's progress is being synced with the account.
+var syncing := false
 
 var _client: NakamaClient
 var _session: NakamaSession
 var _socket: NakamaSocket
 var _best_trip := INF
 var _ping_left := 0.0
+var _sync := ProgressSync.new()
+## Something changed during a sync: sync again when it ends.
+var _sync_again := false
 
 
 func _ready() -> void:
 	_client = Nakama.create_client(SETTINGS.server_key, SETTINGS.host, SETTINGS.port, SETTINGS.scheme,
 		SETTINGS.request_timeout, NakamaLogger.LOG_LEVEL.ERROR)
+	_sync.call_server = call_server
+	Profile.changed.connect(_on_profile_changed)
 	# Log back in quietly with the saved session (normal runs only, never in tests or demos).
 	if Game.flags.has("online-login"):
 		login_test_account.call_deferred(String(Game.flags["online-login"]))
@@ -137,9 +150,32 @@ func restore() -> String:
 	if session.is_expired():
 		session = await _client.session_refresh_async(session)
 		if session.is_exception():
-			_forget_session()
-			return _fail(_explain(session.get_exception()))
+			var e: NakamaException = session.get_exception()
+			if not _unreachable(e):
+				_forget_session()  # the server refused it; a server that is down keeps it
+			return _fail(_explain(e))
 	return await _start(session, true)
+
+
+## Logs back in quietly after the link dropped (with the session kept in memory) or with the
+## saved session; then the progress syncs. Does nothing while online or connecting, or with
+## no session (after logging out).
+func reconnect() -> void:
+	if status != Status.OFFLINE:
+		return
+	if _session == null:
+		if _may_save() and has_saved_session():
+			await restore()
+		return
+	if _session.is_refresh_expired() or not _begin():
+		return
+	var session := _session
+	if session.is_expired():
+		session = await _client.session_refresh_async(session)
+		if session.is_exception():
+			_fail(_explain(session.get_exception()))
+			return
+	await _start(session, _may_save() and has_saved_session())
 
 
 func has_saved_session() -> bool:
@@ -213,6 +249,7 @@ func _start(session: NakamaSession, stay: bool) -> String:
 	_set_status(Status.ONLINE)
 	refresh_friends()
 	refresh_invites()
+	sync_progress()
 	return ""
 
 
@@ -262,6 +299,11 @@ func _close_socket() -> void:
 		_socket = null
 
 
+## The request never got an answer (no server, no network), as opposed to a refusal.
+static func _unreachable(e: NakamaException) -> bool:
+	return e == null or e.status_code <= 0 or e.message.contains("HTTPRequest failed") or e.message.contains("connect")
+
+
 ## A request's failure in words for the player.
 static func _explain(e: NakamaException) -> String:
 	if e == null:
@@ -282,9 +324,49 @@ static func _explain(e: NakamaException) -> String:
 			return "No player found."
 		409:
 			return "That username or email is already taken."
-	if e.status_code <= 0 or e.message.contains("HTTPRequest failed") or e.message.contains("connect"):
+	if _unreachable(e):
 		return "Can't reach the server. Check that it is running, or play offline."
 	return e.message if e.message != "" else "Something went wrong."
+
+
+# --- Progress --------------------------------------------------------------------------
+
+## Calls a server RPC with a JSON payload. Returns the JSON answer, or {"error": "..."}.
+func call_server(rpc_name: String, payload: Dictionary) -> Dictionary:
+	if _session == null or status != Status.ONLINE:
+		return {"error": "Not logged in."}
+	var res = await _client.rpc_async(_session, rpc_name, JSON.stringify(payload))
+	if res.is_exception():
+		return {"error": _explain(res.get_exception())}
+	var answer: Variant = JSON.parse_string(res.payload) if res.payload != "" else {}
+	return answer if typeof(answer) == TYPE_DICTIONARY else {"error": "The server's answer couldn't be read."}
+
+
+## Sends Player 1's waiting matches (and a new kite or spool) to the account and takes the
+## account's progress. Returns true when it worked. A call during a sync runs once more after it.
+func sync_progress() -> bool:
+	if not is_online():
+		return false
+	if syncing:
+		_sync_again = true
+		return false
+	syncing = true
+	# Test accounts and test runs never hand this PC's own progress to an account.
+	var ok: bool = await _sync.sync(user_id, Profile.can_save())
+	syncing = false
+	progress_synced.emit(ok)
+	if _sync_again:
+		_sync_again = false
+		sync_progress()
+	return ok
+
+
+## A match finished away from the server, or a new kite or spool: sync it when online.
+func _on_profile_changed() -> void:
+	if not is_online() or Profile.account_id != user_id:
+		return
+	if Profile.gear_dirty or not Profile.queued_for(user_id).is_empty():
+		sync_progress()
 
 
 # --- Friends ---------------------------------------------------------------------------

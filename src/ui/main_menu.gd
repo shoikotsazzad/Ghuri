@@ -45,6 +45,8 @@ func _ready() -> void:
 	Profile.changed.connect(_refresh)
 	_refresh()
 	_start.grab_focus()
+	# Back online if the link dropped (matches waiting for the account then sync).
+	Online.reconnect.call_deferred()
 	match String(Game.flags.get("menu-panel", "")):  # dev: screenshots of each panel
 		"start":
 			_open_locations(false, false)
@@ -193,7 +195,7 @@ func _open_profile() -> void:
 		icon.icon = load("res://assets/ui/icons/%s.png" % b["icon"])
 		icon.title = b["name"]
 		icon.earned = rec.has_badge(b["id"])
-		icon.tooltip_text = "%s: %s" % [b["name"], b["about"]] + ("" if icon.earned else " (not yet)")
+		icon.tooltip_text = "%s: %s" % [b["name"], PlayerRecord.badge_about(b)] + ("" if icon.earned else " (not yet)")
 		badges.add_child(icon)
 	var p := Profile.PROGRESSION
 	%XpRules.text = "How to earn XP: win +%d, draw +%d, loss +%d, each kite you cut +%d, and +%s for every second your kite stays up in a fight." % [

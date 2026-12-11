@@ -39,7 +39,7 @@ func _ready() -> void:
 	for i in 2:
 		var e: Node = LOOPBACK_NET.new()
 		e.user_id = "%s-id" % NAMES[i]
-		e.user_name = NAMES[i]
+		e.username = NAMES[i]
 		e.round_trip = _referee.latency * 2.0
 		add_child(e)
 		_ends.append(e)
