@@ -193,6 +193,19 @@ final art, music.
 - Local testing only (Docker on the dev Mac): no online hosting, no paid services.
 - Still no props or new kite models.
 
+## Story, festivals and audio
+
+- **A, plan (done):** `docs/story-festivals-audio.md`:
+  - five story chapters on the rooftop, each a real step (the walk, the gear check, the wind
+    and the tail, the launch and a first fight, landing and pack-up), and the dialogue
+    format;
+  - the festival calendar (Pohela Boishakh 14-20 April, the Winter Kite Festival 15
+    December to 15 January, from the PC's date; `--date` for tests);
+  - five festival kites (Classic shape, their handling table waiting for the owner);
+  - festival skies and a sky full of kites (no props);
+  - audio candidates: Bombay Summer (CC BY 4.0) and BigSoundBank ambiences (CC0).
+- No Bangla voice unless the owner says yes. No props, new kite models or online features.
+
 ## Look (art direction)
 
 `docs/art-direction.md` sets the look: late afternoon, hazy, warm sun against cool shadows, and
