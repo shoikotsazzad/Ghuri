@@ -17,6 +17,7 @@ Every third-party asset shipped with the game, with its source and licence.
 | Brick texture (brick buildings) | assets/textures/bricks105_*.jpg | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/a/Bricks105 |
 | Metal sheet texture (tin roofs) | assets/textures/corrugatedsteel005_*.jpg | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/a/CorrugatedSteel005 |
 | Sky: Hilly Terrain 01 (Pure Sky), 2K HDR | assets/sky/hilly_terrain_01_puresky_2k.hdr | Poly Haven (Dimitrios Savva, Jarod Guest) | CC0 1.0 | https://polyhaven.com/a/hilly_terrain_01_puresky |
+| Nakama Godot client (online play) | addons/com.heroiclabs.nakama/ | Heroic Labs | Apache 2.0 (addons/com.heroiclabs.nakama/LICENSE) | https://github.com/heroiclabs/nakama-godot (commit 6dc7b39) |
 
 Foliage textures in `assets/textures/foliage/` are original, painted from simple shapes by
 `tools/textures/make_foliage.py` (no photos, no third-party art). Trees, palms and bamboo are

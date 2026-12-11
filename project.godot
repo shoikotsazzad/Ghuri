@@ -22,6 +22,8 @@ config/icon="res://icon.svg"
 Game="*res://src/core/game.gd"
 Profile="*res://src/core/profile.gd"
 UiFx="*res://src/ui/ui_fx.gd"
+Nakama="*res://addons/com.heroiclabs.nakama/Nakama.gd"
+Online="*res://src/online/online.gd"
 
 [display]
 

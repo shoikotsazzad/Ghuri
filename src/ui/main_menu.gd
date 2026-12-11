@@ -1,6 +1,6 @@
 extends Control
-## Main menu: start a match (single player or two players on one PC, then where to fly), open
-## the kite shop, see your profile, change settings, quit. Menu code only: it talks to Game
+## Main menu: start a match (single player or two players on one PC, then where to fly; or online
+## with friends), open the kite shop, see your profile, change settings, quit. Menu code only: it talks to Game
 ## (scene flow) and Profile (progress and settings), never to the match.
 
 @onready var _start: Button = %StartButton
@@ -19,6 +19,7 @@ func _ready() -> void:
 	%TwoPlayerButton.pressed.connect(_open_locations.bind(true, false))
 	%SingleCard.pressed.connect(_open_locations.bind(false, true))
 	%TwoCard.pressed.connect(_open_locations.bind(true, true))
+	%OnlineCard.pressed.connect(Game.open_online)
 	%ShopButton.pressed.connect(Game.open_kite_select.bind(false))
 	%ProfileButton.pressed.connect(_open_profile)
 	%SettingsButton.pressed.connect(_open_settings)
@@ -71,9 +72,13 @@ func _refresh() -> void:
 	%SinglePreview.kite = k
 	%TwoPreviewOne.kite = k
 	%TwoPreviewTwo.kite = Profile.player(1).selected_kite()
+	%OnlinePreviewOne.kite = k
+	# A friend's kite: the next one in the shop, in its second colours.
+	var kites := Profile.KITES.kites
+	%OnlinePreviewTwo.kite = kites[(kites.find(k) + 1) % kites.size()] if not kites.is_empty() else k
 
 
-## Single player or two players (local).
+## Single player, two players (local) or online with friends.
 func _open_mode() -> void:
 	_open(%ModeCenter, %SingleCard)
 

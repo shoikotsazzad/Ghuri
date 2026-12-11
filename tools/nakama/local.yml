@@ -1,0 +1,14 @@
+# Nakama settings for local testing (docker-compose.yml mounts this file).
+name: ghuri-local
+logger:
+  level: "INFO"
+session:
+  token_expiry_sec: 7200            # 2 hours; the game refreshes it with the refresh token
+  refresh_token_expiry_sec: 1209600 # 14 days: "stay logged in"
+socket:
+  server_key: "defaultkey"          # must match tuning/online.tres
+runtime:
+  http_key: "defaulthttpkey"
+console:
+  username: "admin"
+  password: "ghuri-local-admin"

@@ -535,6 +535,22 @@ func _controls(t: Theme) -> void:
 	t.set_color(&"font_pressed_color", &"CheckButton", CREAM)
 	t.set_color(&"font_hover_pressed_color", &"CheckButton", Color.WHITE)
 	t.set_color(&"font_focus_color", &"CheckButton", CREAM)
+	# Text field (LineEdit: the online login, adding a friend): a dark inset box with cut
+	# corners; focus draws a teal outline over it.
+	var field := _box(SLATE_DARK, 6, Color(CREAM, 0.2), 1, 0.4, 6, 0.0, 0, Vector4(14, 10, 14, 10))
+	t.set_stylebox(&"normal", &"LineEdit", field)
+	t.set_stylebox(&"read_only", &"LineEdit", _box(Color(SLATE_DARK, 0.6), 6, Color(CREAM, 0.1), 1, 0.3, 6,
+		0.0, 0, Vector4(14, 10, 14, 10)))
+	t.set_stylebox(&"focus", &"LineEdit", _focus_ring(6, 0.0, false))
+	t.set_font(&"font", &"LineEdit", roboto)
+	t.set_font_size(&"font_size", &"LineEdit", SIZE.body)
+	t.set_color(&"font_color", &"LineEdit", CREAM)
+	t.set_color(&"font_placeholder_color", &"LineEdit", Color(CREAM, 0.38))
+	t.set_color(&"font_uneditable_color", &"LineEdit", Color(CREAM, 0.5))
+	t.set_color(&"caret_color", &"LineEdit", TEAL_LIGHT)
+	t.set_color(&"selection_color", &"LineEdit", Color(TEAL, 0.35))
+	t.set_color(&"font_selected_color", &"LineEdit", Color.WHITE)
+	t.set_constant(&"minimum_character_width", &"LineEdit", 8)
 
 
 func _hud(t: Theme) -> void:

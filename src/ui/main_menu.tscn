@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://src/ui/level_ring.gd" id="15_ring"]
 [ext_resource type="Script" path="res://src/ui/match_chart.gd" id="16_chart"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/two_players.png" id="17_gamepad"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/online.png" id="18_online"]
 
 [node name="MainMenu" type="Control"]
 texture_filter = 4
@@ -514,6 +515,85 @@ custom_minimum_size = Vector2(380, 0)
 layout_mode = 2
 theme_type_variation = &"DimLabel"
 text = "Two flyers on one screen: one keyboard between you, or two gamepads. Each player earns their own XP."
+autowrap_mode = 3
+
+[node name="OnlineCard" type="Button" parent="ModeCenter/ModePanel/Col/Cards"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 330)
+layout_mode = 2
+theme_type_variation = &"CardButton"
+
+[node name="Margin" type="MarginContainer" parent="ModeCenter/ModePanel/Col/Cards/OnlineCard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="Col" type="VBoxContainer" parent="ModeCenter/ModePanel/Col/Cards/OnlineCard/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Art" type="PanelContainer" parent="ModeCenter/ModePanel/Col/Cards/OnlineCard/Margin/Col"]
+custom_minimum_size = Vector2(0, 180)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"InsetPanel"
+
+[node name="Row" type="HBoxContainer" parent="ModeCenter/ModePanel/Col/Cards/OnlineCard/Margin/Col/Art"]
+layout_mode = 2
+mouse_filter = 2
+alignment = 1
+theme_override_constants/separation = 6
+
+[node name="OnlinePreviewOne" type="SubViewportContainer" parent="ModeCenter/ModePanel/Col/Cards/OnlineCard/Margin/Col/Art/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 130)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+stretch = true
+script = ExtResource("4_preview")
+second_colours = false
+bob = false
+
+[node name="Globe" type="TextureRect" parent="ModeCenter/ModePanel/Col/Cards/OnlineCard/Margin/Col/Art/Row"]
+custom_minimum_size = Vector2(58, 58)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("18_online")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="OnlinePreviewTwo" type="SubViewportContainer" parent="ModeCenter/ModePanel/Col/Cards/OnlineCard/Margin/Col/Art/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 130)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+stretch = true
+script = ExtResource("4_preview")
+second_colours = true
+bob = false
+
+[node name="Name" type="Label" parent="ModeCenter/ModePanel/Col/Cards/OnlineCard/Margin/Col"]
+layout_mode = 2
+theme_type_variation = &"CardTitleLabel"
+text = "Online with Friends"
+
+[node name="About" type="Label" parent="ModeCenter/ModePanel/Col/Cards/OnlineCard/Margin/Col"]
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Log in, add friends by username and fly against them over the internet. Your XP is saved to your account."
 autowrap_mode = 3
 
 [node name="BackRow" type="HBoxContainer" parent="ModeCenter/ModePanel/Col"]

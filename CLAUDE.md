@@ -43,6 +43,7 @@ assets/                Shipped assets only
                        textures, location thumbnails
   CREDITS.md           Third-party asset licences
 reference/             Mood/shape references (git-ignored, Godot-ignored). INDEX.md lists them
+addons/                Third-party Godot add-ons: the Nakama client (Apache 2.0, see its VERSION.md)
 tuning/                All tuning values as .tres resources (edit these in the Inspector)
 src/
   core/                Game autoload (scene flow, command-line flags), Profile autoload
@@ -65,15 +66,20 @@ src/
   combat/              CutManager: line contact, hooking, sawing damage, cuts, sparks
   match/               Match scene: timer, score, respawns, camera rig, the walk to the spot;
                        LocalMatch (two players on one PC)
+  online/              Online autoload (Nakama login and session, friends, invites, the match
+                       socket, pings) and NetProtocol (op and notification codes)
   ui/                  Main menu, kite shop, two-player setup, gear check, pause menu, result screen,
                        HUD, the theme, the UiFx autoload (button motion, sounds, screen wipes) and widgets drawn
                        in code (title, level ring, tier frame, segment bar, status chip...)
+  ui/online/           The online screen: login, friends, invites, the waiting screen
 tests/                 Headless simulation tests (run_tests.sh)
 tools/                 One-off editor scripts (e.g. writing the Input Map)
   blender/             Blender Python that builds the characters; outfit texture painter
   textures/            Painters for the foliage cards and the noise texture
   ui/                  Theme generator (make_theme.gd), icon painter (make_icons.py) and the
                        toggle/slider texture painter
+  nakama/              The local Nakama server (Docker Compose), its settings and Lua modules
+                       (invites, the match referee); README.md says how to run and test it
 ```
 
 ## Phase 1 scope (current sprint)
@@ -154,6 +160,20 @@ final art, music.
   handler in Lua is the referee (phases, clock, score, XP). The doc lists the synced data and
   rates, the lag plan, and the client version (nakama-godot `master` at `6dc7b39`, checked on
   Godot 4.7.2).
+- **B, accounts and friends (done; the server test waits for Docker Desktop):**
+  - `tools/nakama/`: Postgres and Nakama 3.42.0 in Docker Compose, bound to 127.0.0.1, with the
+    Lua modules (`invite_friend` and `decline_invite` RPCs, the `ghuri_match` handler).
+  - `Online` autoload (`src/online/online.gd`, settings in `tuning/online.tres`): email login and
+    sign-up, "stay logged in" (the session in `user://online.cfg`, refreshed with the refresh
+    token), friends (add by username, accept, decline, cancel, remove; online status follows
+    the friends' presence), invites (notifications 101 and 102), joining a match, pings and the
+    server clock offset.
+  - The online screen (`src/ui/online/online_menu.tscn`, "Online with Friends" in the mode
+    select): log in or make an account; the friends list with Join Friend for online friends;
+    where invites fly (rooftop or field); invites with Join and No; a waiting screen that ends
+    when the friend is in (the match loads), says no, the invite runs out, or the link drops.
+    Menu code only: it talks to `Online` and `Game`, never to a match.
+  - Test accounts (`--online-login=NAME`) and `--online-login` runs never save the profile.
 - Local testing only (Docker on the dev Mac): no online hosting, no paid services.
 - Still no props or new kite models.
 
@@ -301,10 +321,13 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   rooftop or the field) → the walk to the spot → the gear check → match → result screen → Play
   Again (one click), or Change Kite → "Fly with this kite" (two clicks). Kite Shop, Profile and
   Settings open from the main menu. `Game` does every scene change (`start_match`,
-  `restart_match`, `go_to_menu`, `open_kite_select`, `open_local_setup`, `start_local_match`).
-- **Two players:** Start Game opens a mode select (Single Player, Two Players (local), Back).
-  The Two Players button under Start Game skips it. Then pick the place → the two-player setup →
-  both gear checks → match → result screen.
+  `restart_match`, `go_to_menu`, `open_kite_select`, `open_local_setup`, `start_local_match`,
+  `open_online`, `start_online_match`).
+- **Two players:** Start Game opens a mode select (Single Player, Two Players (local), Online
+  with Friends, Back). The Two Players button under Start Game skips it. Then pick the place →
+  the two-player setup → both gear checks → match → result screen.
+- **Online:** Online with Friends opens the online screen (log in, friends, Join Friend, the
+  waiting screen; see Sprint 6).
 - **Before the match** (`Game.next_prep`, taken by the match with `Game.take_prep()`):
   - From the menu: the walk, then the gear check (FULL). "Skip the walk" in Settings leaves
     just the gear check.
@@ -620,6 +643,13 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 /Applications/Godot.app/Contents/MacOS/Godot --path . -- --menu-panel=mode
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/local_setup.tscn -- --location=field --dev-press=p1_pull@2.2,p2_pull@2.6,p1_pull@7.5,p1_pull@7.9,p2_pull@8.1,p1_pull@8.3,p2_pull@8.5,p1_pull@8.7,p2_pull@8.9,p1_pull@9.1
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/local_match.tscn -- --location=rooftop --autopilot --match-seconds=30
+# Online: start the local server (Docker Desktop running; see tools/nakama/README.md), then two
+# windows logged in as test accounts (device logins, nothing saved). --online-demo shows the
+# online screen with sample friends and no server; --online-view=login|waiting opens that view
+(cd tools/nakama && docker compose up -d)
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/online/online_menu.tscn -- --online-login=test1
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/online/online_menu.tscn -- --online-login=test2
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/online/online_menu.tscn -- --online-demo
 # Rebuild the UI theme after changing tools/ui/make_theme.gd (and the icons, toggle/slider
 # textures; new icons need mipmaps on in their .import files)
 python3 tools/ui/make_icons.py

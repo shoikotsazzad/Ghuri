@@ -423,6 +423,31 @@ def reel_in(g):
     g.poly([(0.6, 0.56), (0.26, 0.5), (0.52, 0.24)])
 
 
+def online(g):
+    # A globe: the outline, a meridian, the equator and two parallels.
+    g.ring(0.5, 0.5, 0.4, 0.075)
+    g.d.ellipse([g.p(0.34, 0.11), g.p(0.66, 0.89)], outline=255, width=g.w(0.065))
+    g.line([(0.12, 0.5), (0.88, 0.5)], 0.065, round_caps=False)
+    g.line([(0.2, 0.3), (0.8, 0.3)], 0.055, round_caps=False)
+    g.line([(0.2, 0.7), (0.8, 0.7)], 0.055, round_caps=False)
+
+
+def add_friend(g):
+    # A person with a plus beside them.
+    g.circle(0.38, 0.33, 0.17)
+    g.d.ellipse([g.p(0.06, 0.57), g.p(0.7, 1.15)], fill=255)
+    g.rect(0.0, 0.9, 1.0, 1.0, on=False)
+    g.line([(0.82, 0.22), (0.82, 0.58)], 0.1)
+    g.line([(0.64, 0.4), (1.0 - 0.04, 0.4)], 0.1)
+
+
+def signal(g):
+    # Connection strength: four rising bars.
+    for i in range(4):
+        x0 = 0.1 + i * 0.215
+        g.rect(x0, 0.72 - i * 0.18, x0 + 0.15, 0.9, 0.03)
+
+
 GLYPHS = {
     "play": play, "back": back, "home": home, "quit": quit_, "exit": exit_, "settings": settings,
     "profile": profile, "shop": shop, "restart": restart, "pause": pause, "trophy": trophy, "star": star,
@@ -431,7 +456,7 @@ GLYPHS = {
     "kite": kite, "spool": spool, "wind": wind, "hooked": hooked, "cut": cut, "helper": helper,
     "ratchet": ratchet, "tail": tail, "bridle": bridle, "line": line_, "clock": clock,
     "two_players": two_players, "rooftop": rooftop, "field": field, "xp": xp, "flame": flame, "eye": eye,
-    "let_out": let_out, "reel_in": reel_in,
+    "let_out": let_out, "reel_in": reel_in, "online": online, "add_friend": add_friend, "signal": signal,
 }
 
 

@@ -28,6 +28,10 @@ extends Node
 ##   --dev-press=pull@12,p2_pull@12.5  dev: press (and let go of) input actions at these times
 ##                              (seconds since start), as real input events: drives menus and
 ##                              the gear check for screenshots and tests
+##   --online-login=NAME        dev: log in at start as test account NAME (a device login; makes
+##                              it on the local server the first time). Nothing is saved
+##   --online-demo              dev: the online screen with sample friends and an invite, no server
+##   --online-view=login|waiting  dev: open the online screen on this view (screenshots)
 
 const MENU_SCENE := "res://src/ui/main_menu.tscn"
 const KITE_SELECT_SCENE := "res://src/ui/kite_select.tscn"
@@ -35,6 +39,8 @@ const MATCH_SCENE := "res://src/match/match.tscn"
 ## Local two-player: the setup screen (both players pick kites) and the match.
 const LOCAL_SETUP_SCENE := "res://src/ui/local_setup.tscn"
 const LOCAL_MATCH_SCENE := "res://src/match/local_match.tscn"
+const ONLINE_MENU_SCENE := "res://src/ui/online/online_menu.tscn"
+const ONLINE_MATCH_SCENE := "res://src/match/online_match.tscn"
 const KITES: KiteCatalog = preload("res://tuning/kites.tres")
 const LOCATIONS := {
 	"rooftop": {"name": "Rooftop", "title": "Town Rooftop", "scene": "res://src/world/locations/rooftop_town.tscn"},
@@ -214,6 +220,24 @@ func start_local_match(location_id: String, prep := Prep.GEAR) -> void:
 		selected_location = location_id
 	next_prep = prep
 	_change_scene(LOCAL_MATCH_SCENE)
+
+
+## Online play with friends: the login, friends and waiting screen.
+func open_online() -> void:
+	_change_scene(ONLINE_MENU_SCENE)
+
+
+## An online match with the friend in Online.current_match (both are in). Both check their
+## gear at the spot first; there is no walk online. False if this build has no online match.
+func start_online_match() -> bool:
+	if not ResourceLoader.exists(ONLINE_MATCH_SCENE):
+		return false
+	var location := String(Online.current_match.get("location", ""))
+	if LOCATIONS.has(location):
+		selected_location = location
+	next_prep = Prep.GEAR
+	_change_scene(ONLINE_MATCH_SCENE)
+	return true
 
 
 ## The same match again, straight to the launch (no walk, no gear check).
