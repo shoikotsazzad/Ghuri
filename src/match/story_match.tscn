@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/match/match.tscn" id="1_base"]
+[ext_resource type="Script" path="res://src/story/story_match.gd" id="2_story"]
+[ext_resource type="Resource" path="res://tuning/match_story.tres" id="3_rules"]
+[ext_resource type="Script" path="res://src/ui/story/story_ui.gd" id="4_ui"]
+
+[node name="Match" instance=ExtResource("1_base")]
+script = ExtResource("2_story")
+settings = ExtResource("3_rules")
+
+[node name="StoryUi" type="CanvasLayer" parent="."]
+script = ExtResource("4_ui")

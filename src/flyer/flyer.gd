@@ -81,6 +81,10 @@ var controls_enabled := true
 var handling := 1.0
 ## Use a helper for launches. Starts from launch_settings.helper_launch; toggle_helper() flips it.
 var use_helper := false
+## A landing aid (the story's first landing): while reeling in with no steering, the nose is
+## kept up as in the pack-up, so the kite glides down to the hand instead of swinging into
+## the roof.
+var landing_aid := false
 ## The spool this flyer brought (set by the match). Its manja sharpness and ratchet apply.
 var spool_type: SpoolType:
 	set(v):
@@ -427,6 +431,8 @@ func _physics_process(delta: float) -> void:
 		if _pack_wait <= 0.0:
 			# Bring it in: wind the line.
 			in_reel = true
+	elif landing_aid and in_reel and absf(in_steer) < 0.15:
+		in_steer = _nose_up_steer()
 	var pressed := in_pull and not _prev_pull
 	var released := _prev_pull and not in_pull
 	_prev_pull = in_pull

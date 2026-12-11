@@ -14,6 +14,9 @@ var settings: PrepSettings
 var points := PackedVector3Array()
 ## A door to open at the start (optional): it swings out on the edge away from the spot.
 var door: Node3D
+## The story's walk: the flyer only walks while their pull is held (the turn at the spot
+## still happens by itself).
+var hold_to_walk := false
 var done := false
 
 var _index := 1
@@ -72,7 +75,8 @@ func _physics_process(delta: float) -> void:
 		_wait -= delta
 		return
 	if _index < points.size():
-		_walk(delta)
+		if not hold_to_walk or flyer.pull:
+			_walk(delta)
 	elif _face < 0.0:
 		_face = 0.0
 		_face_from = flyer.global_basis.orthonormalized()

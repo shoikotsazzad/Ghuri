@@ -18,6 +18,8 @@
 [ext_resource type="Script" path="res://src/ui/match_chart.gd" id="16_chart"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/two_players.png" id="17_gamepad"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/online.png" id="18_online"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/home.png" id="40_home"]
+[ext_resource type="Script" path="res://src/ui/story/story_panel.gd" id="41_story"]
 
 [node name="MainMenu" type="Control"]
 texture_filter = 4
@@ -124,6 +126,15 @@ size_flags_horizontal = 0
 theme_type_variation = &"PrimaryButton"
 text = "Start Game"
 icon = ExtResource("6_play")
+alignment = 0
+
+[node name="StoryButton" type="Button" parent="Menu"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 60)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Story"
+icon = ExtResource("40_home")
 alignment = 0
 
 [node name="TwoPlayerButton" type="Button" parent="Menu"]
@@ -873,7 +884,7 @@ theme_override_constants/separation = 22
 [node name="Ask" type="Label" parent="SettingsCenter/SettingsPanel/Col/ResetRow/ResetConfirm"]
 layout_mode = 2
 theme_type_variation = &"DimLabel"
-text = "Erase all XP and stats (both players)?"
+text = "Erase all XP, stats and story progress?"
 
 [node name="ResetYes" type="Button" parent="SettingsCenter/SettingsPanel/Col/ResetRow/ResetConfirm"]
 unique_name_in_owner = true
@@ -894,3 +905,19 @@ size_flags_horizontal = 0
 theme_type_variation = &"QuietButton"
 text = "Back"
 icon = ExtResource("11_back")
+
+[node name="StoryCenter" type="CenterContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="StoryPanel" type="PanelContainer" parent="StoryCenter"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("41_story")

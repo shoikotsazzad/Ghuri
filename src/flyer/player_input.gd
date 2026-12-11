@@ -19,6 +19,14 @@ func _ready() -> void:
 	process_physics_priority = -10
 
 
+## The pull key held right now isn't a pull until it is let go (a press that closed a story
+## line or a menu).
+func hold_off() -> void:
+	if Input.is_action_pressed(prefix + "pull"):
+		_hold_off = true
+		flyer.pull = false
+
+
 func _physics_process(_delta: float) -> void:
 	var held := Input.is_action_pressed(prefix + "pull")
 	if flyer.controls_enabled and not _was_enabled and held:

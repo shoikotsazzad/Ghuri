@@ -4,8 +4,10 @@ extends CanvasLayer
 ## walk), then the gear check. Each player gets a panel with five items: kite assembled,
 ## bridle attached, line tied, tail matched to the wind and spool loaded. Their pull key ticks
 ## the next item (or click an item); with every item ticked they are ready, and when every
-## player is ready the match launches (Match.begin_launch). Menu code only: it reads the
-## match it belongs to and calls begin_launch and skip_walk; the match never calls it.
+## player is ready the match launches (Match.begin_launch). The story (StoryMatch) says which
+## item may be ticked now, ticks items for you (gear_given) and holds Start until its lesson
+## is done. Menu code only: it reads the match it belongs to and calls begin_launch,
+## skip_walk and gear_ticked; the match never calls it.
 
 ## Seconds between the last player getting ready and the launch (two players).
 @export var launch_delay := 0.7
@@ -20,7 +22,8 @@ const TITLES := {
 
 var game: Match
 ## One entry per player: the Match's human_players() entry plus "checks" (item id -> bool),
-## "ticks" (item id -> CheckTick), "rows", "ready_button", "panel", "ready".
+## "ticks" (item id -> CheckTick), "rows", "details" (item id -> Label), "ready_button",
+## "panel", "ready" and "could_start" (Match.can_start_gear() when last looked).
 var _players: Array[Dictionary] = []
 var _root: Control
 var _caption: Control
@@ -60,7 +63,8 @@ func _on_prep_changed(stage: Match.Prep) -> void:
 	_root.visible = true
 	_root.modulate.a = 1.0
 	if stage == Match.Prep.WALK:
-		_show_caption()
+		if game.can_skip_walk():  # the story's walk has its own task instead
+			_show_caption()
 	else:
 		if _caption:
 			var tw := create_tween()
@@ -115,7 +119,9 @@ func _show_panels() -> void:
 		entry["checks"] = {}
 		entry["ticks"] = {}
 		entry["rows"] = {}
+		entry["details"] = {}
 		entry["ready"] = false
+		entry["could_start"] = game.can_start_gear()
 		_players.append(entry)
 	if _players.is_empty():
 		game.begin_launch()
@@ -150,7 +156,8 @@ func _show_panels() -> void:
 
 func _grow_from_edge(panel: Control, left: bool) -> void:
 	panel.pivot_offset = Vector2(0.0 if left else panel.size.x, panel.size.y * 0.5)
-	var tw := create_tween().set_parallel()
+	# Also while a story line holds the game (Uncle talks about the items on it).
+	var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel()
 	tw.tween_property(panel, "modulate:a", 1.0, slide_seconds)
 	tw.tween_property(panel, "scale", Vector2.ONE, slide_seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -296,7 +303,7 @@ func _build_row(i: int, id: String) -> Control:
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var d := Label.new()
 	d.theme_type_variation = &"DimLabel"
-	d.text = _detail(p, id)
+	d.text = _detail(i, id)
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	v.add_child(t)
@@ -304,14 +311,23 @@ func _build_row(i: int, id: String) -> Control:
 	h.add_child(v)
 	margin.add_child(h)
 	row.add_child(margin)
-	p["checks"][id] = false
+	# An item already done (the story's chapter 3 starts with four ticked) starts ticked.
+	var given := game.gear_given(i, id)
+	tick.checked = given
+	p["checks"][id] = given
 	p["ticks"][id] = tick
 	p["rows"][id] = row
+	p["details"][id] = d
 	return row
 
 
-## What each item checks, for this player's kite, line, spool and today's wind.
-func _detail(p: Dictionary, id: String) -> String:
+## What each item checks, for this player's kite, line, spool and today's wind (the match
+## may say otherwise: Match.gear_detail).
+func _detail(i: int, id: String) -> String:
+	return game.gear_detail(i, id, _own_detail(_players[i], id))
+
+
+func _own_detail(p: Dictionary, id: String) -> String:
 	var flyer: Flyer = p["flyer"]
 	var kite: KiteType = p.get("kite")
 	var spool: SpoolType = p.get("spool")
@@ -349,15 +365,20 @@ func _wind_text() -> String:
 
 func _toggle(i: int, id: String) -> void:
 	var p := _players[i]
-	if bool(p["ready"]) or _launching:
+	if bool(p["ready"]) or _launching or not game.can_tick_gear(i, id):
 		return
 	_set_check(i, id, not bool(p["checks"][id]))
 
 
-func _set_check(i: int, id: String, on: bool) -> void:
+## Tick (or untick) an item. `by_player`: the player ticked it (the match is told); false when
+## the match gave it (Match.gear_given).
+func _set_check(i: int, id: String, on: bool, by_player := true) -> void:
 	var p := _players[i]
 	p["checks"][id] = on
 	(p["ticks"][id] as CheckTick).checked = on
+	if on and by_player:
+		game.gear_ticked(i, id)
+	(p["details"][id] as Label).text = _detail(i, id)
 	if on:
 		UiFx.tick()
 		var row: Control = p["rows"][id]
@@ -380,7 +401,7 @@ func _refresh(i: int) -> void:
 	var go: Button = p.get("ready_button")
 	if go == null:
 		return
-	var done := _all_checked(i)
+	var done := _all_checked(i) and game.can_start_gear()
 	var two := _players.size() > 1
 	if two:
 		go.disabled = not done
@@ -397,7 +418,7 @@ func _refresh(i: int) -> void:
 
 
 func _on_ready_pressed(i: int) -> void:
-	if not _all_checked(i) or _launching:
+	if not _all_checked(i) or _launching or not game.can_start_gear():
 		return
 	var p := _players[i]
 	if _players.size() > 1:
@@ -425,6 +446,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if game == null or game.phase != Match.Phase.PREP or get_tree().paused:
 		return
 	if game.prep == Match.Prep.WALK:
+		if not game.can_skip_walk():
+			return
 		for i in maxi(_count_players(), 1):
 			if event.is_action_pressed(_prefix_of(i) + "pull"):
 				game.skip_walk()
@@ -437,12 +460,29 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if _launching:
 			return
+		# The next item not yet ticked that may be ticked now (the story allows one at a time).
 		for id: String in ITEMS:
-			if not bool(_players[i]["checks"][id]):
+			if not bool(_players[i]["checks"][id]) and game.can_tick_gear(i, id):
 				_set_check(i, id, true)
 				return
-		_on_ready_pressed(i)
+		if _all_checked(i):
+			_on_ready_pressed(i)
 		return
+
+
+## Items the match has done for a player tick themselves, and Start follows whether the
+## match lets it be pressed yet.
+func _process(_delta: float) -> void:
+	if game == null or _panels == null or game.phase != Match.Phase.PREP:
+		return
+	for i in _players.size():
+		for id: String in ITEMS:
+			if not bool(_players[i]["checks"][id]) and game.gear_given(i, id):
+				_set_check(i, id, true, false)
+		var can := game.can_start_gear()
+		if can != bool(_players[i]["could_start"]):
+			_players[i]["could_start"] = can
+			_refresh(i)
 
 
 func _count_players() -> int:

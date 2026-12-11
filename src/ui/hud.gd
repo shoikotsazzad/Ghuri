@@ -128,6 +128,8 @@ func setup(m: Match) -> void:
 	m.player.nosedive_started.connect(_on_nosedive)
 	player_score.add_theme_color_override("font_color", player_color)
 	rival_score.add_theme_color_override("font_color", rival_color)
+	# The story has no clock: one cut ends its fight.
+	clock.visible = not m.is_story()
 	# Each card's kite icon wears that flyer's paper colours (the chosen kite for you).
 	player_icon.body_color = m.player.kite_body_color
 	player_icon.top_color = m.player.kite_top_color
@@ -231,12 +233,15 @@ func _on_phase_changed(phase: Match.Phase) -> void:
 		return
 	match phase:
 		Match.Phase.LAUNCH:
+			if game.is_story():
+				return  # the story teaches the launch in its own words
 			_show_banner("LAUNCH!", "Wind at your back: hold %s to lift the kite, release to let it go" % _keys("pull", 1),
 				accent_color, banner_seconds * 1.6)
 			_show_hints()
 		Match.Phase.PLAYING:
 			_show_banner("FIGHT!", "Cross their line, then pull to cut", accent_color, banner_seconds)
-			_show_hints()
+			if not game.is_story():
+				_show_hints()
 		Match.Phase.FINISHED:
 			var title := "DRAW"
 			var c := text_color
@@ -656,6 +661,8 @@ func _status_text(p: Flyer, prefix := "") -> String:
 			Flyer.KiteState.FLYING:
 				return "Landing your kite..."
 		return "Winding the line onto the spool..."
+	if not p.controls_enabled:
+		return ""  # the story holds the controls while Uncle talks
 	var wait := game.respawn_in(p)
 	if wait > 0.0:
 		return "New kite in %d..." % ceili(wait)
@@ -689,6 +696,8 @@ func _rival_status() -> Array:
 		return ["Packed up", "check"] if game.rival.kite_state == Flyer.KiteState.PACKED else ["Packing up", "reel_in"]
 	if game.phase == Match.Phase.COUNTDOWN:
 		return ["Getting ready", "clock"]
+	if not game.is_online() and game.rival.get_node_or_null("AIPilot") == null:
+		return ["Watching", "eye"]  # the story's rival before he joins in
 	if not game.rival.has_kite_in_air():
 		var wait := game.respawn_in(game.rival)
 		if wait > 0.0:

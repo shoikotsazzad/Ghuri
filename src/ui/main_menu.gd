@@ -1,10 +1,11 @@
 extends Control
 ## Main menu: start a match (single player or two players on one PC, then where to fly; or online
-## with friends), open the kite shop, see your profile, change settings, quit. Menu code only: it talks to Game
-## (scene flow) and Profile (progress and settings), never to the match.
+## with friends), play the story (its chapter list), open the kite shop, see your profile, change
+## settings, quit. Menu code only: it talks to Game (scene flow) and Profile (progress and
+## settings), never to the match.
 
 @onready var _start: Button = %StartButton
-@onready var _panels: Array[Control] = [%ModeCenter, %StartCenter, %ProfileCenter, %SettingsCenter]
+@onready var _panels: Array[Control] = [%ModeCenter, %StartCenter, %ProfileCenter, %SettingsCenter, %StoryCenter]
 
 ## The button that opened the current panel (focus goes back to it on close).
 var _opener: Control
@@ -16,6 +17,8 @@ var _from_mode := false
 
 func _ready() -> void:
 	_start.pressed.connect(_open_mode)
+	%StoryButton.pressed.connect(_open_story)
+	(%StoryPanel as StoryPanel).back_pressed.connect(_back)
 	%TwoPlayerButton.pressed.connect(_open_locations.bind(true, false))
 	%SingleCard.pressed.connect(_open_locations.bind(false, true))
 	%TwoCard.pressed.connect(_open_locations.bind(true, true))
@@ -47,7 +50,12 @@ func _ready() -> void:
 	_start.grab_focus()
 	# Back online if the link dropped (matches waiting for the account then sync).
 	Online.reconnect.call_deferred()
-	match String(Game.flags.get("menu-panel", "")):  # dev: screenshots of each panel
+	# The panel asked for (the chapter list after the story), or a dev flag's (screenshots).
+	var panel := Game.menu_panel if Game.menu_panel != "" else String(Game.flags.get("menu-panel", ""))
+	Game.menu_panel = ""
+	match panel:
+		"story":
+			_open_story()
 		"start":
 			_open_locations(false, false)
 		"mode":
@@ -78,6 +86,13 @@ func _refresh() -> void:
 	# A friend's kite: the next one in the shop, in its second colours.
 	var kites := Profile.KITES.kites
 	%OnlinePreviewTwo.kite = kites[(kites.find(k) + 1) % kites.size()] if not kites.is_empty() else k
+
+
+## The story's chapter list (focus on the next chapter to play).
+func _open_story() -> void:
+	var panel := %StoryPanel as StoryPanel
+	panel.refresh()
+	_open(%StoryCenter, panel.focus_target())
 
 
 ## Single player, two players (local) or online with friends.

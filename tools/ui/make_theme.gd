@@ -97,6 +97,7 @@ func _initialize() -> void:
 	_bars(t)
 	_controls(t)
 	_hud(t)
+	_story(t)
 	_widgets(t)
 	var err := ResourceSaver.save(t, OUT)
 	print("[make_theme] saved ", OUT, " -> ", error_string(err))
@@ -632,6 +633,33 @@ func _hud(t: Theme) -> void:
 	t.set_font(&"font", &"ChipLabel", caption_font)
 	t.set_font_size(&"font_size", &"ChipLabel", SIZE.caption)
 	t.set_color(&"font_color", &"ChipLabel", CREAM)
+
+
+## The story: the dialogue box (who speaks, in their own colour, and the line), the task plate
+## under the scoreboard and the chapter cards (on the BannerPlate band).
+func _story(t: Theme) -> void:
+	t.set_type_variation(&"DialoguePanel", &"PanelContainer")
+	var box := _box(Color(SLATE_DARK, 0.93), 20, Color(SUN_GOLD, 0.55), 1, 0.35, 10, 0.4, 16,
+		Vector4(28, 14, 28, 16), 0.05)
+	var rule := _line(SUN_GOLD, 0, 20)
+	rule.border_width_top = 4
+	box.layers.append(rule)
+	t.set_stylebox(&"panel", &"DialoguePanel", box)
+	_label(t, "DialogueSpeaker", bebas, SIZE.card, GOLD_LIGHT, Color(SHADOW, 0.6), 2)
+	# Speaker colours (the player and the rival in their team text colours).
+	t.set_color(&"uncle", &"DialogueSpeaker", GOLD_LIGHT)
+	t.set_color(&"you", &"DialogueSpeaker", Color("e15c6d"))
+	t.set_color(&"little_brother", &"DialogueSpeaker", TEAL_LIGHT)
+	t.set_color(&"rival", &"DialogueSpeaker", Color("a283db"))
+	_label(t, "DialogueText", roboto_medium, SIZE.lead, CREAM, Color(SHADOW, 0.5), 1)
+	t.set_type_variation(&"TaskPlate", &"PanelContainer")
+	t.set_stylebox(&"panel", &"TaskPlate", _plate(Color(SLATE_DARK, 0.92), SUN_GOLD, GOLD_LIGHT, 2,
+		Color(SUN_GOLD, 0.3), 14, Vector4(30, 6, 30, 6)))
+	_label(t, "TaskLabel", bebas, SIZE.card, CREAM, Color(SHADOW, 0.7), 2)
+	_label(t, "TaskProgressLabel", bebas, SIZE.card, GOLD_LIGHT, Color(SHADOW, 0.7), 2)
+	_label(t, "ChapterNumber", bebas, SIZE.heading, GOLD_LIGHT, Color(SHADOW, 0.7), 3)
+	_label(t, "ChapterTitle", shrikhand, SIZE.display, CREAM, Color(SHADOW, 0.6), 5, 12)
+	_label(t, "ChapterLine", roboto_medium, SIZE.lead, Color(CREAM, 0.92), Color(SHADOW, 0.6), 2)
 
 
 ## A slanted plate (toasts, warnings): fill, a solid block at the left end in `block`, a

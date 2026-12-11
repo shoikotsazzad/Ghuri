@@ -72,6 +72,9 @@ var fullscreen := false
 var show_hints := true
 ## Skip the walk to the spot before a match (straight to the gear check).
 var skip_walk := false
+## Story chapters finished on this PC, 0 to the number of chapters (the next one opens in the
+## chapter list). This PC's, like the settings: not on the online account.
+var story_done := 0
 
 
 func _ready() -> void:
@@ -375,6 +378,17 @@ func reset_progress(index := -1) -> void:
 	for i in players.size():
 		if index < 0 or index == i:
 			players[i].reset()
+	if index < 0:
+		story_done = 0
+	save_profile()
+	changed.emit()
+
+
+## Story chapter `n` was finished: the next one opens in the chapter list.
+func finish_story_chapter(n: int) -> void:
+	if n <= story_done:
+		return
+	story_done = n
 	save_profile()
 	changed.emit()
 
@@ -438,6 +452,7 @@ func load_profile() -> void:
 	fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
 	show_hints = bool(cfg.get_value("settings", "show_hints", true))
 	skip_walk = bool(cfg.get_value("settings", "skip_walk", false))
+	story_done = int(cfg.get_value("story", "done", 0))
 
 
 func save_profile() -> void:
@@ -454,4 +469,5 @@ func save_profile() -> void:
 	cfg.set_value("settings", "fullscreen", fullscreen)
 	cfg.set_value("settings", "show_hints", show_hints)
 	cfg.set_value("settings", "skip_walk", skip_walk)
+	cfg.set_value("story", "done", story_done)
 	cfg.save(SAVE_PATH)

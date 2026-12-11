@@ -9,6 +9,11 @@ static var current: Wind
 @export var settings: WindSettings
 
 var time := 0.0
+## How firmly the story holds the gusts: 0 = the wind's own gusts, 1 = held at
+## `gust_hold_value` (the story's lull and steady wind; the normal game never sets it).
+var gust_hold := 0.0
+## The gust factor the story holds the wind at: 1 = steady, below 1 = a lull.
+var gust_hold_value := 1.0
 var _noise := FastNoiseLite.new()
 
 
@@ -63,8 +68,10 @@ func mean_direction() -> Vector3:
 	return Vector3(sin(heading), 0.0, -cos(heading))
 
 
+## The wind's strength now against its base speed: 1 = steady, above = a gust, below = a lull.
 func gust_factor() -> float:
-	return 1.0 + settings.gust_strength * 1.6 * _noise.get_noise_2d(time / settings.gust_period, 0.0)
+	var own := 1.0 + settings.gust_strength * 1.6 * _noise.get_noise_2d(time / settings.gust_period, 0.0)
+	return lerpf(own, gust_hold_value, gust_hold) if gust_hold > 0.0 else own
 
 
 func height_factor(y: float) -> float:

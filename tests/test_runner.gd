@@ -52,6 +52,8 @@ func _ready() -> void:
 			await test_local()
 		"online":
 			await test_online()
+		"story":
+			await test_story()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -2187,3 +2189,384 @@ func _online_link_drop() -> void:
 	_check(a.phase == Match.Phase.FINISHED and b.phase == Match.Phase.FINISHED,
 		"online drop: the server noticing the dead link later changes nothing")
 	await _free_pair(pair)
+
+
+# ---------------------------------------------------------------- story
+
+func test_story() -> void:
+	Game.autopilot = false
+	var penalty_before := Profile.player(0).nosedive_penalty
+	var done_before := Profile.story_done
+	Profile.story_done = 0
+	await _story_text()
+	await _story_full_run()
+	await _story_pause_menu()
+	await _story_landing_retry()
+	await _story_safety_valve()
+	_check(Profile.player(0).nosedive_penalty == penalty_before,
+		"story: a nosedive in the story leaves no penalty for the next match")
+	Profile.story_done = done_before
+
+
+func _new_story(chapter: int) -> StoryMatch:
+	Game.story_chapter = chapter
+	var m := (load("res://src/match/story_match.tscn") as PackedScene).instantiate() as StoryMatch
+	add_child(m)
+	await get_tree().physics_frame
+	m.director.stay_at_end = true
+	return m
+
+
+func _end_story(m: StoryMatch) -> void:
+	get_tree().paused = false
+	Input.action_release("pull")
+	Input.action_release("reel")
+	m.queue_free()
+	await get_tree().physics_frame
+
+
+func _story_ui(m: StoryMatch) -> StoryUi:
+	return m.get_node("StoryUi") as StoryUi
+
+
+## Press pull through cards and lines until a task is up or a question is asked (or `seconds`
+## of game time pass, counting paused time).
+func _read_to_task(m: StoryMatch, seconds := 30.0) -> void:
+	var d := m.director
+	var frames := 0
+	while frames < int(seconds * 60.0) and not d.finished:
+		if not d.choices.is_empty() or (d.task != "" and not d.blocking):
+			return
+		if d.blocking:
+			Game.press_action("pull")
+			await _frames(8)
+			frames += 8
+		else:
+			await get_tree().physics_frame
+			frames += 1
+
+
+## Wait (up to `seconds` of game time) until `cond` holds; returns whether it does.
+func _wait_for(cond: Callable, seconds: float) -> bool:
+	var frames := 0
+	while not cond.call() and frames < int(seconds * 60.0):
+		await get_tree().physics_frame
+		frames += 1
+	return cond.call()
+
+
+## Every line, task and option fits where it's shown, every step the chapters use has its
+## words, and every word is English with its keys filled in.
+func _story_text() -> void:
+	var script_data := StoryMatch.SCRIPT
+	var values := {"target_line": "30", "start_line": "40", "wind": "6.5", "tail": "medium tail"}
+	var m: StoryMatch = await _new_story(1)
+	var ui := _story_ui(m)
+	await _frames(2)
+	var box := ui.dialogue_box()
+	var too_long: Array[String] = []
+	var unfilled: Array[String] = []
+	var speakers := ["UNCLE", "YOU", "LITTLE BROTHER", "RIVAL"]
+	var bad_speaker: Array[String] = []
+	var not_english: Array[String] = []
+	var task_font := ui.task_plate().get_theme_font(&"font", &"TaskLabel")
+	var task_size := ui.task_plate().get_theme_font_size(&"font_size", &"TaskLabel")
+	var widest_task := 0.0
+	var count := 0
+	for e: Dictionary in script_data.all_text():
+		var raw := String(e["text"])
+		var where := "ch%d %s" % [e["chapter"], e["step"]]
+		for ch in raw:
+			if ch.unicode_at(0) > 0x7f:
+				not_english.append("%s: '%s'" % [where, raw])
+				break
+		match String(e["kind"]):
+			"line":
+				var parts := StoryScript.split_line(raw)
+				if not speakers.has(parts[0]):
+					bad_speaker.append("%s: '%s'" % [where, raw])
+				var text := StoryUi.format_text(parts[1], values)
+				if text.contains("{"):
+					unfilled.append("%s: '%s'" % [where, text])
+				var rows := box.rows_for(text)
+				if rows > box.max_rows:
+					too_long.append("%s (%d rows): '%s'" % [where, rows, text])
+			"task":
+				var t := StoryUi.format_text(raw, values)
+				if t.contains("{"):
+					unfilled.append("%s: '%s'" % [where, t])
+				# The plate: the task in Bebas plus room for "30 / 30 M" and the icon.
+				var w := task_font.get_string_size(t.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, task_size).x
+				widest_task = maxf(widest_task, w)
+				if w > 1000.0:
+					too_long.append("%s (task, %d px): '%s'" % [where, roundi(w), t])
+		count += 1
+	for l in too_long + unfilled + bad_speaker + not_english:
+		print("    ", l)
+	_check(count > 60, "story text: %d lines, tasks and options checked" % count)
+	_check(too_long.is_empty(), "story text: every line fits the dialogue box in %d rows, every task the plate (%d don't)" % [
+		box.max_rows, too_long.size()])
+	_check(unfilled.is_empty(), "story text: every {key} and {number} is filled in (%d aren't)" % unfilled.size())
+	_check(bad_speaker.is_empty(), "story text: every line has a speaker from the cast (%d don't)" % bad_speaker.size())
+	_check(not_english.is_empty(), "story text: all plain English text, no other script (%d lines aren't)" % not_english.size())
+	# Every step each chapter uses is there, with the words it needs.
+	var missing: Array[String] = []
+	_check(script_data.chapters.size() == StoryDirector.NEEDS.size(), "story text: %d chapters, as the director runs" % script_data.chapters.size())
+	for c in mini(script_data.chapters.size(), StoryDirector.NEEDS.size()):
+		var ch := script_data.chapters[c]
+		if ch.title == "" or ch.tagline == "":
+			missing.append("chapter %d: title or line" % (c + 1))
+		var needs: Dictionary = StoryDirector.NEEDS[c]
+		for id: String in needs:
+			var found: StoryStep = null
+			for st in ch.steps:
+				if st.id == id:
+					found = st
+			if found == null:
+				missing.append("chapter %d: step '%s'" % [c + 1, id])
+				continue
+			for field: String in needs[id]:
+				var v: Variant = found.get(field)
+				if (v is String and v == "") or (v is PackedStringArray and (v as PackedStringArray).is_empty()):
+					missing.append("chapter %d, %s: no %s" % [c + 1, id, field])
+	for l in missing:
+		print("    missing: ", l)
+	_check(missing.is_empty(), "story text: no missing line (every step has its lines, task and retries)")
+	_check(script_data.end_title != "" and script_data.end_line != "", "story text: the last card has its words")
+	# Cards: titles and lines fit the screen.
+	var card_font := ui.chapter_card().get_theme_font(&"font", &"ChapterTitle")
+	var card_size := ui.chapter_card().get_theme_font_size(&"font_size", &"ChapterTitle")
+	var line_font := ui.chapter_card().get_theme_font(&"font", &"ChapterLine")
+	var line_size := ui.chapter_card().get_theme_font_size(&"font_size", &"ChapterLine")
+	var widest := 0.0
+	for ch in script_data.chapters:
+		widest = maxf(widest, card_font.get_string_size(ch.title, HORIZONTAL_ALIGNMENT_LEFT, -1, card_size).x)
+		widest = maxf(widest, line_font.get_string_size(ch.tagline, HORIZONTAL_ALIGNMENT_LEFT, -1, line_size).x)
+	widest = maxf(widest, card_font.get_string_size(script_data.end_title, HORIZONTAL_ALIGNMENT_LEFT, -1, card_size).x)
+	_check(widest <= 1300.0, "story text: chapter cards fit the screen (widest %d px of 1300)" % roundi(widest))
+	print("    widest task %d px, widest card text %d px" % [roundi(widest_task), roundi(widest)])
+	await _end_story(m)
+
+
+## The whole story from home to landing, with real input wherever a person could press keys
+## (the AI flies the boy's kite from the line-out to the cut, as Uncle does in chapter 5).
+func _story_full_run() -> void:
+	var m: StoryMatch = await _new_story(1)
+	var d := m.director
+	var ui := _story_ui(m)
+	var hud := m.get_node("HUD") as Hud
+	var pull := Hud._keys("pull", 1)
+	await _frames(2)
+	_check(d.chapter == 1 and d.card.get("kind") == "title" and d.blocking and get_tree().paused,
+		"story 1: the chapter's title card comes first and holds the game")
+	_check(ui.chapter_card().visible and ui.chapter_card().words()[0] == "CHAPTER 1" and ui.chapter_card().words()[1] == "Home",
+		"story 1: the card reads CHAPTER 1, Home")
+	_check(m.phase == Match.Phase.PREP and m.prep == Match.Prep.WALK and m.walk != null and m.walk.hold_to_walk,
+		"story 1: it starts with the walk from home, which moves only while pull is held")
+	await _read_to_task(m)
+	_check(d.step_id == "call" and not d.blocking and not get_tree().paused, "story 1: Uncle calls, then play goes on")
+	_check(ui.task_plate().shown() == "Hold %s to walk up to the roof" % pull,
+		"story 1: the task plate says '%s'" % ui.task_plate().shown())
+	var start := m.player.global_position
+	await _frames(60)
+	_check(_flat(start, m.player.global_position) < 0.01, "story 1: without pull the boy stays put")
+	Input.action_press("pull")
+	await _frames(120)
+	Input.action_release("pull")
+	var moved := _flat(start, m.player.global_position)
+	_check(moved > 1.0, "story 1: holding pull walks him on (%.1f m in 2 s)" % moved)
+	var barks := d.bark_serial
+	await _frames(int((StoryMatch.STORY.nudge_seconds + 0.5) * 60.0))
+	_check(d.bark_serial > barks and String(d.bark.get("speaker", "")) == "UNCLE", "story 1: stop on the way and Uncle calls down")
+	Input.action_press("pull")
+	var walked := await _wait_for(func() -> bool: return m.walk.done, 90.0)
+	Input.action_release("pull")
+	_check(walked and _flat(m.player.global_position, m.location.player_spot.global_position) < 0.05,
+		"story 1: held to the end, the walk reaches the spot")
+	await _read_to_task(m, 60.0)
+	_check(Profile.story_done >= 1 and d.chapter == 2 and Game.story_chapter == 2,
+		"story 2: chapter 1 is saved as done; chapter 2 runs (and a restart would replay it)")
+	_check(m.phase == Match.Phase.PREP and m.prep == Match.Prep.GEAR, "story 2: at the gear check")
+	for id: String in StoryMatch.GEAR_LESSONS:
+		var alone := true
+		for other: String in GearCheck.ITEMS:
+			if other != id and m.can_tick_gear(0, other):
+				alone = false
+		_check(d.step_id == id and m.can_tick_gear(0, id) and alone, "story 2: '%s' is the only item that can be ticked now" % id)
+		Game.press_action("pull")
+		await _frames(8)
+		_check(m.gear_given(0, id), "story 2: pull ticks '%s'" % id)
+		await _read_to_task(m, 60.0)
+	_check(Profile.story_done >= 2 and d.chapter == 3 and d.step_id == "tail" and d.choices.size() == 3,
+		"story 3: chapter 2 done; Uncle asks which tail")
+	_check(not m.can_start_gear() and m.phase == Match.Phase.PREP, "story 3: START waits for the tail")
+	var right := StoryMatch.TAILS.find(m.right_tail())
+	_check(right == 2, "story 3: on the rooftop (%.1f m/s) the right tail is the long one" % m.wind.settings.base_speed)
+	var box := ui.dialogue_box()
+	await _wait_for(func() -> bool: return not box.is_typing(), 6.0)
+	Game.press_action("pull")  # the first option: the short tail
+	await _frames(8)
+	_check(d.choices.is_empty() and String(d.line.get("text", "")).begins_with("Too short"),
+		"story 3: a short tail in this wind is explained ('%s')" % d.line.get("text", ""))
+	await _read_to_task(m)
+	_check(d.choices.size() == 3 and m.tail == "", "story 3: then the question again")
+	await _wait_for(func() -> bool: return not box.is_typing(), 6.0)
+	Game.press_action("steer_right")
+	await _frames(6)
+	Game.press_action("steer_right")
+	await _frames(6)
+	Game.press_action("pull")
+	await _frames(8)
+	_check(m.tail == "long" and m.gear_given(0, "tail"), "story 3: steer to the long tail and pull: tied on and ticked")
+	await _read_to_task(m)
+	_check(d.step_id == "start" and m.can_start_gear(), "story 3: then START can be pressed")
+	Game.press_action("pull")
+	await _frames(10)
+	_check(m.phase == Match.Phase.LAUNCH and not m.player.controls_enabled and m.player.has_line()
+		and m.player.kite_state == Flyer.KiteState.GROUNDED,
+		"story 3: START lays the kite down with the line tied on; the controls wait for the wind lesson")
+	_check(hud.status.text == "" or hud.status_toast.modulate.a < 0.05, "story 3: no launch prompt while the controls wait")
+	await _read_to_task(m)
+	_check(d.step_id == "lull" and not d.wind_steady() and m.wind.gust_factor() < 0.6,
+		"story 3: the wind drops into a lull (gust factor %.2f)" % m.wind.gust_factor())
+	await _frames(3)
+	_check(hud.wind_chip.text == "Lull", "story 3: the wind card says Lull ('%s')" % hud.wind_chip.text)
+	var b0 := d.bark_serial
+	Game.press_action("pull")
+	await _frames(10)
+	_check(d.bark_serial > b0 and d.step_id == "lull" and m.player.kite_state == Flyer.KiteState.GROUNDED,
+		"story 3: a press in the lull: 'not yet', and the kite stays down")
+	var steady := await _wait_for(func() -> bool: return d.wind_steady(), 12.0)
+	await _frames(3)
+	_check(steady and hud.wind_chip.text == "Steady", "story 3: the wind rises again; the card says Steady")
+	Game.press_action("pull")
+	await _frames(10)
+	_check(d.blocking and String(d.line.get("text", "")).begins_with("Now!"), "story 3: pressed when it's steady: 'Now!'")
+	await _read_to_task(m)
+	_check(Profile.story_done >= 3 and d.chapter == 4 and d.step_id == "launch" and m.player.controls_enabled,
+		"story 4: chapter 3 done; the launch, with the controls")
+	_check(m.wind.gust_hold >= 0.99 and d.wind_steady(), "story 4: a steady wind for the first launch")
+	Input.action_press("pull")
+	await _frames(60)
+	Input.action_release("pull")
+	var up := await _wait_for(func() -> bool: return d.blocking or d.step_id != "launch", 20.0)
+	_check(up and m.player.has_kite_in_air(), "story 4: hold pull, let go: the kite goes up")
+	await _read_to_task(m)
+	_check(d.step_id == "line_out" and d.task_progress.ends_with("/ 30 m"), "story 4: then let out 30 m ('%s')" % d.task_progress)
+	# From here the AI flies the boy's kite (a test can't fly by hand): it lets line out, then fights.
+	m.uncle_flies()
+	var out := await _wait_for(func() -> bool: return d.step_id != "line_out" or d.blocking, 150.0)
+	_check(out and m.player.line_length >= 30.0, "story 4: 30 m out (%.0f m)" % m.player.line_length)
+	await _read_to_task(m)
+	var ai := m.rival.get_node_or_null("AIPilot") as AIPilot
+	_check(d.step_id == "rival" and ai != null and ai.settings == StoryMatch.STORY.rival_ai,
+		"story 4: the rival joins in, flown by the gentle AI")
+	if ai:
+		_check(ai.settings.reaction_time > AI_SETTINGS.reaction_time and ai.settings.aim_error_deg > AI_SETTINGS.aim_error_deg,
+			"story 4: gentler than the match rival (reacts in %.2f s, aims %.0f deg off)" % [ai.settings.reaction_time, ai.settings.aim_error_deg])
+	await _wait_for(func() -> bool: return d.step_id == "fight", 60.0)
+	await _read_to_task(m)
+	_check(m.phase == Match.Phase.PLAYING and m.cuts.enabled and not hud.clock.visible, "story 4: the fight: cutting on, no clock")
+	var cut := await _wait_for(func() -> bool: return m.player_cuts >= 1, 420.0)
+	_check(cut, "story 4: the boy cuts the rival's kite (after losing %d lines)" % m.rival_cuts)
+	await _frames(2)
+	_check(m.rival.get_node_or_null("AIPilot") == null and m.respawn_in(m.rival) < 0.0, "story 4: the rival gets no new kite")
+	await _read_to_task(m)
+	_check(Profile.story_done >= 4 and d.chapter == 5 and d.step_id == "land", "story 5: chapter 4 done; bring it home")
+	m.hand_over()
+	var crashes := [0]
+	m.player.kite_crashed.connect(func(_f: Flyer) -> void: crashes[0] += 1)
+	Input.action_press("reel")
+	var landed := await _wait_for(func() -> bool: return d.blocking or d.step_id != "land", 150.0)
+	Input.action_release("reel")
+	var st := m.player.kite_state
+	_check(landed and crashes[0] == 0 and d.step_id == "land" and m.respawn_in(m.player) < 0.0
+		and (st == Flyer.KiteState.GROUNDED or st == Flyer.KiteState.HELD),
+		"story 5: holding reel lands the kite, no crash (the nose kept up for you; %s)" % STATE_NAMES[st])
+	_check(not m.player.landing_aid, "story 5: the landing aid is off once it's down")
+	await _read_to_task(m)
+	_check(d.step_id == "pack", "story 5: then pack it away")
+	Input.action_press("reel")
+	var packed := await _wait_for(func() -> bool: return m.player.kite_state == Flyer.KiteState.PACKED, 90.0)
+	Input.action_release("reel")
+	_check(packed, "story 5: keep reeling: it's wound in and packed away")
+	await _read_to_task(m, 30.0)
+	_check(d.finished and Profile.story_done == 5, "story: the last card; all five chapters saved as done")
+	_check(ui.chapter_card().words()[0] == "THE END" or not ui.chapter_card().visible, "story: it ends on THE END")
+	await _end_story(m)
+
+
+## Esc over a story line: the menu opens over it and closing it leaves the line holding the game.
+func _story_pause_menu() -> void:
+	var m: StoryMatch = await _new_story(2)
+	var d := m.director
+	await _frames(40)
+	Game.press_action("pull")  # close the title card
+	await _frames(8)
+	_check(d.blocking and not d.line.is_empty(), "story pause: a line is up")
+	var pm := m.get_node("PauseMenu") as PauseMenu
+	Game.press_action("menu")
+	await _frames(4)
+	_check(pm.is_open() and m.menu_open and get_tree().paused, "story pause: Esc opens the pause menu over the line")
+	_check(String((pm.get_node("%Info") as Label).text).begins_with("Story") and (pm.get_node("%RestartButton") as Button).text.to_upper() == "RESTART CHAPTER"
+		and (pm.get_node("%KiteButton") as Button).text.to_upper() == "CHAPTERS",
+		"story pause: it says the chapter and offers Restart Chapter and Chapters")
+	var serial := d.line_serial
+	Game.press_action("pull")
+	await _frames(8)
+	_check(d.line_serial == serial, "story pause: pull doesn't read on under the menu")
+	pm.resume()
+	await _frames(2)
+	_check(not pm.is_open() and get_tree().paused and d.blocking, "story pause: closing it leaves the line holding the game")
+	Game.press_action("pull")
+	await _frames(8)
+	Game.press_action("pull")
+	await _frames(8)
+	_check(d.line_serial > serial, "story pause: then pull reads on")
+	await _end_story(m)
+
+
+## Chapter 5 on its own: Uncle flies the kite up, a nosedive sends it back up to try again.
+func _story_landing_retry() -> void:
+	var m: StoryMatch = await _new_story(5)
+	var d := m.director
+	await _read_to_task(m)
+	_check(d.step_id == "fly_up" and m.uncle_flying() and m.phase == Match.Phase.LAUNCH,
+		"story 5 alone: Uncle flies the kite up first")
+	var handed := await _wait_for(func() -> bool: return d.blocking or d.step_id != "fly_up", 120.0)
+	_check(handed and m.player.line_length >= 29.0, "story 5 alone: up to 30 m (%.0f m)" % m.player.line_length)
+	await _read_to_task(m)
+	_check(d.step_id == "land" and not m.uncle_flying(), "story 5 alone: he hands it over to land")
+	# Crank too fast (reel and pull together): a nosedive.
+	Input.action_press("reel")
+	Input.action_press("pull")
+	var crashed := await _wait_for(func() -> bool: return d.step_id == "fly_up" or m.uncle_flying(), 60.0)
+	Input.action_release("reel")
+	Input.action_release("pull")
+	_check(crashed and String(d.bark.get("text", "")).begins_with("Too fast"),
+		"story 5 alone: reel and pull together nosedive it: 'Too fast!' (%s)" % d.bark.get("text", ""))
+	var flown := await _wait_for(func() -> bool: return m.uncle_flying(), 30.0)
+	var back := await _wait_for(func() -> bool: return not m.uncle_flying(), 150.0)
+	await _read_to_task(m)
+	_check(flown and back and d.step_id == "land" and m.player.has_kite_in_air() and d.task != "",
+		"story 5 alone: Uncle puts it back up and you try the landing again")
+	await _end_story(m)
+
+
+## Chapter 4's safety valve: each line lost leaves the rival's line weaker.
+func _story_safety_valve() -> void:
+	var m: StoryMatch = await _new_story(4)
+	var d := m.director
+	await _read_to_task(m)
+	var levels := StoryMatch.STORY.rival_health_after_losses
+	var ok := true
+	for losses in 5:
+		m.rival.line.health = 1.0
+		d.set("_losses", losses)
+		d.rival_line_check()
+		var want: float = levels[mini(losses, levels.size() - 1)]
+		if not is_equal_approx(m.rival.line.health, want):
+			ok = false
+	_check(ok and levels[0] >= 0.99 and levels[levels.size() - 1] < levels[0],
+		"story 4: the rival's line starts full, then weaker after each line you lose (%s)" % str(levels))
+	await _end_story(m)

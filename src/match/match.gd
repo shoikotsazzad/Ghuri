@@ -204,6 +204,59 @@ func waiting_text() -> String:
 	return ""
 
 
+## True for the story (StoryMatch): its director runs the steps, there is no clock and no
+## score to win.
+func is_story() -> bool:
+	return false
+
+
+## Whether the player's pull key may skip the walk to the spot (the story walks while it's held).
+func can_skip_walk() -> bool:
+	return true
+
+
+## Whether the world stays paused when the pause menu closes (a story line is still up).
+func holds_pause() -> bool:
+	return false
+
+
+## Whether player `index` may tick (or untick) gear check item `id` now (the story teaches one
+## at a time).
+func can_tick_gear(_index: int, _id: String) -> bool:
+	return true
+
+
+## Player `index` ticked gear check item `id` (called by the gear check).
+func gear_ticked(_index: int, _id: String) -> void:
+	pass
+
+
+## Whether gear check item `id` is already done for player `index` (the gear check ticks it).
+func gear_given(_index: int, _id: String) -> bool:
+	return false
+
+
+## Whether the gear check's Start can be pressed once every item is ticked.
+func can_start_gear() -> bool:
+	return true
+
+
+## What gear check item `id` says under its title for player `index`: `text` is the gear
+## check's own words for it.
+func gear_detail(_index: int, _id: String, text: String) -> String:
+	return text
+
+
+## Where things stand, for the pause menu (empty: the pause menu says it from the phase).
+func menu_info() -> String:
+	return ""
+
+
+## Whether flyer `f` has the controls in phase `p`: off while getting ready and after the end.
+func _controls_for(_f: Flyer, p: Phase) -> bool:
+	return p != Phase.FINISHED and p != Phase.PREP
+
+
 ## The name a flyer's nosedive penalty is kept under (Game.add_penalty / take_penalty):
 ## a player's goes in their profile record.
 func penalty_key(flyer: Flyer) -> String:
@@ -318,10 +371,10 @@ func _add_input(flyer: Flyer, prefix: String) -> PlayerInput:
 	return input
 
 
-func _add_ai(flyer: Flyer, opponent: Flyer) -> AIPilot:
+func _add_ai(flyer: Flyer, opponent: Flyer, ai_settings: AISettings = null) -> AIPilot:
 	var ai := AIPilot.new()
 	ai.name = "AIPilot"
-	ai.settings = AI_RIVAL
+	ai.settings = ai_settings if ai_settings else AI_RIVAL
 	ai.opponent = opponent
 	ai.cuts = cuts
 	flyer.add_child(ai)
@@ -373,7 +426,7 @@ func _set_phase(p: Phase) -> void:
 		_fight_start = _clock
 		fight_started = true
 	for f in flyers():
-		f.controls_enabled = p != Phase.FINISHED and p != Phase.PREP
+		f.controls_enabled = _controls_for(f, p)
 	cuts.enabled = p == Phase.PLAYING
 	phase_changed.emit(p)
 

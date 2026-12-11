@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AISettings" format=3]
+
+[ext_resource type="Script" path="res://src/core/tuning/ai_settings.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+reaction_time = 0.6
+aim_error_deg = 18.0
+steer_gain = 1.8
+approach_timeout = 8.0
+hold_time_min = 4.0
+hold_time_max = 8.0
+disengage_cooldown = 2.0
+dheel_health = 0.6
