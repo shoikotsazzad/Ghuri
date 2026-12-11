@@ -146,6 +146,17 @@ final art, music.
   `hands_pull_after.jpg`.
 - Still no props, new kite models or online play.
 
+## Sprint 6: online play with friends (Nakama)
+
+- **A, audit and plan (done):** `docs/sprint6-online.md`. `OnlineMatch extends Match` (you are
+  always `player`; one shared world, the host at the player spot, the guest at the rival spot).
+  Each PC simulates its own kite and line and decides cuts of its own line. A Nakama match
+  handler in Lua is the referee (phases, clock, score, XP). The doc lists the synced data and
+  rates, the lag plan, and the client version (nakama-godot `master` at `6dc7b39`, checked on
+  Godot 4.7.2).
+- Local testing only (Docker on the dev Mac): no online hosting, no paid services.
+- Still no props or new kite models.
+
 ## Look (art direction)
 
 `docs/art-direction.md` sets the look: late afternoon, hazy, warm sun against cool shadows, and
