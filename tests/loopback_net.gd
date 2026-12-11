@@ -14,6 +14,8 @@ var round_trip := 0.08
 ## This PC's error in its estimate of the server clock, s.
 var clock_error := 0.0
 var referee: Node
+## The server time the referee was last heard from (it answers pings every second).
+var _heard_at := 0.0
 
 
 func in_match() -> bool:
@@ -22,6 +24,11 @@ func in_match() -> bool:
 
 func server_time() -> float:
 	return referee.server_time() + clock_error
+
+
+## Seconds since anything came from the referee (as Online.server_quiet_time()).
+func server_quiet_time() -> float:
+	return referee.server_time() - _heard_at if in_match() and _heard_at > 0.0 else 0.0
 
 
 func send_bytes(op: int, data: PackedByteArray) -> void:
@@ -42,6 +49,9 @@ func leave_match() -> void:
 ## A message from the referee reaching this PC.
 func receive(op: int, data: PackedByteArray, from_id: String) -> void:
 	if not in_match():
+		return
+	_heard_at = referee.server_time()
+	if op == NetProtocol.PONG:
 		return
 	var kinds := {NetProtocol.START: "start", NetProtocol.DECLINED: "declined",
 		NetProtocol.EXPIRED: "expired", NetProtocol.LEFT: "left", NetProtocol.LOBBY: "lobby"}

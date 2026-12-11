@@ -20,6 +20,14 @@ var lose_results := false
 ## One-way delay, s, and its random spread.
 var latency := 0.04
 var jitter := 0.015
+## Wi-Fi stalls (the dev view's --stall-every and --stall-ms): every so often (at random,
+## around stall_every s) one PC's link holds everything for stall_length s, then delivers it
+## all at once, in order. 0 = never.
+var stall_every := 0.0
+var stall_length := 0.0
+## How long the server takes to notice a link that dropped without a word (Nakama pings each
+## socket every 15 s and gives up after 25 s of silence: socket.pong_wait_ms).
+var server_notice_after := 25.0
 var ends: Array = []
 
 var phase := "lobby"
@@ -44,6 +52,12 @@ var _time := 1.8e9
 var _queue: Array[Dictionary] = []
 ## Link (from -> to) -> the last delivery time on it (keeps each link in order).
 var _last_at: Dictionary = {}
+## User id -> the server time their link's stall ends / the next one starts.
+var _stall_until: Dictionary = {}
+var _next_stall: Dictionary = {}
+## User id -> the server time the server notices their dropped link (see drop()).
+var _dead: Dictionary = {}
+var _next_pong := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -87,22 +101,64 @@ func left(sender: Node) -> void:
 		"data": PackedByteArray()})
 
 
+## `end`'s link drops without a word (Wi-Fi gone): nothing more goes either way and neither
+## PC is told. The server notices after server_notice_after and the player leaves the match.
+func drop(end: Node) -> void:
+	if not _dead.has(end.user_id):
+		_dead[end.user_id] = _time + server_notice_after
+
+
 func _physics_process(delta: float) -> void:
 	_time += delta
 	_advance()
+	_stalls()
+	_pongs()
+	for uid: String in _dead:
+		if _time >= float(_dead[uid]) and not _gone.has(uid):
+			var e: Node = ends[0] if ends[0].user_id == uid else ends[1]
+			_at_server({"from": e, "op": -1, "data": PackedByteArray()})
 	var due: Array[Dictionary] = []
 	for m in _queue:
-		if float(m["at"]) <= _time:
+		if float(m["at"]) <= _time and _time >= float(_stall_until.get(_link_user(m), 0.0)):
 			due.append(m)
 	if due.is_empty():
 		return
 	due.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["at"]) < float(b["at"]))
 	for m in due:
 		_queue.erase(m)
+		if _dead.has(_link_user(m)):
+			continue  # lost with the link
 		if m["to"] == null:
 			_at_server(m)
 		else:
 			(m["to"] as Node).receive(int(m["op"]), m["data"], String(m.get("from_id", "")))
+
+
+## The player whose link a message travels on.
+func _link_user(m: Dictionary) -> String:
+	return String((m["from"] as Node).user_id) if m["to"] == null else String((m["to"] as Node).user_id)
+
+
+func _stalls() -> void:
+	if stall_every <= 0.0 or stall_length <= 0.0:
+		return
+	for e: Node in ends:
+		var uid := String(e.user_id)
+		if not _next_stall.has(uid):
+			_next_stall[uid] = _time + stall_every * _rng.randf_range(0.5, 1.5)
+		elif _time >= float(_next_stall[uid]):
+			_stall_until[uid] = _time + stall_length
+			_next_stall[uid] = _time + stall_length + stall_every * _rng.randf_range(0.5, 1.5)
+
+
+## The server answers each PC's pings (the game pings every 1 / ping_rate s): here a PONG to
+## each, so a PC can tell its own link from a quiet friend.
+func _pongs() -> void:
+	if ends.is_empty() or _time < _next_pong:
+		return
+	_next_pong = _time + 1.0 / maxf(online_settings.ping_rate, 0.1)
+	for e: Node in ends:
+		_send(e, NetProtocol.PONG, {"s": _time * 1000.0})
 
 
 func _at_server(m: Dictionary) -> void:

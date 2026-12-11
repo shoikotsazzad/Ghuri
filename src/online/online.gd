@@ -57,6 +57,9 @@ var _session: NakamaSession
 var _socket: NakamaSocket
 var _best_trip := INF
 var _ping_left := 0.0
+## When the server was last heard from in the match (any message: pongs come every second), s
+## on the ticks clock.
+var _heard_at := 0.0
 var _sync := ProgressSync.new()
 ## Something changed during a sync: sync again when it ends.
 var _sync_again := false
@@ -158,9 +161,14 @@ func restore() -> String:
 
 
 ## Logs back in quietly after the link dropped (with the session kept in memory) or with the
-## saved session; then the progress syncs. Does nothing while online or connecting, or with
-## no session (after logging out).
+## saved session; then the progress syncs. While still online it only sends what is waiting;
+## it does nothing while connecting, or with no session (after logging out).
 func reconnect() -> void:
+	if status == Status.ONLINE:
+		# Still logged in: a link that dropped without a word may never have closed the socket,
+		# so a sync may have failed meanwhile. Send whatever is still waiting.
+		_on_profile_changed()
+		return
 	if status != Status.OFFLINE:
 		return
 	if _session == null:
@@ -570,6 +578,12 @@ func ping() -> void:
 	send_json(NetProtocol.PING, {"t": Time.get_unix_time_from_system()})
 
 
+## Seconds since anything came from the server in this match. The pings get an answer every
+## second, so a long silence means this PC's own link is down (not just a quiet friend).
+func server_quiet_time() -> float:
+	return Time.get_ticks_msec() / 1000.0 - _heard_at if in_match() else 0.0
+
+
 ## The server's clock now, s since 1970 (this clock plus the measured offset).
 func server_time() -> float:
 	return Time.get_unix_time_from_system() + clock_offset
@@ -581,6 +595,7 @@ func _join(match_id: String, role: String, friend_info: Dictionary, location: St
 	current_match = {"id": match_id, "role": role, "friend": friend_info, "location": location}
 	_best_trip = INF
 	_ping_left = 0.0
+	_heard_at = Time.get_ticks_msec() / 1000.0
 	var joined = await _socket.join_match_async(match_id, meta)
 	if joined.is_exception():
 		current_match = {}
@@ -640,6 +655,7 @@ func _on_notification(n) -> void:
 func _on_match_state(state) -> void:
 	if not in_match() or state.match_id != String(current_match["id"]):
 		return
+	_heard_at = Time.get_ticks_msec() / 1000.0
 	var op := int(state.op_code)
 	var from := String(state.presence.user_id) if state.presence != null else ""
 	match op:

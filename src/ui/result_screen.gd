@@ -261,7 +261,10 @@ func _fill() -> void:
 		Match.Result.NONE:
 			title.text = "No contest"
 			title.add_theme_color_override("font_color", draw_color)
-			%Winner.text = "%s. No result, but your cuts and time up still count." % game.end_reason
+			if game.fight_started:
+				%Winner.text = "%s. No result, but your cuts and time up still count." % game.end_reason
+			else:
+				%Winner.text = "%s. The fight never began, so nothing counts." % game.end_reason
 		_:
 			title.text = "Draw"
 			title.add_theme_color_override("font_color", draw_color)
@@ -275,7 +278,8 @@ func _fill() -> void:
 		(%RivalScore.get_parent().get_node("Rival") as Label).text = friend if friend.length() <= 12 else friend.left(11) + "."
 	var survived := game.player_air_time
 	%Survived.text = _clock(survived)
-	%SurvivedNote.text = "Your kite was up for %s of the fight." % _clock(survived)
+	%SurvivedNote.text = ("Your kite was up for %s of the fight." % _clock(survived) if game.fight_started
+		else "The fight never began.")
 	%XpTotal.text = "+%d XP" % int(report["total"])
 	%XpBreakdown.text = "\n".join(breakdown_lines(report, Profile.outcome_for(game.result, 0), pc,
 		game.player_early_snaps))

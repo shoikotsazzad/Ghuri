@@ -85,6 +85,10 @@ Then:
 Add `--autopilot` to both commands to have the AI fly both kites (there is no gear check
 to tick). Their matches still count on the test accounts.
 
+The full test, with a disconnect mid-match and the merge on reconnect, is the checklist in
+`docs/sprint6-online.md` ("Testing"). For that, window 1 logs in with a real account, because
+test accounts never save.
+
 ## Progress without the server
 
 1. Log in once (a real account with "Stay logged in"), then stop the server

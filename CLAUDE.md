@@ -186,6 +186,10 @@ final art, music.
 - **D, XP and unlocks on the account (done; the server run waits for Docker Desktop):** see
   Online account under Menus and progression, and Online match (XP). Details, changes from
   the plan and issues: `docs/sprint6-online.md` (Part D).
+- **Testing (done without the server; the two-window run waits for Docker Desktop):** stress
+  runs of the dev view (stalls, dropped links), the issues found and fixed, the two-window
+  checklist, and the steps for hosting later (not done): `docs/sprint6-online.md` (Testing,
+  Hosting later).
 - Local testing only (Docker on the dev Mac): no online hosting, no paid services.
 - Still no props or new kite models.
 
@@ -554,14 +558,18 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   counts down from the playing phase's start and length. The wind uses the server's seed and
   follows the shared clock. No cut slow motion online.
 - **Connection:**
-  - Pings run every `1 / ping_rate` s and give the round trip and the clock offset.
-  - Silence from the friend for `friend_gone_after` ends the match. Then, or when the friend
-    leaves or the link drops, their kite and helper are put away (`Flyer.puppet_pack()`).
+  - Pings run every `1 / ping_rate` s and give the round trip and the clock offset. The
+    server answers every one, so silence from the server too (`server_quiet_time()`) means
+    your own link is down, not the friend's.
+  - Silence from the friend for `friend_gone_after` ends the match ("The connection to the
+    server dropped" if the server is silent too). Then, or when the friend leaves or the link
+    drops, their kite and helper are put away (`Flyer.puppet_pack()`).
 - **Screens** (all tuning in `tuning/online.tres`):
   - **HUD:** the friend's name on the scoreboard and their card, and their status from STATE.
     A connection chip under their card shows the ping, turns amber ("Slow") over
-    `slow_round_trip` or after `quiet_after` of silence, and red ("Connection lost") after
-    `lost_after`. A NO CONTEST banner shows with the reason.
+    `slow_round_trip` or after `quiet_after` of silence, and red after `lost_after`
+    ("Connection lost" when it's your link, "Waiting for NAME" when only the friend is
+    silent). A NO CONTEST banner shows with the reason.
   - **Gear check:** "Waiting for NAME" after Start; Leave Match instead of Main Menu.
   - **Pause menu:** it doesn't stop the world; your hands come off the line. It has Resume,
     Leave Match and Quit.
@@ -749,7 +757,9 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/online/online_menu.tscn -- --online-demo
 # Online with no server: two PCs in one process over the tests' loopback, you in the window,
 # the friend flown by the AI (--friend-view: their screen in an inset; --friend-delay=S,
-# --friend-leaves=S, --latency=MS, --jitter=MS, --match-seconds=S; nothing saved)
+# --friend-leaves=S, --latency=MS, --jitter=MS, --match-seconds=S; nothing saved). Stress:
+# --stall-every=S --stall-ms=MS (Wi-Fi stalls), --drop-at=S / --friend-drops=S (a link dies
+# without a word)
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://tests/online_view.tscn -- --location=field --autopilot --friend-view
 # After changing tuning/match.tres or tuning/online.tres: rewrite the referee's numbers
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script tools/nakama/export_tuning.gd
@@ -768,8 +778,8 @@ python3 tools/blender/paint_outfits.py [faces]
 # Headless tests (physics sims, faster than real time): flight, line, cut, ai, launch, match, menus,
 # prep, local (two players: input routing, both gear checks, launch, helpers, pause, fight, cut,
 # result for both, pack-up), online (packets, playback, the clock, own-line cuts, a whole match
-# between two PCs over a loopback, a cut that wins, a friend leaving; XP on the account: the
-# offline queue, the merge, repeats, the caps, RESULT, the save note)
+# between two PCs over a loopback, a cut that wins, a friend leaving, a link dropping mid-fight;
+# XP on the account: the offline queue, the merge, repeats, the caps, RESULT, the save note)
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test
 # One test with options (--verbose, --seed=N, --ai-debug):

@@ -332,7 +332,10 @@ func _update_connection() -> void:
 			_net_chip.alert = false
 		_:
 			_net_chip.kind = StatusChip.Kind.DANGER
-			_net_chip.text = "Connection lost"
+			if String(c.get("who", "")) == "friend":
+				_net_chip.text = "Waiting for %s" % game.rival_title()
+			else:
+				_net_chip.text = "Connection lost"
 			_net_chip.alert = game.phase != Match.Phase.FINISHED
 
 

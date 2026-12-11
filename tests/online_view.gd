@@ -12,6 +12,10 @@ extends Node
 ##   --friend-delay=S     the friend's game starts S seconds later (to see the waiting text)
 ##   --friend-leaves=S    the friend closes their game S seconds in (a match with no result)
 ##   --latency=MS         one-way delay to the server (default 40), --jitter=MS (default 15)
+##   --stall-every=S      Wi-Fi stalls: about every S seconds a PC's link holds everything for
+##   --stall-ms=MS        MS milliseconds (default 600), then delivers it all at once
+##   --drop-at=S          your link drops S seconds in, without a word (nothing either way)
+##   --friend-drops=S     the friend's link drops S seconds in, without a word
 ##   --match-seconds=S    a shorter fight
 ## plus the usual --screenshot, --screenshot-dir, --quit-at, --pause-at and --hide-hud.
 
@@ -31,6 +35,8 @@ func _ready() -> void:
 	_referee = LOOPBACK_REFEREE.new()
 	_referee.latency = float(flags.get("latency", "40")) / 1000.0
 	_referee.jitter = float(flags.get("jitter", "15")) / 1000.0
+	_referee.stall_every = float(flags.get("stall-every", "0"))
+	_referee.stall_length = float(flags.get("stall-ms", "600")) / 1000.0
 	if flags.has("match-seconds"):
 		var ms := (_referee.match_settings as MatchSettings).duplicate() as MatchSettings
 		ms.duration = float(flags["match-seconds"])
@@ -47,6 +53,10 @@ func _ready() -> void:
 	_add_match(0, Game.autopilot)
 	if flags.has("friend-leaves"):
 		get_tree().create_timer(float(flags["friend-leaves"])).timeout.connect(_ends[1].leave_match)
+	if flags.has("drop-at"):
+		get_tree().create_timer(float(flags["drop-at"])).timeout.connect(_referee.drop.bind(_ends[0]))
+	if flags.has("friend-drops"):
+		get_tree().create_timer(float(flags["friend-drops"])).timeout.connect(_referee.drop.bind(_ends[1]))
 	var delay := float(flags.get("friend-delay", "0"))
 	if delay > 0.0:
 		await get_tree().create_timer(delay).timeout

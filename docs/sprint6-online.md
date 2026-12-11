@@ -409,3 +409,176 @@ The Lua referee hasn't run yet: the tests use a GDScript copy of its rules.
    start it again: it is merged, and counted once.
 5. The offline steps in `tools/nakama/README.md` ("Progress without the server"), and a
    first login with progress already on the PC (the carry, once).
+
+## Testing
+
+The prompt's test is two Godot windows on the dev Mac with two test accounts: login, add a
+friend, join, a full match, a disconnect in the middle, a reconnect, and XP saved. That needs
+the server, so it waits for Docker Desktop (see the checklist below). Everything that can run
+without it has.
+
+### What ran without the server
+
+- **Headless tests** (`tests/run_tests.sh online`, 53 checks): packets, playback, the clock,
+  own-line cuts, the offline queue and the merge (against `tests/loopback_profiles.gd`), a
+  whole match between two PCs (40 ms each way with jitter), a cut that wins, the friend
+  leaving before the fight, and the host's link dropping mid-fight (below).
+- **Stress runs of the dev view** (`tests/online_view.tscn`, the friend in an inset). The
+  loopback now also has Wi-Fi stalls and a link that drops without a word:
+
+  | Run | What happened |
+  |---|---|
+  | `--location=rooftop --autopilot --friend-view --drop-at=34` (your link dies mid-fight) | 5 s later your chip says CONNECTION LOST and the friend's kite holds still; at 15 s NO CONTEST, "The connection to the server dropped". The friend's screen says "Nothing heard from rafi for 15 seconds". Both pack up; no errors |
+  | `--location=field --autopilot --friend-view --friend-drops=34` (the friend's link dies during the launch) | Your chip says WAITING FOR ARIF; at 15 s NO CONTEST. The fight never began, so nothing counts (issue 3) |
+  | `--location=rooftop --autopilot --friend-view --latency=150 --jitter=60 --stall-every=5 --stall-ms=800 --match-seconds=60` | The whole match plays; the chip shows SLOW 300 MS; both screens show the same result (0-1 / 1-0) and the server's XP |
+
+### Issues found in testing
+
+1. **A dead link of your own blamed the friend.**
+   - Found while adding the dropped link to the loopback.
+   - Repro: `--drop-at=34` (above). Your own link is gone, but the chip only read the friend's
+     silence, and after 15 s the match said "Nothing heard from arif for 15 seconds".
+   - Fix: the server answers the pings every second, so silence from the server too means
+     your own link (`server_quiet_time()` on `Online` and the loopback). Your chip says
+     CONNECTION LOST, or WAITING FOR NAME when only the friend went quiet, and the end says
+     "The connection to the server dropped".
+2. **"Sinking - pull to climb" during the pack-up.**
+   - Seen in the friend's inset of the first run, after the match ended. It affects every
+     mode.
+   - Repro: finish any match and watch the kite during the automatic pack-up. When it sinks,
+     the plate tells you to pull, but the controls are locked.
+   - Fix: no flight warnings while packing (`Flyer._update_warning`).
+3. **A no contest before the fight said the cuts still count.**
+   - Repro: `--friend-drops=34 --location=field` (the field's launch is longer, so the drop
+     comes before the fight). The result screen said "No result, but your cuts and time up
+     still count" over a +0 XP breakdown.
+   - Fix: "... The fight never began, so nothing counts." and "The fight never began." under
+     time survived. A test checks it.
+4. **Matches waiting after a silent drop weren't sent when the server came back.**
+   - Found by reading the code.
+   - Repro (real server): mid-match, turn Wi-Fi off for 20 s. The socket may never close, so
+     the game still thinks it is online, and the result screen's sync fails. Turn Wi-Fi back
+     on and go to the main menu: `reconnect()` returned at once (only offline counts), so
+     nothing was sent until the next match or login.
+   - Fix: while still online, `reconnect()` sends whatever is waiting.
+
+### Two-window test on the real server (waits for Docker Desktop)
+
+Start the server (`cd tools/nakama && docker compose up -d`, then `docker compose logs nakama`:
+no Lua errors, and `invite_friend`, `decline_invite`, `profile_get` and `profile_merge`
+registered). Then open two windows:
+
+```
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/online/online_menu.tscn
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/online/online_menu.tscn -- --online-login=test2
+```
+
+- **Window 1** logs in with a real email account. It is the one that saves, so it is the
+  only one that can show the offline save and the merge.
+- **Window 2** is a test account. Test accounts never save, because both windows share one
+  `user://` folder.
+- **Before you start:** the first real account to log in on this Mac takes the progress
+  already made here, once. Use the account you mean to keep, or first back up
+  `~/Library/Application Support/Godot/app_userdata/Ghuri/` and put it back afterwards.
+
+| Step | Do | Expect |
+|---|---|---|
+| Login | Window 1: Make an account (email, password, a username such as `tester1`), Stay logged in. Window 2 starts logged in | The friends list. A wrong password says "Wrong email or password"; with the server stopped, "Can't reach the server" |
+| Add friend | Window 1: Add Friend → `test2`. Window 2: Accept | Both lists show the other as a friend, online. Quit window 2: window 1 shows them offline within a few seconds |
+| Join | Window 1: Join Friend on test2, pick the rooftop. Window 2: the invite → Join | Window 1's waiting screen names test2; both load the match at the gear check |
+| Full match | Tick both gear checks, launch, fight to 3 cuts or time-up | Both start together; the friend's kite moves smoothly; a cut each way; both screens show the same score and result |
+| XP saved | Read both result screens; then the console (http://127.0.0.1:7351, admin / ghuri-local-admin) → Storage → `profile` / `progress` | "XP saved to your online account (TESTER1)" and "(TEST2)"; the stored XP matches each screen |
+| Disconnect in the middle | Another match; mid-fight, close window 2. Then a third match where you stop the server (`docker compose stop nakama`) mid-fight | Window 1: NO CONTEST "Test2 left the match" at once. With the server stopped: NO CONTEST "The connection to the server dropped" (at once if the socket closes; after 15 s of silence if it doesn't, with CONNECTION LOST meanwhile), then "XP saved on this PC: it syncs to your account when you're online". No crash |
+| Reconnect | `docker compose start nakama`, then go to window 1's main menu | It logs back in by itself and sends the waiting match: merged once (the console's `merged` list has its id, and the XP doesn't double). Restart window 1: still logged in, same XP |
+
+The longer lists in "Still to check on the real server" under Parts C and D go with it.
+
+## Hosting later (steps only: nothing here is done)
+
+The local server answers only on the dev Mac (127.0.0.1) and keeps Nakama's development keys.
+Before friends on other networks can play, it needs a host of its own. These are the steps for
+when that day comes. Nothing below is set up, and nothing costs money until a host is picked.
+
+1. **A host.** A small Linux machine with a public address: 2 GB of memory runs Nakama and
+   PostgreSQL together comfortably (1 GB with swap is enough for a few friends), with Docker
+   Engine and the Compose plugin. Some cloud providers have a free tier that fits. Heroic
+   Cloud (Heroic Labs' managed Nakama) is the paid alternative that does all of this for you.
+   Bandwidth is small: a STATE is 72 bytes at 20 Hz and a LINE 92 bytes at 10 Hz, so about
+   2.4 KB/s from each player (roughly 6 KB/s with the WebSocket and base64 overhead), relayed
+   to the other. A 4-minute match moves about 5 MB through the server.
+2. **A domain name** pointing at the host (an A record), for example `ghuri.example.com`.
+   TLS certificates need one.
+3. **Secrets out of the files.** Keep them in `tools/nakama/.env` on the host (`chmod 600`,
+   and add `.env` to `.gitignore`), never in git. Make a long random value for each
+   (`openssl rand -hex 32`):
+   - the database password;
+   - `session.encryption_key` and `session.refresh_encryption_key` (the defaults let anyone
+     forge a session);
+   - `runtime.http_key`;
+   - `console.username`, `console.password` and `console.signing_key`;
+   - `socket.server_key`. The game ships this one in `tuning/online.tres`, so it isn't
+     secret, but it shouldn't be `defaultkey`.
+
+   Pass them to Nakama as command-line flags in a `docker-compose.prod.yml` next to the local
+   one (Compose fills `${NAME}` from `.env`), for example
+   `--session.encryption_key ${SESSION_KEY}`. Start it with
+   `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`. Add
+   `restart: unless-stopped` to both services there.
+4. **Ports.** Keep the compose file's `127.0.0.1` bindings as they are; only the reverse
+   proxy faces the internet.
+   - Firewall: allow 22 (SSH with keys only, no passwords), 80 and 443. Close everything
+     else.
+   - The developer console (7351) stays private: reach it with
+     `ssh -L 7351:127.0.0.1:7351 you@ghuri.example.com`, then open http://127.0.0.1:7351.
+   - PostgreSQL (5432) is never published.
+5. **TLS with a reverse proxy.** Caddy gets and renews Let's Encrypt certificates on its own
+   and passes WebSockets through. Its whole `Caddyfile`:
+   ```
+   ghuri.example.com {
+       reverse_proxy 127.0.0.1:7350
+   }
+   ```
+   Check it from any PC with `curl https://ghuri.example.com/healthcheck`: it should answer
+   `{}`.
+6. **The game.** In `tuning/online.tres` set `host` to the domain, `port` to 443, `scheme`
+   to `https` (the realtime socket then uses `wss` by itself) and `server_key` to the new
+   key, then export the build.
+   - Release builds should ignore the dev flags (`--online-login`, `--online-demo`):
+     check `OS.is_debug_build()`.
+   - Send the game's version in the match-join metadata and have `ghuri_match.lua` refuse a
+     mismatch, so old and new builds never meet in one match.
+7. **Server modules.** Copy `tools/nakama/modules/` to the host with every release. Rerun
+   `export_tuning.gd` first if any tuning changed, because `ghuri_tuning.lua` must match the
+   build players have.
+   - Refuse device logins on the public server. They are for test accounts and would let
+     anyone make accounts without an email. Add a before-hook in `ghuri.lua`:
+     `nk.register_req_before(function() return nil end, "AuthenticateDevice")`.
+   - Rate-limit the RPCs.
+     - `profile_merge`: a match takes at least about 2 minutes, so refuse more matches than
+       the real time since the last merge allows, and cap the entries per call (the client
+       sends its whole queue).
+     - `invite_friend`: a few invites a minute.
+   - Matches played away from the server can't be checked (single-player progress is trusted
+     by design), and each PC decides the cuts of its own line. That's fine among friends.
+     Public matchmaking with strangers would need the server to check cuts too.
+8. **Backups.** Every night, dump the database to storage off the host and keep two weeks:
+   `docker compose exec -T postgres pg_dump -U postgres nakama | gzip > nakama-$(date +%F).sql.gz`.
+   Try a restore into a scratch database once, so you know it works.
+9. **Updates.** Before a new Nakama version: read its release notes, back up, change the image
+   tag, and `docker compose up -d`. The entrypoint runs `nakama migrate up` first.
+10. **Watching it.**
+    - Logs: `docker compose logs -f nakama`.
+    - An uptime check on `/healthcheck`.
+    - Nakama's Prometheus metrics (`metrics.prometheus_port`) if you want graphs; keep that
+      port private too.
+11. **Accounts and privacy.** The server keeps each player's email, username, friends and
+    progress.
+    - Publish a short privacy policy saying so, and how to delete an account (the console can
+      do it; a `delete_account` RPC would let players do it themselves).
+    - The game is about kids flying kites, so if children may sign up, check the rules on
+      children's data first (COPPA in the US, GDPR in the EU) before opening sign-ups.
+12. **Test it like this one.** Run the two-window checklist above with the two PCs on
+    different networks (one on a phone's hotspot):
+    - watch the ping chip from each place;
+    - restart the server mid-match;
+    - restore a backup into a scratch database.

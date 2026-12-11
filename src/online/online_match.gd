@@ -33,8 +33,8 @@ const SETTINGS: OnlineSettings = preload("res://tuning/online.tres")
 
 ## Where messages go and come from: the Online autoload (the Nakama server). The headless
 ## tests put a loopback stand-in here before the match enters the tree. It needs
-## current_match, username, round_trip, in_match(), server_time(), send_bytes(), send_json(),
-## leave_match() and the match_message and lobby_event signals.
+## current_match, username, round_trip, in_match(), server_time(), server_quiet_time(),
+## send_bytes(), send_json(), leave_match() and the match_message and lobby_event signals.
 var net: Node
 ## The server's record of this match for you (RESULT), empty until it arrives: "match_id",
 ## "outcome", "cuts", "against", "survival", "early_snaps", "xp" (by part, as
@@ -124,15 +124,24 @@ func waiting_text() -> String:
 	return ""
 
 
+## The link for the HUD chip: "state" 0 fine, 1 slow, 2 lost; "who" is "you" when this PC's
+## own link is down (the server is silent too), "friend" when only the friend went quiet.
 func connection() -> Dictionary:
 	var s := SETTINGS
 	var quiet := _puppet.quiet_time() if _puppet else 0.0
+	var server_quiet := float(net.server_quiet_time())
 	var state := 0
-	if not net.in_match() or quiet >= s.lost_after:
+	var who := ""
+	if not net.in_match() or server_quiet >= s.lost_after:
 		state = 2
-	elif quiet >= s.quiet_after or net.round_trip > s.slow_round_trip:
+		who = "you"
+	elif quiet >= s.lost_after:
+		state = 2
+		who = "friend"
+	elif quiet >= s.quiet_after or server_quiet >= s.quiet_after or net.round_trip > s.slow_round_trip:
 		state = 1
-	return {"state": state, "ping_ms": roundi(net.round_trip * 1000.0) if net.round_trip >= 0.0 else -1}
+	return {"state": state, "who": who,
+		"ping_ms": roundi(net.round_trip * 1000.0) if net.round_trip >= 0.0 else -1}
 
 
 ## Online both players always check their gear first (there is no walk and no restart),
@@ -233,7 +242,8 @@ func _advance_phase(delta: float) -> void:
 			if rival.has_kite_in_air():
 				rival_air_time += delta
 	if phase != Phase.FINISHED and _puppet and _puppet.quiet_time() >= SETTINGS.friend_gone_after:
-		_end_online("none", "quiet")
+		# Silent friend: if the server is silent too, it's this PC's own link.
+		_end_online("none", "lost" if float(net.server_quiet_time()) >= SETTINGS.lost_after else "quiet")
 	_send_snapshots(delta)
 
 

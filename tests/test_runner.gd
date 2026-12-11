@@ -1692,6 +1692,7 @@ func test_online() -> void:
 	await _online_fight()
 	await _online_winning_cut()
 	await _online_friend_leaves()
+	await _online_link_drop()
 
 
 ## XP on the online account (Part D), against the stand-in server: the first login takes this
@@ -2131,4 +2132,58 @@ func _online_friend_leaves() -> void:
 	_check(screen.report.get("why", "") == "no_fight" and a.server_result.is_empty()
 		and ((pair["referee"] as Node).get("profiles").store as Dictionary).is_empty(),
 		"online: called off before the fight, nothing is recorded and the result screen says so")
+	await _run(screen.show_delay + 0.3)
+	_check((screen.get_node("%Winner") as Label).text.ends_with("The fight never began, so nothing counts.")
+		and (screen.get_node("%SurvivedNote") as Label).text == "The fight never began.",
+		"online: its result screen doesn't claim the cuts and time up count")
+	await _free_pair(pair)
+
+
+## The host's link drops mid-fight without a word (Wi-Fi gone): nothing more goes either way
+## and nobody is told. Each PC must end the match on its own, blame the right link, and show
+## no contest; the server records the match once when the guest leaves.
+func _online_link_drop() -> void:
+	print("-- online: the host's link drops mid-fight, without a word")
+	var pair: Dictionary = await _online_pair("rooftop")
+	var a: OnlineMatch = pair["matches"][0]
+	var b: OnlineMatch = pair["matches"][1]
+	var referee: Node = pair["referee"]
+	var s := OnlineMatch.SETTINGS
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	var t := 0.0
+	while a.phase != Match.Phase.PLAYING and t < 120.0:
+		await get_tree().physics_frame
+		t += dt
+	_check(a.phase == Match.Phase.PLAYING, "online drop: the fight began (%.0f s)" % t)
+	await _run(2.0)
+	referee.drop(pair["ends"][0])
+	await _run(s.lost_after + 0.5)
+	var ca := a.connection()
+	var cb := b.connection()
+	print("  after %.1f s: host chip %s, guest chip %s" % [s.lost_after + 0.5, ca, cb])
+	_check(int(ca["state"]) == 2 and String(ca["who"]) == "you" and int(cb["state"]) == 2 and String(cb["who"]) == "friend",
+		"online drop: the host sees its own link lost, the guest sees the host gone quiet")
+	_check(a.phase == Match.Phase.PLAYING and b.phase == Match.Phase.PLAYING,
+		"online drop: neither ends the match before friend_gone_after")
+	t = 0.0
+	while not (a.phase == Match.Phase.FINISHED and b.phase == Match.Phase.FINISHED) and t < s.friend_gone_after + 2.0:
+		await get_tree().physics_frame
+		t += dt
+	print("  host: %s \"%s\"; guest: %s \"%s\"" % [Match.Result.keys()[a.result], a.end_reason,
+		Match.Result.keys()[b.result], b.end_reason])
+	_check(a.result == Match.Result.NONE and a.end_reason == "The connection to the server dropped"
+		and b.result == Match.Result.NONE and b.end_reason.begins_with("Nothing heard from hosty"),
+		"online drop: both end with no result, each naming the right link")
+	var sa := a.get_node("ResultScreen") as ResultScreen
+	await _run(sa.show_delay + s.result_wait + 0.5)  # it waits for a RESULT that never comes
+	var wa := sa.get_node("%Winner") as Label
+	var wb := (b.get_node("ResultScreen") as ResultScreen).get_node("%Winner") as Label
+	_check(wa.text.contains("still count") and wb.text.contains("still count"),
+		"online drop: the result screens say cuts and time up still count (the fight began)")
+	var store: Dictionary = referee.get("profiles").store
+	_check(store.has("host-id") and store.has("guest-id") and a.server_result.is_empty() and b.server_result.is_empty(),
+		"online drop: the server recorded both players' match when the guest left; no RESULT got through")
+	await _run(referee.get("server_notice_after") as float)  # the server notices the dead link: no harm
+	_check(a.phase == Match.Phase.FINISHED and b.phase == Match.Phase.FINISHED,
+		"online drop: the server noticing the dead link later changes nothing")
 	await _free_pair(pair)
