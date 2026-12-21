@@ -94,6 +94,7 @@ func _ready() -> void:
 	location = scene.instantiate() as Location
 	add_child(location)
 	move_child(location, 0)
+	Festivals.dress(location, Game.selected_location)
 	if location.wind_settings:
 		wind.apply_settings(location.wind_settings)
 	_place_flyers()

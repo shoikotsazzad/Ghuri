@@ -43,6 +43,11 @@ return {
     {id = "green_corners", xp = 1000},
     {id = "festival_star", xp = 1600},
     {id = "night_hawk", xp = 2400},
+    {id = "boishakh_sun", xp = 0},
+    {id = "procession_owl", xp = 0},
+    {id = "winter_heavyweight", xp = 0},
+    {id = "shakrain_night", xp = 0},
+    {id = "fog_runner", xp = 0},
   },
   spools = {
     {id = "plain", xp = 0, early_snap_xp = 0},

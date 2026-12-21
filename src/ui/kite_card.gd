@@ -2,7 +2,7 @@ class_name KiteCard
 extends Button
 ## One item in the kite shop grid, a kite or a spool: its picture in a rarity frame (a glow in
 ## its own colour behind it), the name, three stat bars, and a badge: the XP a locked one
-## needs, "IN USE", or "NEW" for a fresh unlock. Unlocked cards shine now and then. The whole
+## needs (a festival kite: the date it returns), "IN USE", or "NEW" for a fresh unlock. Unlocked cards shine now and then. The whole
 ## card is the button.
 
 ## Emitted when the card is clicked (locked cards too: the shop shows what they need).
@@ -46,6 +46,8 @@ func setup(k: KiteType, is_unlocked: bool, in_use: bool, is_new := false) -> voi
 	_preview.kite = k
 	_set_stats(["WEIGHT", "WIND", "CUT"], [k.weight, k.wind_response, k.cut_strength])
 	_finish(k.display_name, k.xp_required, k.tier, k.body_color, is_unlocked, in_use, is_new)
+	if k.festival != "":
+		_lock_text.text = "RETURNS %s" % Festivals.return_date(k.festival).to_upper()
 
 
 func setup_spool(s: SpoolType, is_unlocked: bool, in_use: bool, is_new := false) -> void:

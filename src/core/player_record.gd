@@ -167,7 +167,7 @@ func record(outcome: Outcome, my_cuts: int, against: int, survival: float, early
 	var new_wins := wins + (1 if outcome == Outcome.WIN else 0)
 	var new_cuts := cuts + my_cuts
 	var all_kites := true
-	for k in KITES.kites:
+	for k in KITES.regular():
 		all_kites = all_kites and k.is_unlocked(new_xp)
 	var p := PROGRESSION
 	var checks := {
@@ -318,6 +318,8 @@ func load_from(cfg: ConfigFile, section: String) -> void:
 ## `all` true, everything unlocked right now counts as seen too (a fresh or migrated save).
 func _mark_unlocked_seen(all := true) -> void:
 	for k in KITES.kites:
+		if k.festival != "":
+			continue  # a festival's kites are NEW the first time they open
 		if k.xp_required == 0 or (all and k.is_unlocked(xp)):
 			seen[k.id] = true
 	for s in SPOOLS.spools:

@@ -113,7 +113,7 @@ func _xp_for(outcome: String, cuts: int, survival: float, early_snaps: int, spoo
 
 func _award(p: Dictionary, hat_trick: bool, survivor: bool) -> Array:
 	var all_kites := true
-	for k in KITES.kites:
+	for k in KITES.regular():
 		all_kites = all_kites and int(p["xp"]) >= k.xp_required
 	var checks := {"first_win": int(p["wins"]) >= 1, "first_cut": int(p["cuts"]) >= 1, "hat_trick": hat_trick,
 		"survivor": survivor, "regular": int(p["matches"]) >= PROG.regular_matches, "collector": all_kites}

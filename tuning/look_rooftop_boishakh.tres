@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="LookSettings" format=3]
+
+[ext_resource type="Script" path="res://src/core/tuning/look_settings.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr" id="2_sky"]
+
+[resource]
+script = ExtResource("1_script")
+sky_panorama = ExtResource("2_sky")
+panorama_sun_u = 0.5951
+panorama_energy = 1.55
+panorama_clamp = 4.0
+palette_blend = 0.1
+horizon_haze = 0.35
+horizon_haze_height = 0.1
+zenith_color = Color(0.2471, 0.4980, 0.7686, 1)
+horizon_color = Color(0.8118, 0.8667, 0.8941, 1)
+sun_glow_color = Color(1.0000, 0.8627, 0.6275, 1)
+cloud_amount = 0.12
+cloud_opacity = 0.25
+sun_elevation_deg = 48.0
+sun_color = Color(1.0000, 0.9412, 0.8471, 1)
+sun_energy = 1.12
+ambient_color = Color(0.5608, 0.6392, 0.7686, 1)
+ambient_energy = 0.42
+fog_begin = 40.0
+fog_end = 480.0
+fog_max = 0.8
+saturation = 1.08
+contrast = 1.1

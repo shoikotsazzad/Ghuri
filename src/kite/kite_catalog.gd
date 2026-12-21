@@ -15,5 +15,10 @@ func find(id: String) -> KiteType:
 	return starter()
 
 
+## The kites sold all year (no festival kites).
+func regular() -> Array[KiteType]:
+	return kites.filter(func(k: KiteType) -> bool: return k.festival == "")
+
+
 func starter() -> KiteType:
 	return kites[0] if not kites.is_empty() else null

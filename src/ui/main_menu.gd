@@ -23,6 +23,7 @@ func _ready() -> void:
 	%SingleCard.pressed.connect(_open_locations.bind(false, true))
 	%TwoCard.pressed.connect(_open_locations.bind(true, true))
 	%OnlineCard.pressed.connect(Game.open_online)
+	%FestivalBanner.pressed.connect(Game.open_kite_select.bind(false, true))
 	%ShopButton.pressed.connect(Game.open_kite_select.bind(false))
 	%ProfileButton.pressed.connect(_open_profile)
 	%SettingsButton.pressed.connect(_open_settings)
@@ -46,6 +47,8 @@ func _ready() -> void:
 	%ResetYes.pressed.connect(_reset)
 	%Version.text = "Prototype  ·  v%s" % ProjectSettings.get_setting("application/config/version", "0")
 	Profile.changed.connect(_refresh)
+	Festivals.changed.connect(_refresh)
+	Festivals.check()
 	_refresh()
 	_start.grab_focus()
 	# Back online if the link dropped (matches waiting for the account then sync).
@@ -84,7 +87,7 @@ func _refresh() -> void:
 	%TwoPreviewTwo.kite = Profile.player(1).selected_kite()
 	%OnlinePreviewOne.kite = k
 	# A friend's kite: the next one in the shop, in its second colours.
-	var kites := Profile.KITES.kites
+	var kites := Profile.KITES.regular()
 	%OnlinePreviewTwo.kite = kites[(kites.find(k) + 1) % kites.size()] if not kites.is_empty() else k
 
 
@@ -187,7 +190,8 @@ func _open_profile() -> void:
 	%ProfileNext.text = _next_unlock(rec.xp)
 	%WinRate.text = "%d%%" % roundi(100.0 * rec.wins / rec.matches) if rec.matches > 0 else "-"
 	var unlocked := 0
-	for k in Profile.KITES.kites:
+	var regular := Profile.KITES.regular()
+	for k in regular:
 		if k.is_unlocked(rec.xp):
 			unlocked += 1
 	var grid: GridContainer = %StatsGrid
@@ -198,7 +202,7 @@ func _open_profile() -> void:
 			["Losses", str(rec.losses), "close"], ["Draws", str(rec.draws), "medal"],
 			["Kites cut", str(rec.cuts), "cut"], ["Best time up", _clock(rec.best_survival), "flame"],
 			["Time flown", _clock(rec.total_survival), "clock"],
-			["Kites unlocked", "%d / %d" % [unlocked, Profile.KITES.kites.size()], "unlocked"]]:
+			["Kites unlocked", "%d / %d" % [unlocked, regular.size()], "unlocked"]]:
 		grid.add_child(_stat_tile(stat[0], stat[1], stat[2]))
 	(%ProfileChart as MatchChart).history = rec.history
 	var badges: GridContainer = %BadgeRow

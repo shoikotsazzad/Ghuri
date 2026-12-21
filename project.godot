@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 Game="*res://src/core/game.gd"
+Festivals="*res://src/core/festivals.gd"
 Profile="*res://src/core/profile.gd"
 UiFx="*res://src/ui/ui_fx.gd"
 Nakama="*res://addons/com.heroiclabs.nakama/Nakama.gd"

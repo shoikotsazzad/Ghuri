@@ -191,7 +191,7 @@ func _build_panel(i: int, two: bool) -> Control:
 	var inset := PanelContainer.new()
 	inset.theme_type_variation = &"InsetPanel"
 	var gear := HBoxContainer.new()
-	gear.add_theme_constant_override("separation", 14)
+	gear.add_theme_constant_override("separation", 10)
 	inset.add_child(gear)
 	var kite: KiteType = p.get("kite")
 	var spool: SpoolType = p.get("spool")
@@ -268,6 +268,12 @@ func _name_block(caption: String, value: String) -> Control:
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(c)
 	v.add_child(n)
+	# Room for the longest word, so a name wraps between words and never inside one.
+	n.ready.connect(func() -> void:
+		for word in value.split(" "):
+			var w := n.get_theme_font(&"font").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				n.get_theme_font_size(&"font_size")).x
+			n.custom_minimum_size.x = maxf(n.custom_minimum_size.x, ceilf(w) + 2.0))
 	return v
 
 
@@ -333,7 +339,11 @@ func _own_detail(p: Dictionary, id: String) -> String:
 	var spool: SpoolType = p.get("spool")
 	match id:
 		"kite":
-			return "%s: spine and bow tied in, paper tight" % (kite.display_name if kite else "Kite")
+			if kite == null:
+				return "Spine and bow tied in, paper tight"
+			if kite.festival != "":  # its own frame, described in full
+				return kite.assembly[0].to_upper() + kite.assembly.substr(1)
+			return "%s: %s" % [kite.display_name, kite.assembly]
 		"bridle":
 			var b := flyer.kite_settings.bridle_height
 			var mark := "the middle mark" if absf(b - 0.5) < 0.04 else ("high on the spine" if b > 0.5 else "low on the spine")
@@ -341,6 +351,8 @@ func _own_detail(p: Dictionary, id: String) -> String:
 		"line":
 			return "Knotted to the bridle, %d m out to start" % roundi(flyer.line_settings.start_length)
 		"tail":
+			if kite and kite.tail_note != "":
+				return kite.tail_note
 			var speed := _wind_speed()
 			var steps := game.prep_settings.tail_wind_steps if game.prep_settings else Vector2(3.5, 6.0)
 			var advice := "a short tail" if speed < steps.x else ("a medium tail" if speed < steps.y else "a long tail to keep it steady")

@@ -1,24 +1,28 @@
 extends Control
-## The kite shop: kites and spools, each a card in a rarity frame (picture, name, stats, and
+## The kite shop: kites, festival kites and spools, each a card in a rarity frame (picture, name, stats, and
 ## the XP a locked one needs), and a large turning preview of the selected one with a Use
 ## button. Selecting a card swoops the preview in and fills its stat bars. Locked items say
 ## what they need and can't be chosen. Opened from a match (pause menu or result screen),
-## choosing starts a new match at the same place.
+## choosing starts a new match at the same place. Festival kites are locked outside their
+## festival, with the date they return.
 ## Menu code only: it talks to Game (scene flow) and Profile (XP, the chosen kite and spool).
 
 const CARD_SCENE := preload("res://src/ui/kite_card.tscn")
 const CHECK_ICON := preload("res://assets/ui/icons/check.png")
+const LOCK_ICON := preload("res://assets/ui/icons/locked.png")
 const PLAY_ICON := preload("res://assets/ui/icons/play.png")
 const TIER_NAMES := ["Common", "Rare", "Epic", "Legendary"]
 
 ## How long the "locked" message stays up, s.
 @export var toast_seconds := 2.6
 
+enum Tab { KITES, FESTIVAL, SPOOLS }
+
 var _cards: Array[KiteCard] = []
 var _selected: KiteCard
 var _toast_tween: Tween
 var _bar_tween: Tween
-var _showing_spools := false
+var _tab := Tab.KITES
 
 @onready var _grid: GridContainer = %Grid
 @onready var _use: Button = %UseButton
@@ -27,13 +31,17 @@ var _showing_spools := false
 func _ready() -> void:
 	_use.pressed.connect(_on_use)
 	%BackButton.pressed.connect(Game.go_to_menu)
-	%KitesTab.pressed.connect(_show_tab.bind(false))
-	%SpoolsTab.pressed.connect(_show_tab.bind(true))
+	%KitesTab.pressed.connect(_show_tab.bind(Tab.KITES))
+	%FestivalTab.pressed.connect(_show_tab.bind(Tab.FESTIVAL))
+	%SpoolsTab.pressed.connect(_show_tab.bind(Tab.SPOOLS))
+	# A festival began or ended while the shop is open: its kites open or lock.
+	Festivals.changed.connect(func() -> void: _show_tab(_tab))
 	if Game.kite_select_from_match:
 		%Title.text = "Choose your kite"
 		%BackButton.text = "MAIN MENU"
 		%Hint.text = "Pick a kite, then fly at the %s." % Game.location_display_name().to_lower()
-	_show_tab(false)
+	var festival := Game.kite_select_festival or Game.flags.has("festival-tab") or Profile.selected_kite().festival != ""
+	_show_tab(Tab.FESTIVAL if festival else Tab.KITES)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -42,18 +50,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		Game.go_to_menu()
 
 
-func _show_tab(spools: bool) -> void:
-	_showing_spools = spools
-	%KitesTab.set_pressed_no_signal(not spools)
+func _show_tab(tab: Tab) -> void:
+	_tab = tab
+	var spools := tab == Tab.SPOOLS
+	%KitesTab.set_pressed_no_signal(tab == Tab.KITES)
+	%FestivalTab.set_pressed_no_signal(tab == Tab.FESTIVAL)
 	%SpoolsTab.set_pressed_no_signal(spools)
-	%TabNote.text = "Spools change how your line behaves. Free ones never cut weaker." if spools \
-		else "New kites unlock as your XP grows."
+	match tab:
+		Tab.KITES:
+			%TabNote.text = "New kites unlock as your XP grows."
+		Tab.FESTIVAL:
+			%TabNote.text = "Free for everyone during the %s." % Festivals.current.display_name \
+				if Festivals.current else "Open to everyone while their festival is on."
+		Tab.SPOOLS:
+			%TabNote.text = "Spools change how your line behaves."
 	for c in _cards:
 		c.queue_free()
 	_cards.clear()
 	var rec := Profile.player(0)
 	var in_use: Resource = Profile.selected_spool() if spools else Profile.selected_kite()
-	var items: Array = Profile.SPOOLS.spools if spools else Profile.KITES.kites
+	var items: Array = Profile.SPOOLS.spools
+	if tab == Tab.KITES:
+		items = Profile.KITES.regular()
+	elif tab == Tab.FESTIVAL:
+		items = _festival_kites()
 	for it: Resource in items:
 		var card := CARD_SCENE.instantiate() as KiteCard
 		_grid.add_child(card)
@@ -65,16 +85,38 @@ func _show_tab(spools: bool) -> void:
 			card.setup(it, open, it == in_use, fresh)
 		card.picked.connect(_on_picked)
 		_cards.append(card)
+	# Start on the one in use, else the first open one, else the first.
+	var start: KiteCard = null
 	for card in _cards:
-		if card.item() == in_use:
-			_select(card, false)
-			card.grab_focus.call_deferred()
+		if card.item() == in_use or start == null or (card.unlocked and not start.unlocked):
+			if start == null or start.item() != in_use:
+				start = card
+	if start:
+		_select(start, false)
+		start.grab_focus.call_deferred()
+
+
+## The festival kites, those of the festival going on now first.
+func _festival_kites() -> Array[KiteType]:
+	var open: Array[KiteType] = []
+	var shut: Array[KiteType] = []
+	for k in Profile.KITES.kites:
+		if k.festival != "":
+			(open if k.is_unlocked(0) else shut).append(k)
+	open.append_array(shut)
+	return open
 
 
 func _on_picked(card: KiteCard) -> void:
 	var it := card.item()
 	if not card.unlocked:
 		card.shake()
+		if card.kite and card.kite.festival != "":
+			var e := Festivals.CALENDAR.find(card.kite.festival)
+			_select(card, true)
+			_show_toast("%s is a %s kite. It returns on %s." % [card.kite.display_name,
+				e.display_name if e else "festival", Festivals.return_date(card.kite.festival)])
+			return
 		var need: int = it.xp_required - Profile.xp
 		_show_toast("%s unlocks at %s XP. You need %s more." % [
 			it.display_name, _thousands(it.xp_required), _thousands(need)])
@@ -148,6 +190,11 @@ func _stat_names(names: Array) -> void:
 
 func _refresh_use() -> void:
 	var it := _selected.item()
+	if not _selected.unlocked:
+		_use.text = "RETURNS %s" % Festivals.return_date(it.festival).to_upper()
+		_use.icon = UiFx.framed_icon(_use, LOCK_ICON)
+		_use.disabled = true
+		return
 	var in_use: bool = (Profile.selected_spool() if _selected.spool else Profile.selected_kite()) == it
 	var noun := "spool" if _selected.spool else "kite"
 	if Game.kite_select_from_match:
@@ -165,7 +212,7 @@ func _refresh_use() -> void:
 
 
 func _on_use() -> void:
-	if _selected == null:
+	if _selected == null or not _selected.unlocked:
 		return
 	var ok := Profile.select_spool(_selected.spool) if _selected.spool else Profile.select_kite(_selected.kite)
 	if not ok:

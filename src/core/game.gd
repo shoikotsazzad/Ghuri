@@ -23,6 +23,8 @@ extends Node
 ##                              (mode: single or two players; two: where two players fly)
 ##   --pause-at=SECONDS         dev: open the pause menu at this time (screenshots)
 ##   --dev-xp=N                 dev: pretend the profile has N XP (nothing is saved)
+##   --date=YYYY-MM-DD          dev: pretend it's this date, for the festivals (nothing is saved)
+##   --festival-tab             dev: the kite shop opens on the festival kites
 ##   --prep[=gear]              dev: start a match run straight from the scene with the walk to
 ##                              the spot and the gear check (=gear: the gear check only)
 ##   --dev-press=pull@12,p2_pull@12.5  dev: press (and let go of) input actions at these times
@@ -62,6 +64,8 @@ var autopilot := false
 ## True when the kite shop was opened from a match (pause menu or result screen): choosing a
 ## kite then starts a new match.
 var kite_select_from_match := false
+## The kite shop opens on the festival kites (from the main menu's festival banner).
+var kite_select_festival := false
 ## The story chapter to play (1 = the first). The story match starts here and moves it on as
 ## chapters finish, so a restart replays the chapter you're on.
 var story_chapter := 1
@@ -277,8 +281,10 @@ func go_to_menu() -> void:
 
 
 ## The kite shop. From a match, choosing a kite starts a new match at the same place.
-func open_kite_select(from_match: bool) -> void:
+## `festival`: on the festival kites.
+func open_kite_select(from_match: bool, festival := false) -> void:
 	kite_select_from_match = from_match
+	kite_select_festival = festival
 	_change_scene(KITE_SELECT_SCENE)
 
 

@@ -361,10 +361,11 @@ func take_penalty(index: int) -> float:
 	return amount
 
 
-## Autopilot demos, the headless tests, --dev-xp runs and --online-login test accounts (two
+## Autopilot demos, the headless tests, --dev-xp and --date runs and --online-login test accounts (two
 ## game windows on one computer) never change the saved profile.
 func can_save() -> bool:
 	return (not Game.autopilot and not Game.flags.has("test") and not Game.flags.has("dev-xp")
+		and not Game.flags.has("date")
 		and not Game.flags.has("online-login"))
 
 

@@ -98,6 +98,7 @@ func _initialize() -> void:
 	_controls(t)
 	_hud(t)
 	_story(t)
+	_festival(t)
 	_widgets(t)
 	var err := ResourceSaver.save(t, OUT)
 	print("[make_theme] saved ", OUT, " -> ", error_string(err))
@@ -660,6 +661,23 @@ func _story(t: Theme) -> void:
 	_label(t, "ChapterNumber", bebas, SIZE.heading, GOLD_LIGHT, Color(SHADOW, 0.7), 3)
 	_label(t, "ChapterTitle", shrikhand, SIZE.display, CREAM, Color(SHADOW, 0.6), 5, 12)
 	_label(t, "ChapterLine", roboto_medium, SIZE.lead, Color(CREAM, 0.92), Color(SHADOW, 0.6), 2)
+
+
+## The main menu's festival banner: a wide slanted button, its accent bar and edge in the
+## festival's colour (festival_banner.gd tints a copy).
+func _festival(t: Theme) -> void:
+	t.set_type_variation(&"FestivalBanner", &"Button")
+	var m := Vector4(0, 0, 0, 0)
+	_set_button(t, "FestivalBanner",
+		_slash(Color(SLATE_DARK, 0.9), Color(SUN_GOLD, 0.7), 1, SUN_GOLD, 0.1, Color(SHADOW, 0.3),
+			Color(SHADOW, 0.5), 12, 4, m),
+		_slash(Color(SLATE, 0.96), GOLD_LIGHT, 2, GOLD_LIGHT, 0.16, Color(SHADOW, 0.3), Color(SUN_GOLD, 0.5), 22, 0, m),
+		_slash(SLATE_DARK, SUN_GOLD, 2, SUN_GOLD, 0.04, Color(SHADOW, 0.2), Color(SHADOW, 0.3), 3, 1, m),
+		_slash(Color(SLATE_DARK, 0.8), Color(CREAM, 0.1), 1, SUN_GOLD, 0.0, Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 0, m),
+		CREAM)
+	_label(t, "FestivalName", shrikhand, SIZE.card, CREAM, Color(SHADOW, 0.6), 3, 4)
+	_label(t, "FestivalClock", bebas, SIZE.card, GOLD_LIGHT, Color(SHADOW, 0.7), 2)
+	_label(t, "FestivalNote", roboto_medium, SIZE.small, Color(CREAM, 0.88), Color(SHADOW, 0.6), 1)
 
 
 ## A slanted plate (toasts, warnings): fill, a solid block at the left end in `block`, a

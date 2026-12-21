@@ -591,7 +591,7 @@ func server_time() -> float:
 
 func _join(match_id: String, role: String, friend_info: Dictionary, location: String) -> String:
 	var rec := Profile.player(0)
-	var meta := {"level": str(rec.level()), "kite": rec.kite_id, "spool": rec.spool_id}
+	var meta := {"level": str(rec.level()), "kite": rec.selected_kite().id, "spool": rec.selected_spool().id}
 	current_match = {"id": match_id, "role": role, "friend": friend_info, "location": location}
 	_best_trip = INF
 	_ping_left = 0.0

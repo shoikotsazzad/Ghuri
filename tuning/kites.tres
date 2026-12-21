@@ -112,6 +112,111 @@ weight = 0.38
 wind_response = 0.86
 cut_strength = 0.86
 
+[sub_resource type="Resource" id="kite_boishakh_sun"]
+script = ExtResource("2_type")
+id = "boishakh_sun"
+display_name = "Boishakh Sun"
+description = "A New Year kite in red and white. Light paper on a thin bow: it answers at once and climbs in a gentle spring breeze."
+kite_settings = ExtResource("3_physics")
+xp_required = 0
+festival = "pohela_boishakh"
+assembly = "light paper on a thin bow, tied loose"
+tail_note = "Short red ribbon tail, light for the spring wind"
+body_color = Color(0.9569, 0.9294, 0.8784, 1)
+top_color = Color(0.8275, 0.1255, 0.1725, 1)
+tail_color = Color(0.8275, 0.1255, 0.1725, 1)
+tier = 1
+second_body_color = Color(0.8275, 0.1255, 0.1725, 1)
+second_top_color = Color(0.9569, 0.9294, 0.8784, 1)
+second_tail_color = Color(0.9569, 0.9294, 0.8784, 1)
+weight = 0.35
+wind_response = 0.75
+cut_strength = 0.5
+
+[sub_resource type="Resource" id="kite_procession_owl"]
+script = ExtResource("2_type")
+id = "procession_owl"
+display_name = "Procession Owl"
+description = "Yellow and black like the owl masks of the New Year procession. A steady glider that holds its line through gusts."
+kite_settings = ExtResource("3_physics")
+xp_required = 0
+festival = "pohela_boishakh"
+assembly = "wide bow, double-tied at the shoulders"
+tail_note = "Paper streamer tail, keeps it steady"
+body_color = Color(0.9490, 0.7255, 0.1725, 1)
+top_color = Color(0.1373, 0.1255, 0.1216, 1)
+tail_color = Color(0.9569, 0.9294, 0.8784, 1)
+tier = 2
+second_body_color = Color(0.9098, 0.4549, 0.2275, 1)
+second_top_color = Color(0.1373, 0.1255, 0.1216, 1)
+second_tail_color = Color(0.9569, 0.9294, 0.8784, 1)
+weight = 0.6
+wind_response = 0.45
+cut_strength = 0.55
+
+[sub_resource type="Resource" id="kite_winter_heavyweight"]
+script = ExtResource("2_type")
+id = "winter_heavyweight"
+display_name = "Winter Heavyweight"
+description = "A heavy frame and a long white tail for strong winter gusts. Slow to turn, hard to shake."
+kite_settings = ExtResource("3_physics")
+xp_required = 0
+festival = "winter"
+assembly = "double spine and a thick bow, a heavier frame"
+tail_note = "Long white tail, 2 m, tied on in three places"
+body_color = Color(0.1216, 0.2078, 0.4000, 1)
+top_color = Color(0.9333, 0.9412, 0.9333, 1)
+tail_color = Color(0.9333, 0.9412, 0.9333, 1)
+tier = 2
+second_body_color = Color(0.3529, 0.1804, 0.3882, 1)
+second_top_color = Color(0.9333, 0.9412, 0.9333, 1)
+second_tail_color = Color(0.9333, 0.9412, 0.9333, 1)
+weight = 0.85
+wind_response = 0.35
+cut_strength = 0.6
+
+[sub_resource type="Resource" id="kite_shakrain_night"]
+script = ExtResource("2_type")
+id = "shakrain_night"
+display_name = "Shakrain Night"
+description = "Black and gold for the night the old town lights its roofs. Fast in a dash and restless in the hand."
+kite_settings = ExtResource("3_physics")
+xp_required = 0
+festival = "winter"
+assembly = "stiff bow, paper stretched drum-tight"
+tail_note = "Short orange flap, nothing to slow it down"
+body_color = Color(0.1098, 0.1020, 0.1255, 1)
+top_color = Color(0.8863, 0.6549, 0.1804, 1)
+tail_color = Color(0.9333, 0.4196, 0.1725, 1)
+tier = 3
+second_body_color = Color(0.2275, 0.0784, 0.1882, 1)
+second_top_color = Color(0.9333, 0.4196, 0.1725, 1)
+second_tail_color = Color(0.8863, 0.6549, 0.1804, 1)
+weight = 0.5
+wind_response = 0.7
+cut_strength = 0.8
+
+[sub_resource type="Resource" id="kite_fog_runner"]
+script = ExtResource("2_type")
+id = "fog_runner"
+display_name = "Fog Runner"
+description = "Pale as a winter morning. It climbs in the lightest air and gets pushed about in a gust."
+kite_settings = ExtResource("3_physics")
+xp_required = 0
+festival = "winter"
+assembly = "thin spine, wide light paper"
+tail_note = "Thin paper tail, barely there"
+body_color = Color(0.7882, 0.8196, 0.8392, 1)
+top_color = Color(0.4353, 0.6588, 0.8118, 1)
+tail_color = Color(0.9529, 0.9451, 0.9176, 1)
+tier = 1
+second_body_color = Color(0.6824, 0.7255, 0.6980, 1)
+second_top_color = Color(0.8784, 0.7608, 0.4784, 1)
+second_tail_color = Color(0.9529, 0.9451, 0.9176, 1)
+weight = 0.3
+wind_response = 0.8
+cut_strength = 0.45
+
 [resource]
 script = ExtResource("1_cat")
-kites = Array[ExtResource("2_type")]([SubResource("kite_classic"), SubResource("kite_twin_eyes"), SubResource("kite_four_colours"), SubResource("kite_green_corners"), SubResource("kite_festival_star"), SubResource("kite_night_hawk")])
+kites = Array[ExtResource("2_type")]([SubResource("kite_classic"), SubResource("kite_twin_eyes"), SubResource("kite_four_colours"), SubResource("kite_green_corners"), SubResource("kite_festival_star"), SubResource("kite_night_hawk"), SubResource("kite_boishakh_sun"), SubResource("kite_procession_owl"), SubResource("kite_winter_heavyweight"), SubResource("kite_shakrain_night"), SubResource("kite_fog_runner")])

@@ -54,6 +54,8 @@ func _ready() -> void:
 			await test_online()
 		"story":
 			await test_story()
+		"festival":
+			await test_festival()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -1052,7 +1054,7 @@ func test_menus() -> void:
 	var keep_xp := Profile.xp
 	var keep_kite := Profile.kite_id
 	Profile.xp = 0
-	var top := kites.kites[kites.kites.size() - 1]
+	var top := kites.regular()[-1]
 	_check(not Profile.select_kite(top) and Profile.selected_kite() == kites.starter(),
 		"menus: a locked kite can't be chosen (%s needs %d XP)" % [top.display_name, top.xp_required])
 	Profile.xp = top.xp_required
@@ -2582,3 +2584,133 @@ func _story_safety_valve() -> void:
 	_check(ok and levels[0] >= 0.99 and levels[levels.size() - 1] < levels[0],
 		"story 4: the rival's line starts full, then weaker after each line you lose (%s)" % str(levels))
 	await _end_story(m)
+
+
+# ---------------------------------------------------------------- festivals
+
+## The calendar at its edges, the kites that open and lock with it, the banner, the shop and
+## the skies, all on test dates.
+func test_festival() -> void:
+	_check(Festivals.current == null and Festivals.coming() == null, "festival: tests have none unless they ask for a date")
+	for c: Array in [
+			["2027-04-13", ""], ["2027-04-14", "pohela_boishakh"], ["2027-04-20", "pohela_boishakh"], ["2027-04-21", ""],
+			["2026-12-14", ""], ["2026-12-15", "winter"], ["2026-12-31", "winter"], ["2027-01-01", "winter"],
+			["2027-01-15", "winter"], ["2027-01-16", ""], ["2028-02-29", ""]]:
+		var ok := Festivals.pretend(c[0])
+		var id := Festivals.current.id if Festivals.current else ""
+		_check(ok and id == c[1], "festival: %s is %s" % [c[0], c[1] if c[1] != "" else "no festival"])
+	_check(not Festivals.pretend("2027-02-30") and not Festivals.pretend("soon"), "festival: a date that isn't one is refused")
+	_check(Festivals.countdown(4 * 86400 + 6 * 3600 + 12 * 60 + 33) == "4 DAYS 06:12:33"
+		and Festivals.countdown(86400) == "1 DAY 00:00:00" and Festivals.countdown(59.9) == "00:00:59", "festival: the countdown reads right")
+	Festivals.pretend("2027-01-15")
+	_check(Festivals.seconds_left() > 0.0 and Festivals.seconds_left() <= 86400.0, "festival: the last day has under a day left (%s)" % Festivals.countdown(Festivals.seconds_left()))
+	Festivals.pretend("2027-03-31")
+	var soon := Festivals.coming()
+	_check(soon != null and soon.id == "pohela_boishakh" and Festivals.days_until(soon) == 14, "festival: announced 14 days before")
+	Festivals.pretend("2027-03-30")
+	_check(Festivals.coming() == null, "festival: and not 15 days before")
+
+	# The kites.
+	var ids: Array[String] = []
+	var bare := PackedStringArray()
+	for k in Profile.KITES.kites:
+		if k.festival == "":
+			continue
+		ids.append(k.id)
+		if Festivals.CALENDAR.find(k.festival) == null or k.assembly == KiteType.new().assembly or k.tail_note == "" \
+				or k.xp_required != 0 or k.kite_settings != Profile.KITES.starter().kite_settings:
+			bare.append(k.id)
+	_check(ids.size() == 5 and bare.is_empty(),
+		"festival: %d kites, each with a festival, its own assembly and tail, no XP, the Classic's handling %s" % [ids.size(), bare])
+	var keep := Profile.kite_id
+	var heavy := Profile.KITES.find("winter_heavyweight")
+	Festivals.pretend("2026-12-20")
+	_check(Profile.player(0).is_new("fog_runner"), "festival: its kites are NEW")
+	_check(Profile.select_kite(heavy) and Profile.selected_kite() == heavy, "festival: in winter the Winter Heavyweight can be chosen, with no XP")
+	_check(not Profile.select_kite(Profile.KITES.find("boishakh_sun")), "festival: a New Year kite can't, in winter")
+	Festivals.pretend("2027-01-16")
+	_check(Profile.kite_id == heavy.id and Profile.selected_kite() == Profile.KITES.starter(),
+		"festival: when it ends you fly the Classic again, the choice kept")
+	Festivals.pretend("2027-12-15")
+	_check(Profile.selected_kite() == heavy, "festival: and it's back next winter")
+
+	# The gear check describes its own frame and tail.
+	Game.flags["kite"] = "winter_heavyweight"
+	var g := await _new_match("rooftop", Game.Prep.GEAR)
+	var gc := g.get_node("GearCheck")
+	_check("double spine" in String(gc._own_detail(gc._players[0], "kite")).to_lower()
+		and "2 m" in String(gc._own_detail(gc._players[0], "tail")), "festival: the gear check names the heavier frame and the long tail")
+	Game.flags.erase("kite")
+	g.queue_free()
+	await _frames(2)
+
+	# The menu's banner.
+	for c: Array in [["2026-12-20", "Winter Kite Festival", "ENDS IN 26 DAYS"], ["2027-04-14", "Pohela Boishakh", "ENDS IN 6 DAYS"],
+			["2026-12-11", "Winter Kite Festival", "STARTS IN 4 DAYS"], ["2027-04-13", "Pohela Boishakh", "STARTS TOMORROW"], ["2027-08-01", "", ""]]:
+		Festivals.pretend(c[0])
+		var banner := FestivalBanner.new()
+		banner.theme = load("res://src/ui/theme.tres")
+		add_child(banner)
+		await get_tree().process_frame
+		var w := banner.words()
+		_check(not banner.visible if c[1] == "" else banner.visible and w[0] == c[1] and w[2].begins_with(c[2]),
+			"festival: %s, the banner: %s" % [c[0], "hidden" if c[1] == "" else "%s, %s" % [w[0], w[2]]])
+		if c[0] == "2026-12-20":
+			var before := w[2]
+			OS.delay_msec(1100)  # the festival clock is the real one, not the simulation's
+			await get_tree().process_frame
+			await get_tree().process_frame
+			_check(banner.words()[2] != before, "festival: the countdown runs")
+			Festivals.pretend("2027-01-20")
+			_check(not banner.visible, "festival: the banner goes when the festival ends with the menu open")
+		banner.queue_free()
+
+	# The shop: locked cards with the date they return.
+	Festivals.pretend("2026-12-20")
+	Profile.kite_id = Profile.KITES.starter().id
+	Game.kite_select_festival = true
+	var shop := (load("res://src/ui/kite_select.tscn") as PackedScene).instantiate()
+	add_child(shop)
+	await get_tree().process_frame
+	var cards: Array[KiteCard] = shop._cards
+	var open := 0
+	var dated := 0
+	for card in cards:
+		if card.unlocked:
+			open += 1
+		elif card._lock_text.text == "RETURNS APRIL 14":
+			dated += 1
+	_check(cards.size() == 5 and open == 3 and dated == 2, "festival: the shop in winter: 3 open, 2 locked with 'RETURNS APRIL 14'")
+	cards[4].pressed.emit()
+	_check((shop.get_node("%UseButton") as Button).disabled and "April 14" in (shop.get_node("%ToastText") as Label).text,
+		"festival: a locked one can be looked at, not used (%s)" % (shop.get_node("%ToastText") as Label).text)
+	Festivals.pretend("2027-01-16")
+	await get_tree().process_frame
+	open = 0
+	for card: KiteCard in shop._cards:
+		open += 1 if card.unlocked else 0
+	_check(open == 0 and shop._cards.size() == 5, "festival: it ends with the shop open: all five locked, still there")
+	Game.kite_select_festival = false
+	shop.queue_free()
+
+	# The skies.
+	for c: Array in [["2026-12-20", "winter"], ["2027-04-14", "pohela_boishakh"], ["2027-08-01", ""]]:
+		for place: String in ["rooftop", "field"]:
+			Festivals.pretend(c[0])
+			var m := await _new_match(place, Game.Prep.NONE)
+			var air: Atmosphere = null
+			for n in m.location.get_children():
+				if n is Atmosphere:
+					air = n
+			var sky := m.location.get_node_or_null("FestivalSky") as FestivalSky
+			var e := Festivals.CALENDAR.find(c[1])
+			if e:
+				_check(air.settings == e.look_for(place) and sky != null and sky.kite_count == e.sky_kites_for(place),
+					"festival: %s on the %s: its own sky, %d far kites" % [e.display_name, place, sky.kite_count if sky else 0])
+			else:
+				_check(sky == null and air.settings.resource_path == "res://tuning/look_%s.tres" % place,
+					"festival: no festival: the %s looks as usual" % place)
+			m.queue_free()
+			await _frames(2)
+	Profile.kite_id = keep
+	Festivals.pretend("")

@@ -1280,6 +1280,317 @@ layers = Array[StyleBox]([SubResource("StyleBoxFlat_het1x"), SubResource("StyleB
 bg_color = Color(0.023529412, 0.039215688, 0.07058824, 0.6)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_o1ck3"]
+bg_color = Color(0.06666667, 0.101960786, 0.15686275, 0.8)
+skew = Vector2(0.32, 0)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mcenw"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.96862745, 0.9254902, 0.84705883, 0.1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_37d8d"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_left = 6
+border_color = Color(0.9490196, 0.6509804, 0.3529412, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+expand_margin_left = 13.0
+
+[sub_resource type="StyleBox" id="StyleBox_6eoo7"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+script = ExtResource("2_jc0sv")
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_o1ck3"), SubResource("StyleBoxFlat_mcenw"), SubResource("StyleBoxFlat_37d8d")])
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sp7cu"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.37254903, 0.84705883, 0.78431374, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+expand_margin_left = 4.0
+expand_margin_top = 4.0
+expand_margin_right = 4.0
+expand_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_d36m7"]
+bg_color = Color(0.105882354, 0.14901961, 0.21960784, 0.96)
+skew = Vector2(0.32, 0)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+shadow_color = Color(0.9490196, 0.6509804, 0.3529412, 0.5)
+shadow_size = 22
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_88blm"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_top = 18
+border_color = Color(1, 1, 1, 0.16)
+border_blend = true
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tb1hf"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_top = 1
+border_color = Color(1, 1, 1, 0.288)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wsbbc"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_bottom = 12
+border_color = Color(0.023529412, 0.039215688, 0.07058824, 0.3)
+border_blend = true
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_r8xla"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.8392157, 0.5411765, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fab21"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_left = 6
+border_color = Color(1, 0.8392157, 0.5411765, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+expand_margin_left = 13.0
+
+[sub_resource type="StyleBox" id="StyleBox_moxip"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+script = ExtResource("2_jc0sv")
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_d36m7"), SubResource("StyleBoxFlat_88blm"), SubResource("StyleBoxFlat_tb1hf"), SubResource("StyleBoxFlat_wsbbc"), SubResource("StyleBoxFlat_r8xla"), SubResource("StyleBoxFlat_fab21")])
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mbjl8"]
+bg_color = Color(0.06666667, 0.101960786, 0.15686275, 1)
+skew = Vector2(0.32, 0)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.3)
+shadow_size = 3
+shadow_offset = Vector2(0, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_n24vo"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_top = 18
+border_color = Color(1, 1, 1, 0.04)
+border_blend = true
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fvowc"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_top = 1
+border_color = Color(1, 1, 1, 0.072)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qcjl5"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_bottom = 12
+border_color = Color(0.023529412, 0.039215688, 0.07058824, 0.2)
+border_blend = true
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5pf4q"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.9490196, 0.6509804, 0.3529412, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0eflp"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_left = 6
+border_color = Color(0.9490196, 0.6509804, 0.3529412, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+expand_margin_left = 13.0
+
+[sub_resource type="StyleBox" id="StyleBox_8ai08"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+script = ExtResource("2_jc0sv")
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_mbjl8"), SubResource("StyleBoxFlat_n24vo"), SubResource("StyleBoxFlat_fvowc"), SubResource("StyleBoxFlat_qcjl5"), SubResource("StyleBoxFlat_5pf4q"), SubResource("StyleBoxFlat_0eflp")])
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_y85lv"]
+bg_color = Color(0.06666667, 0.101960786, 0.15686275, 0.9)
+skew = Vector2(0.32, 0)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.5)
+shadow_size = 12
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2r3r2"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_top = 18
+border_color = Color(1, 1, 1, 0.1)
+border_blend = true
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wc0xl"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_top = 1
+border_color = Color(1, 1, 1, 0.18)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_uleoo"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_bottom = 12
+border_color = Color(0.023529412, 0.039215688, 0.07058824, 0.3)
+border_blend = true
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jpxk2"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9490196, 0.6509804, 0.3529412, 0.7)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_a30av"]
+draw_center = false
+skew = Vector2(0.32, 0)
+border_width_left = 6
+border_color = Color(0.9490196, 0.6509804, 0.3529412, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 3
+expand_margin_left = 13.0
+
+[sub_resource type="StyleBox" id="StyleBox_sckjp"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+script = ExtResource("2_jc0sv")
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_y85lv"), SubResource("StyleBoxFlat_2r3r2"), SubResource("StyleBoxFlat_wc0xl"), SubResource("StyleBoxFlat_uleoo"), SubResource("StyleBoxFlat_jpxk2"), SubResource("StyleBoxFlat_a30av")])
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5x5f7"]
 bg_color = Color(0.9490196, 0.6509804, 0.3529412, 0.95)
 corner_radius_top_left = 8
 corner_radius_top_right = 2
@@ -1290,7 +1601,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.3)
 shadow_size = 4
 shadow_offset = Vector2(0, 1)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mcenw"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ebs3u"]
 draw_center = false
 border_width_top = 30
 border_color = Color(1, 1, 1, 0.3)
@@ -1301,7 +1612,7 @@ corner_radius_bottom_right = 8
 corner_radius_bottom_left = 2
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_37d8d"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2gdd3"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -1314,7 +1625,7 @@ corner_radius_bottom_right = 8
 corner_radius_bottom_left = 2
 corner_detail = 1
 
-[sub_resource type="StyleBox" id="StyleBox_6eoo7"]
+[sub_resource type="StyleBox" id="StyleBox_q2d7a"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 9.0
@@ -1322,12 +1633,12 @@ content_margin_top = 4.0
 content_margin_right = 11.0
 content_margin_bottom = 4.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_o1ck3"), SubResource("StyleBoxFlat_mcenw"), SubResource("StyleBoxFlat_37d8d")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_5x5f7"), SubResource("StyleBoxFlat_ebs3u"), SubResource("StyleBoxFlat_2gdd3")])
 
-[sub_resource type="StyleBoxLine" id="StyleBoxLine_sp7cu"]
+[sub_resource type="StyleBoxLine" id="StyleBoxLine_ej0gw"]
 color = Color(0.96862745, 0.9254902, 0.84705883, 0.14)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_d36m7"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xigi7"]
 content_margin_left = 0.0
 content_margin_top = 3.0
 content_margin_right = 0.0
@@ -1340,7 +1651,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_88blm"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2laka"]
 content_margin_left = 0.0
 content_margin_top = 3.0
 content_margin_right = 0.0
@@ -1353,7 +1664,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tb1hf"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_n565t"]
 content_margin_left = 0.0
 content_margin_top = 3.0
 content_margin_right = 0.0
@@ -1366,7 +1677,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wsbbc"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_suq8c"]
 bg_color = Color(0.105882354, 0.14901961, 0.21960784, 0.85)
 corner_radius_top_left = 16
 corner_radius_top_right = 4
@@ -1377,7 +1688,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.25)
 shadow_size = 8
 shadow_offset = Vector2(0, 3)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_r8xla"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sjwjo"]
 draw_center = false
 border_width_top = 30
 border_color = Color(1, 1, 1, 0.05)
@@ -1388,7 +1699,7 @@ corner_radius_bottom_right = 16
 corner_radius_bottom_left = 4
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fab21"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ax8bb"]
 draw_center = false
 border_width_left = 9
 border_width_top = 9
@@ -1402,7 +1713,7 @@ corner_radius_bottom_right = 16
 corner_radius_bottom_left = 4
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_moxip"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wnmnq"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -1415,7 +1726,7 @@ corner_radius_bottom_right = 16
 corner_radius_bottom_left = 4
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mbjl8"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_uupmn"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -1432,7 +1743,7 @@ expand_margin_top = -4.0
 expand_margin_right = -4.0
 expand_margin_bottom = -4.0
 
-[sub_resource type="StyleBox" id="StyleBox_n24vo"]
+[sub_resource type="StyleBox" id="StyleBox_nuo1m"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 16.0
@@ -1440,9 +1751,9 @@ content_margin_top = 12.0
 content_margin_right = 16.0
 content_margin_bottom = 12.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_wsbbc"), SubResource("StyleBoxFlat_r8xla"), SubResource("StyleBoxFlat_fab21"), SubResource("StyleBoxFlat_moxip"), SubResource("StyleBoxFlat_mbjl8")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_suq8c"), SubResource("StyleBoxFlat_sjwjo"), SubResource("StyleBoxFlat_ax8bb"), SubResource("StyleBoxFlat_wnmnq"), SubResource("StyleBoxFlat_uupmn")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fvowc"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_i00nh"]
 bg_color = Color(0.105882354, 0.14901961, 0.21960784, 0.92)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -1454,7 +1765,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.4)
 shadow_size = 12
 shadow_offset = Vector2(0, 4)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qcjl5"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kdopr"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 22
@@ -1466,7 +1777,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5pf4q"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jfykb"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_bottom = 12
@@ -1478,7 +1789,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0eflp"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nlckb"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 16
@@ -1489,7 +1800,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8ai08"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lkcwv"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_right = 16
@@ -1500,7 +1811,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_y85lv"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2hvqb"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 1
@@ -1514,7 +1825,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBox" id="StyleBox_2r3r2"]
+[sub_resource type="StyleBox" id="StyleBox_xg8ul"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 42.0
@@ -1522,9 +1833,9 @@ content_margin_top = 2.0
 content_margin_right = 42.0
 content_margin_bottom = 2.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_fvowc"), SubResource("StyleBoxFlat_qcjl5"), SubResource("StyleBoxFlat_5pf4q"), SubResource("StyleBoxFlat_0eflp"), SubResource("StyleBoxFlat_8ai08"), SubResource("StyleBoxFlat_y85lv")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_i00nh"), SubResource("StyleBoxFlat_kdopr"), SubResource("StyleBoxFlat_jfykb"), SubResource("StyleBoxFlat_nlckb"), SubResource("StyleBoxFlat_lkcwv"), SubResource("StyleBoxFlat_2hvqb")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wc0xl"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vm6n6"]
 bg_color = Color(0.06666667, 0.101960786, 0.15686275, 0.92)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -1535,7 +1846,7 @@ corner_detail = 3
 shadow_color = Color(0.21176471, 0.7607843, 0.6901961, 0.4)
 shadow_size = 14
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_uleoo"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_d4agx"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 16
@@ -1547,7 +1858,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jpxk2"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3clyg"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 10
@@ -1558,7 +1869,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_a30av"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_k6ujv"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 2
@@ -1572,7 +1883,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBox" id="StyleBox_sckjp"]
+[sub_resource type="StyleBox" id="StyleBox_kybdp"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 30.0
@@ -1580,9 +1891,9 @@ content_margin_top = 4.0
 content_margin_right = 30.0
 content_margin_bottom = 4.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_wc0xl"), SubResource("StyleBoxFlat_uleoo"), SubResource("StyleBoxFlat_jpxk2"), SubResource("StyleBoxFlat_a30av")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_vm6n6"), SubResource("StyleBoxFlat_d4agx"), SubResource("StyleBoxFlat_3clyg"), SubResource("StyleBoxFlat_k6ujv")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5x5f7"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ubu46"]
 bg_color = Color(0.06666667, 0.101960786, 0.15686275, 0.62)
 corner_radius_top_left = 12
 corner_radius_top_right = 3
@@ -1590,7 +1901,7 @@ corner_radius_bottom_right = 12
 corner_radius_bottom_left = 3
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ebs3u"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8dhrf"]
 draw_center = false
 border_width_left = 10
 border_width_top = 10
@@ -1604,7 +1915,7 @@ corner_radius_bottom_right = 12
 corner_radius_bottom_left = 3
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2gdd3"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4burf"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -1617,7 +1928,7 @@ corner_radius_bottom_right = 12
 corner_radius_bottom_left = 3
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_q2d7a"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tfjqg"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -1634,7 +1945,7 @@ expand_margin_top = -4.0
 expand_margin_right = -4.0
 expand_margin_bottom = -4.0
 
-[sub_resource type="StyleBox" id="StyleBox_ej0gw"]
+[sub_resource type="StyleBox" id="StyleBox_g6n1o"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 14.0
@@ -1642,9 +1953,9 @@ content_margin_top = 12.0
 content_margin_right = 14.0
 content_margin_bottom = 12.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_5x5f7"), SubResource("StyleBoxFlat_ebs3u"), SubResource("StyleBoxFlat_2gdd3"), SubResource("StyleBoxFlat_q2d7a")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_ubu46"), SubResource("StyleBoxFlat_8dhrf"), SubResource("StyleBoxFlat_4burf"), SubResource("StyleBoxFlat_tfjqg")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xigi7"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ybqa3"]
 bg_color = Color(0.21176471, 0.7607843, 0.6901961, 1)
 corner_radius_top_left = 32
 corner_radius_top_right = 32
@@ -1654,7 +1965,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.3)
 shadow_size = 6
 shadow_offset = Vector2(0, 2)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2laka"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nynap"]
 draw_center = false
 border_width_left = 7
 border_width_top = 7
@@ -1667,7 +1978,7 @@ corner_radius_top_right = 32
 corner_radius_bottom_right = 32
 corner_radius_bottom_left = 32
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_n565t"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_q7uqi"]
 draw_center = false
 border_width_left = 2
 border_width_top = 2
@@ -1679,7 +1990,7 @@ corner_radius_top_right = 32
 corner_radius_bottom_right = 32
 corner_radius_bottom_left = 32
 
-[sub_resource type="StyleBox" id="StyleBox_suq8c"]
+[sub_resource type="StyleBox" id="StyleBox_l0guw"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 0.0
@@ -1687,9 +1998,9 @@ content_margin_top = 0.0
 content_margin_right = 0.0
 content_margin_bottom = 0.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_xigi7"), SubResource("StyleBoxFlat_2laka"), SubResource("StyleBoxFlat_n565t")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_ybqa3"), SubResource("StyleBoxFlat_nynap"), SubResource("StyleBoxFlat_q7uqi")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sjwjo"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7tg3s"]
 draw_center = false
 border_width_left = 2
 border_width_top = 2
@@ -1702,7 +2013,7 @@ corner_radius_bottom_right = 6
 corner_radius_bottom_left = 2
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ax8bb"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tu217"]
 bg_color = Color(0.06666667, 0.101960786, 0.15686275, 1)
 corner_radius_top_left = 6
 corner_radius_top_right = 2
@@ -1710,7 +2021,7 @@ corner_radius_bottom_right = 6
 corner_radius_bottom_left = 2
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wnmnq"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1yjo1"]
 draw_center = false
 border_width_left = 6
 border_width_top = 6
@@ -1724,7 +2035,7 @@ corner_radius_bottom_right = 6
 corner_radius_bottom_left = 2
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_uupmn"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_t46wx"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -1737,7 +2048,7 @@ corner_radius_bottom_right = 6
 corner_radius_bottom_left = 2
 corner_detail = 1
 
-[sub_resource type="StyleBox" id="StyleBox_nuo1m"]
+[sub_resource type="StyleBox" id="StyleBox_u702h"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 14.0
@@ -1745,9 +2056,9 @@ content_margin_top = 10.0
 content_margin_right = 14.0
 content_margin_bottom = 10.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_ax8bb"), SubResource("StyleBoxFlat_wnmnq"), SubResource("StyleBoxFlat_uupmn")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_tu217"), SubResource("StyleBoxFlat_1yjo1"), SubResource("StyleBoxFlat_t46wx")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_i00nh"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5eb8f"]
 bg_color = Color(0.06666667, 0.101960786, 0.15686275, 0.6)
 corner_radius_top_left = 6
 corner_radius_top_right = 2
@@ -1755,7 +2066,7 @@ corner_radius_bottom_right = 6
 corner_radius_bottom_left = 2
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kdopr"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_biamb"]
 draw_center = false
 border_width_left = 6
 border_width_top = 6
@@ -1769,7 +2080,7 @@ corner_radius_bottom_right = 6
 corner_radius_bottom_left = 2
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jfykb"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cfcg5"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -1782,7 +2093,7 @@ corner_radius_bottom_right = 6
 corner_radius_bottom_left = 2
 corner_detail = 1
 
-[sub_resource type="StyleBox" id="StyleBox_nlckb"]
+[sub_resource type="StyleBox" id="StyleBox_dn1cd"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 14.0
@@ -1790,9 +2101,9 @@ content_margin_top = 10.0
 content_margin_right = 14.0
 content_margin_bottom = 10.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_i00nh"), SubResource("StyleBoxFlat_kdopr"), SubResource("StyleBoxFlat_jfykb")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_5eb8f"), SubResource("StyleBoxFlat_biamb"), SubResource("StyleBoxFlat_cfcg5")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lkcwv"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dyy8g"]
 bg_color = Color(0.105882354, 0.14901961, 0.21960784, 0.85)
 corner_radius_top_left = 22
 corner_radius_top_right = 5
@@ -1803,7 +2114,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.35)
 shadow_size = 14
 shadow_offset = Vector2(0, 5)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2hvqb"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cn2id"]
 draw_center = false
 border_width_top = 30
 border_color = Color(1, 1, 1, 0.05)
@@ -1814,7 +2125,7 @@ corner_radius_bottom_right = 22
 corner_radius_bottom_left = 5
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xg8ul"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_egcdw"]
 draw_center = false
 border_width_left = 10
 border_width_top = 10
@@ -1828,7 +2139,7 @@ corner_radius_bottom_right = 22
 corner_radius_bottom_left = 5
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vm6n6"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wm1ic"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -1841,7 +2152,7 @@ corner_radius_bottom_right = 22
 corner_radius_bottom_left = 5
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_d4agx"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_h1nc6"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -1858,7 +2169,7 @@ expand_margin_top = -4.0
 expand_margin_right = -4.0
 expand_margin_bottom = -4.0
 
-[sub_resource type="StyleBox" id="StyleBox_3clyg"]
+[sub_resource type="StyleBox" id="StyleBox_be1fi"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 26.0
@@ -1866,9 +2177,9 @@ content_margin_top = 22.0
 content_margin_right = 26.0
 content_margin_bottom = 22.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_lkcwv"), SubResource("StyleBoxFlat_2hvqb"), SubResource("StyleBoxFlat_xg8ul"), SubResource("StyleBoxFlat_vm6n6"), SubResource("StyleBoxFlat_d4agx")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_dyy8g"), SubResource("StyleBoxFlat_cn2id"), SubResource("StyleBoxFlat_egcdw"), SubResource("StyleBoxFlat_wm1ic"), SubResource("StyleBoxFlat_h1nc6")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_k6ujv"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg6km"]
 bg_color = Color(0.105882354, 0.14901961, 0.21960784, 0.85)
 corner_radius_top_left = 18
 corner_radius_top_right = 4
@@ -1879,7 +2190,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.25)
 shadow_size = 8
 shadow_offset = Vector2(0, 3)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kybdp"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ipdqu"]
 draw_center = false
 border_width_top = 30
 border_color = Color(1, 1, 1, 0.05)
@@ -1890,7 +2201,7 @@ corner_radius_bottom_right = 18
 corner_radius_bottom_left = 4
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ubu46"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hxp1k"]
 draw_center = false
 border_width_left = 9
 border_width_top = 9
@@ -1904,7 +2215,7 @@ corner_radius_bottom_right = 18
 corner_radius_bottom_left = 4
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8dhrf"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wrtrh"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -1917,7 +2228,7 @@ corner_radius_bottom_right = 18
 corner_radius_bottom_left = 4
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4burf"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gr2mf"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -1934,7 +2245,7 @@ expand_margin_top = -4.0
 expand_margin_right = -4.0
 expand_margin_bottom = -4.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tfjqg"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ldqts"]
 draw_center = false
 border_width_left = 6
 border_color = Color(0.84313726, 0.14901961, 0.23921569, 1)
@@ -1944,7 +2255,7 @@ corner_radius_bottom_right = 18
 corner_radius_bottom_left = 4
 corner_detail = 1
 
-[sub_resource type="StyleBox" id="StyleBox_g6n1o"]
+[sub_resource type="StyleBox" id="StyleBox_67a8k"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 22.0
@@ -1952,9 +2263,9 @@ content_margin_top = 12.0
 content_margin_right = 16.0
 content_margin_bottom = 12.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_k6ujv"), SubResource("StyleBoxFlat_kybdp"), SubResource("StyleBoxFlat_ubu46"), SubResource("StyleBoxFlat_8dhrf"), SubResource("StyleBoxFlat_4burf"), SubResource("StyleBoxFlat_tfjqg")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_bg6km"), SubResource("StyleBoxFlat_ipdqu"), SubResource("StyleBoxFlat_hxp1k"), SubResource("StyleBoxFlat_wrtrh"), SubResource("StyleBoxFlat_gr2mf"), SubResource("StyleBoxFlat_ldqts")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ybqa3"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8iiah"]
 bg_color = Color(0.84313726, 0.14901961, 0.23921569, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -1963,7 +2274,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nynap"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vy5gf"]
 bg_color = Color(0.96862745, 0.9254902, 0.84705883, 0.13)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -1972,7 +2283,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_q7uqi"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_25hae"]
 bg_color = Color(0.84313726, 0.14901961, 0.23921569, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -1981,7 +2292,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_l0guw"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_onjh5"]
 bg_color = Color(0.105882354, 0.14901961, 0.21960784, 0.85)
 corner_radius_top_left = 22
 corner_radius_top_right = 5
@@ -1992,7 +2303,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.35)
 shadow_size = 14
 shadow_offset = Vector2(0, 5)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7tg3s"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nam6w"]
 draw_center = false
 border_width_top = 30
 border_color = Color(1, 1, 1, 0.05)
@@ -2003,7 +2314,7 @@ corner_radius_bottom_right = 22
 corner_radius_bottom_left = 5
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tu217"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ef3fx"]
 draw_center = false
 border_width_left = 10
 border_width_top = 10
@@ -2017,7 +2328,7 @@ corner_radius_bottom_right = 22
 corner_radius_bottom_left = 5
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1yjo1"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4i7ty"]
 draw_center = false
 border_width_left = 2
 border_width_top = 2
@@ -2030,7 +2341,7 @@ corner_radius_bottom_right = 22
 corner_radius_bottom_left = 5
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_t46wx"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_m15j0"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -2047,7 +2358,7 @@ expand_margin_top = -4.0
 expand_margin_right = -4.0
 expand_margin_bottom = -4.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_u702h"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7g3st"]
 draw_center = false
 border_width_top = 6
 border_color = Color(0.84313726, 0.14901961, 0.23921569, 1)
@@ -2057,7 +2368,7 @@ corner_radius_bottom_right = 22
 corner_radius_bottom_left = 5
 corner_detail = 1
 
-[sub_resource type="StyleBox" id="StyleBox_5eb8f"]
+[sub_resource type="StyleBox" id="StyleBox_6whbd"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 24.0
@@ -2065,9 +2376,9 @@ content_margin_top = 20.0
 content_margin_right = 24.0
 content_margin_bottom = 20.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_l0guw"), SubResource("StyleBoxFlat_7tg3s"), SubResource("StyleBoxFlat_tu217"), SubResource("StyleBoxFlat_1yjo1"), SubResource("StyleBoxFlat_t46wx"), SubResource("StyleBoxFlat_u702h")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_onjh5"), SubResource("StyleBoxFlat_nam6w"), SubResource("StyleBoxFlat_ef3fx"), SubResource("StyleBoxFlat_4i7ty"), SubResource("StyleBoxFlat_m15j0"), SubResource("StyleBoxFlat_7g3st")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_biamb"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vjqqn"]
 bg_color = Color(0.105882354, 0.14901961, 0.21960784, 0.85)
 corner_radius_top_left = 22
 corner_radius_top_right = 5
@@ -2078,7 +2389,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.35)
 shadow_size = 14
 shadow_offset = Vector2(0, 5)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cfcg5"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_b1bhd"]
 draw_center = false
 border_width_top = 30
 border_color = Color(1, 1, 1, 0.05)
@@ -2089,7 +2400,7 @@ corner_radius_bottom_right = 22
 corner_radius_bottom_left = 5
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dn1cd"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kvt2n"]
 draw_center = false
 border_width_left = 10
 border_width_top = 10
@@ -2103,7 +2414,7 @@ corner_radius_bottom_right = 22
 corner_radius_bottom_left = 5
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dyy8g"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_js3rt"]
 draw_center = false
 border_width_left = 2
 border_width_top = 2
@@ -2116,7 +2427,7 @@ corner_radius_bottom_right = 22
 corner_radius_bottom_left = 5
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cn2id"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5p88l"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -2133,7 +2444,7 @@ expand_margin_top = -4.0
 expand_margin_right = -4.0
 expand_margin_bottom = -4.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_egcdw"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fijli"]
 draw_center = false
 border_width_top = 6
 border_color = Color(0.5647059, 0.3882353, 0.80784315, 1)
@@ -2143,7 +2454,7 @@ corner_radius_bottom_right = 22
 corner_radius_bottom_left = 5
 corner_detail = 1
 
-[sub_resource type="StyleBox" id="StyleBox_wm1ic"]
+[sub_resource type="StyleBox" id="StyleBox_s6gdm"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 24.0
@@ -2151,9 +2462,9 @@ content_margin_top = 20.0
 content_margin_right = 24.0
 content_margin_bottom = 20.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_biamb"), SubResource("StyleBoxFlat_cfcg5"), SubResource("StyleBoxFlat_dn1cd"), SubResource("StyleBoxFlat_dyy8g"), SubResource("StyleBoxFlat_cn2id"), SubResource("StyleBoxFlat_egcdw")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_vjqqn"), SubResource("StyleBoxFlat_b1bhd"), SubResource("StyleBoxFlat_kvt2n"), SubResource("StyleBoxFlat_js3rt"), SubResource("StyleBoxFlat_5p88l"), SubResource("StyleBoxFlat_fijli")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_h1nc6"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_oh5vk"]
 bg_color = Color(0.9372549, 0.41568628, 0.22745098, 0.32)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -2162,7 +2473,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_be1fi"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7o7th"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 1
@@ -2176,7 +2487,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg6km"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_p8h1g"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 6
@@ -2188,7 +2499,7 @@ corner_radius_bottom_left = 3
 corner_detail = 3
 expand_margin_left = 13.0
 
-[sub_resource type="StyleBox" id="StyleBox_ipdqu"]
+[sub_resource type="StyleBox" id="StyleBox_qplh2"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 22.0
@@ -2196,9 +2507,9 @@ content_margin_top = 8.0
 content_margin_right = 30.0
 content_margin_bottom = 8.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_h1nc6"), SubResource("StyleBoxFlat_be1fi"), SubResource("StyleBoxFlat_bg6km")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_oh5vk"), SubResource("StyleBoxFlat_7o7th"), SubResource("StyleBoxFlat_p8h1g")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hxp1k"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ap1eq"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 2
@@ -2216,7 +2527,7 @@ expand_margin_top = 4.0
 expand_margin_right = 4.0
 expand_margin_bottom = 4.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wrtrh"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pfs8f"]
 bg_color = Color(1, 0.49803922, 0.30980393, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -2227,7 +2538,7 @@ corner_detail = 3
 shadow_color = Color(0.9372549, 0.41568628, 0.22745098, 0.62)
 shadow_size = 22
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gr2mf"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_f1nl6"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 18
@@ -2239,7 +2550,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ldqts"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ltj7f"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 1
@@ -2250,7 +2561,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_67a8k"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_krhnd"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_bottom = 12
@@ -2262,7 +2573,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8iiah"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dsy8m"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 2
@@ -2276,7 +2587,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vy5gf"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_t0s7f"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 6
@@ -2288,7 +2599,7 @@ corner_radius_bottom_left = 3
 corner_detail = 3
 expand_margin_left = 13.0
 
-[sub_resource type="StyleBox" id="StyleBox_25hae"]
+[sub_resource type="StyleBox" id="StyleBox_fisec"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 22.0
@@ -2296,9 +2607,9 @@ content_margin_top = 8.0
 content_margin_right = 30.0
 content_margin_bottom = 8.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_wrtrh"), SubResource("StyleBoxFlat_gr2mf"), SubResource("StyleBoxFlat_ldqts"), SubResource("StyleBoxFlat_67a8k"), SubResource("StyleBoxFlat_8iiah"), SubResource("StyleBoxFlat_vy5gf")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_pfs8f"), SubResource("StyleBoxFlat_f1nl6"), SubResource("StyleBoxFlat_ltj7f"), SubResource("StyleBoxFlat_krhnd"), SubResource("StyleBoxFlat_dsy8m"), SubResource("StyleBoxFlat_t0s7f")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_onjh5"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0yxg2"]
 bg_color = Color(0.78431374, 0.31764707, 0.16862746, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -2310,7 +2621,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.3)
 shadow_size = 3
 shadow_offset = Vector2(0, 1)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nam6w"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5oviu"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 18
@@ -2322,7 +2633,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ef3fx"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3ighk"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 1
@@ -2333,7 +2644,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4i7ty"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gtlpp"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_bottom = 12
@@ -2345,7 +2656,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_m15j0"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xyinb"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 1
@@ -2359,7 +2670,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7g3st"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_smc8v"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 6
@@ -2371,7 +2682,7 @@ corner_radius_bottom_left = 3
 corner_detail = 3
 expand_margin_left = 13.0
 
-[sub_resource type="StyleBox" id="StyleBox_6whbd"]
+[sub_resource type="StyleBox" id="StyleBox_2gvvv"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 22.0
@@ -2379,9 +2690,9 @@ content_margin_top = 8.0
 content_margin_right = 30.0
 content_margin_bottom = 8.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_onjh5"), SubResource("StyleBoxFlat_nam6w"), SubResource("StyleBoxFlat_ef3fx"), SubResource("StyleBoxFlat_4i7ty"), SubResource("StyleBoxFlat_m15j0"), SubResource("StyleBoxFlat_7g3st")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_0yxg2"), SubResource("StyleBoxFlat_5oviu"), SubResource("StyleBoxFlat_3ighk"), SubResource("StyleBoxFlat_gtlpp"), SubResource("StyleBoxFlat_xyinb"), SubResource("StyleBoxFlat_smc8v")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vjqqn"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lybbd"]
 bg_color = Color(0.9372549, 0.41568628, 0.22745098, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -2393,7 +2704,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.45)
 shadow_size = 10
 shadow_offset = Vector2(0, 4)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_b1bhd"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fqvgx"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 18
@@ -2405,7 +2716,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kvt2n"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_m45kp"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 1
@@ -2416,7 +2727,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_js3rt"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fssqr"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_bottom = 12
@@ -2428,7 +2739,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5p88l"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0357r"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 1
@@ -2442,7 +2753,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fijli"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pg3im"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 6
@@ -2454,7 +2765,7 @@ corner_radius_bottom_left = 3
 corner_detail = 3
 expand_margin_left = 13.0
 
-[sub_resource type="StyleBox" id="StyleBox_s6gdm"]
+[sub_resource type="StyleBox" id="StyleBox_5owu6"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 22.0
@@ -2462,9 +2773,9 @@ content_margin_top = 8.0
 content_margin_right = 30.0
 content_margin_bottom = 8.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_vjqqn"), SubResource("StyleBoxFlat_b1bhd"), SubResource("StyleBoxFlat_kvt2n"), SubResource("StyleBoxFlat_js3rt"), SubResource("StyleBoxFlat_5p88l"), SubResource("StyleBoxFlat_fijli")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_lybbd"), SubResource("StyleBoxFlat_fqvgx"), SubResource("StyleBoxFlat_m45kp"), SubResource("StyleBoxFlat_fssqr"), SubResource("StyleBoxFlat_0357r"), SubResource("StyleBoxFlat_pg3im")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_oh5vk"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_c8nq6"]
 bg_color = Color(0.96862745, 0.9254902, 0.84705883, 0.13)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -2473,7 +2784,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7o7th"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2gwlk"]
 bg_color = Color(0.9372549, 0.41568628, 0.22745098, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -2482,13 +2793,13 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_p8h1g"]
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_282i6"]
 content_margin_left = 16.0
 content_margin_top = 8.0
 content_margin_right = 18.0
 content_margin_bottom = 8.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qplh2"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nfwsc"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 2
@@ -2506,7 +2817,7 @@ expand_margin_top = 4.0
 expand_margin_right = 4.0
 expand_margin_bottom = 4.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ap1eq"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3ychk"]
 bg_color = Color(0.1882353, 0.25882354, 0.37254903, 0.78)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -2515,7 +2826,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pfs8f"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_f82dk"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 18
@@ -2527,7 +2838,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_f1nl6"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_quc2n"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 1
@@ -2538,7 +2849,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ltj7f"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rnpyi"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 1
@@ -2552,7 +2863,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_krhnd"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_iphnm"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 6
@@ -2564,7 +2875,7 @@ corner_radius_bottom_left = 3
 corner_detail = 3
 expand_margin_left = 13.0
 
-[sub_resource type="StyleBox" id="StyleBox_dsy8m"]
+[sub_resource type="StyleBox" id="StyleBox_3pw8y"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 16.0
@@ -2572,9 +2883,9 @@ content_margin_top = 8.0
 content_margin_right = 18.0
 content_margin_bottom = 8.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_ap1eq"), SubResource("StyleBoxFlat_pfs8f"), SubResource("StyleBoxFlat_f1nl6"), SubResource("StyleBoxFlat_ltj7f"), SubResource("StyleBoxFlat_krhnd")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_3ychk"), SubResource("StyleBoxFlat_f82dk"), SubResource("StyleBoxFlat_quc2n"), SubResource("StyleBoxFlat_rnpyi"), SubResource("StyleBoxFlat_iphnm")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_t0s7f"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qfaaj"]
 bg_color = Color(0.06666667, 0.101960786, 0.15686275, 0.88)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -2583,7 +2894,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fisec"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_yjcw2"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 1
@@ -2597,7 +2908,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0yxg2"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wakds"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 6
@@ -2609,7 +2920,7 @@ corner_radius_bottom_left = 3
 corner_detail = 3
 expand_margin_left = 13.0
 
-[sub_resource type="StyleBox" id="StyleBox_5oviu"]
+[sub_resource type="StyleBox" id="StyleBox_4c1p5"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 16.0
@@ -2617,9 +2928,9 @@ content_margin_top = 8.0
 content_margin_right = 18.0
 content_margin_bottom = 8.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_t0s7f"), SubResource("StyleBoxFlat_fisec"), SubResource("StyleBoxFlat_0yxg2")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_qfaaj"), SubResource("StyleBoxFlat_yjcw2"), SubResource("StyleBoxFlat_wakds")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3ighk"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kpo4i"]
 bg_color = Color(0.105882354, 0.14901961, 0.21960784, 0.85)
 corner_radius_top_left = 18
 corner_radius_top_right = 4
@@ -2630,7 +2941,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.25)
 shadow_size = 8
 shadow_offset = Vector2(0, 3)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gtlpp"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_6440g"]
 draw_center = false
 border_width_top = 30
 border_color = Color(1, 1, 1, 0.05)
@@ -2641,7 +2952,7 @@ corner_radius_bottom_right = 18
 corner_radius_bottom_left = 4
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xyinb"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ipojn"]
 draw_center = false
 border_width_left = 9
 border_width_top = 9
@@ -2655,7 +2966,7 @@ corner_radius_bottom_right = 18
 corner_radius_bottom_left = 4
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_smc8v"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nb13a"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -2668,7 +2979,7 @@ corner_radius_bottom_right = 18
 corner_radius_bottom_left = 4
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2gvvv"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bcedd"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -2685,7 +2996,7 @@ expand_margin_top = -4.0
 expand_margin_right = -4.0
 expand_margin_bottom = -4.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lybbd"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_asog1"]
 draw_center = false
 border_width_left = 6
 border_color = Color(0.5647059, 0.3882353, 0.80784315, 1)
@@ -2695,7 +3006,7 @@ corner_radius_bottom_right = 18
 corner_radius_bottom_left = 4
 corner_detail = 1
 
-[sub_resource type="StyleBox" id="StyleBox_fqvgx"]
+[sub_resource type="StyleBox" id="StyleBox_8na5u"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 22.0
@@ -2703,9 +3014,9 @@ content_margin_top = 12.0
 content_margin_right = 16.0
 content_margin_bottom = 12.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_3ighk"), SubResource("StyleBoxFlat_gtlpp"), SubResource("StyleBoxFlat_xyinb"), SubResource("StyleBoxFlat_smc8v"), SubResource("StyleBoxFlat_2gvvv"), SubResource("StyleBoxFlat_lybbd")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_kpo4i"), SubResource("StyleBoxFlat_6440g"), SubResource("StyleBoxFlat_ipojn"), SubResource("StyleBoxFlat_nb13a"), SubResource("StyleBoxFlat_bcedd"), SubResource("StyleBoxFlat_asog1")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_m45kp"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5wtw2"]
 bg_color = Color(0.5647059, 0.3882353, 0.80784315, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -2714,7 +3025,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fssqr"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_j4hvw"]
 bg_color = Color(0.96862745, 0.9254902, 0.84705883, 0.13)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -2723,7 +3034,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0357r"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pnl41"]
 bg_color = Color(0.5647059, 0.3882353, 0.80784315, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -2732,7 +3043,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pg3im"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_avcs1"]
 bg_color = Color(0.96862745, 0.9254902, 0.84705883, 0.13)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -2741,7 +3052,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5owu6"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gn33j"]
 bg_color = Color(0.9372549, 0.41568628, 0.22745098, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -2750,7 +3061,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_c8nq6"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8563w"]
 bg_color = Color(0.06666667, 0.101960786, 0.15686275, 0.92)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -2761,7 +3072,7 @@ corner_detail = 3
 shadow_color = Color(0.9490196, 0.6509804, 0.3529412, 0.3)
 shadow_size = 14
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2gwlk"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vguen"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 16
@@ -2773,7 +3084,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_282i6"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_o82jd"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 10
@@ -2784,7 +3095,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nfwsc"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_b474p"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 2
@@ -2798,7 +3109,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBox" id="StyleBox_3ychk"]
+[sub_resource type="StyleBox" id="StyleBox_f43l0"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 30.0
@@ -2806,9 +3117,9 @@ content_margin_top = 6.0
 content_margin_right = 30.0
 content_margin_bottom = 6.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_c8nq6"), SubResource("StyleBoxFlat_2gwlk"), SubResource("StyleBoxFlat_282i6"), SubResource("StyleBoxFlat_nfwsc")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_8563w"), SubResource("StyleBoxFlat_vguen"), SubResource("StyleBoxFlat_o82jd"), SubResource("StyleBoxFlat_b474p")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_f82dk"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3ykyb"]
 bg_color = Color(0.21176471, 0.7607843, 0.6901961, 0.95)
 corner_radius_top_left = 8
 corner_radius_top_right = 2
@@ -2819,7 +3130,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.3)
 shadow_size = 4
 shadow_offset = Vector2(0, 1)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_quc2n"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_h4cp6"]
 draw_center = false
 border_width_top = 30
 border_color = Color(1, 1, 1, 0.25)
@@ -2830,7 +3141,7 @@ corner_radius_bottom_right = 8
 corner_radius_bottom_left = 2
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rnpyi"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_oihs3"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -2843,7 +3154,7 @@ corner_radius_bottom_right = 8
 corner_radius_bottom_left = 2
 corner_detail = 1
 
-[sub_resource type="StyleBox" id="StyleBox_iphnm"]
+[sub_resource type="StyleBox" id="StyleBox_5m5tf"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 9.0
@@ -2851,9 +3162,9 @@ content_margin_top = 4.0
 content_margin_right = 11.0
 content_margin_bottom = 4.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_f82dk"), SubResource("StyleBoxFlat_quc2n"), SubResource("StyleBoxFlat_rnpyi")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_3ykyb"), SubResource("StyleBoxFlat_h4cp6"), SubResource("StyleBoxFlat_oihs3")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3pw8y"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_6c6cg"]
 bg_color = Color(0.21176471, 0.7607843, 0.6901961, 0.25)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -2862,7 +3173,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qfaaj"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_q1yud"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 1
@@ -2876,7 +3187,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_yjcw2"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_plvb0"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 6
@@ -2888,7 +3199,7 @@ corner_radius_bottom_left = 3
 corner_detail = 3
 expand_margin_left = 13.0
 
-[sub_resource type="StyleBox" id="StyleBox_wakds"]
+[sub_resource type="StyleBox" id="StyleBox_ywjxh"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 22.0
@@ -2896,9 +3207,9 @@ content_margin_top = 8.0
 content_margin_right = 30.0
 content_margin_bottom = 8.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_3pw8y"), SubResource("StyleBoxFlat_qfaaj"), SubResource("StyleBoxFlat_yjcw2")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_6c6cg"), SubResource("StyleBoxFlat_q1yud"), SubResource("StyleBoxFlat_plvb0")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4c1p5"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_c2qim"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 2
@@ -2916,7 +3227,7 @@ expand_margin_top = 4.0
 expand_margin_right = 4.0
 expand_margin_bottom = 4.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kpo4i"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3lgyd"]
 bg_color = Color(0.37254903, 0.84705883, 0.78431374, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -2927,7 +3238,7 @@ corner_detail = 3
 shadow_color = Color(0.21176471, 0.7607843, 0.6901961, 0.6)
 shadow_size = 22
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_6440g"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4lnbv"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 18
@@ -2939,7 +3250,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ipojn"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_m5ajd"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 1
@@ -2950,7 +3261,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nb13a"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_6rvqx"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_bottom = 12
@@ -2962,7 +3273,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bcedd"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bubnl"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 2
@@ -2976,7 +3287,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_asog1"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_i7vi8"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 6
@@ -2988,7 +3299,7 @@ corner_radius_bottom_left = 3
 corner_detail = 3
 expand_margin_left = 13.0
 
-[sub_resource type="StyleBox" id="StyleBox_8na5u"]
+[sub_resource type="StyleBox" id="StyleBox_prmqi"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 22.0
@@ -2996,9 +3307,9 @@ content_margin_top = 8.0
 content_margin_right = 30.0
 content_margin_bottom = 8.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_kpo4i"), SubResource("StyleBoxFlat_6440g"), SubResource("StyleBoxFlat_ipojn"), SubResource("StyleBoxFlat_nb13a"), SubResource("StyleBoxFlat_bcedd"), SubResource("StyleBoxFlat_asog1")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_3lgyd"), SubResource("StyleBoxFlat_4lnbv"), SubResource("StyleBoxFlat_m5ajd"), SubResource("StyleBoxFlat_6rvqx"), SubResource("StyleBoxFlat_bubnl"), SubResource("StyleBoxFlat_i7vi8")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5wtw2"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gk2au"]
 bg_color = Color(0.16470589, 0.6117647, 0.5568628, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -3010,7 +3321,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.3)
 shadow_size = 3
 shadow_offset = Vector2(0, 1)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_j4hvw"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xryxd"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 18
@@ -3022,7 +3333,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pnl41"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_yyws4"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 1
@@ -3033,7 +3344,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_avcs1"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cus0o"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_bottom = 12
@@ -3045,7 +3356,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gn33j"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rpb2l"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 1
@@ -3059,7 +3370,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8563w"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_6vnvr"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 6
@@ -3071,7 +3382,7 @@ corner_radius_bottom_left = 3
 corner_detail = 3
 expand_margin_left = 13.0
 
-[sub_resource type="StyleBox" id="StyleBox_vguen"]
+[sub_resource type="StyleBox" id="StyleBox_aimjr"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 22.0
@@ -3079,9 +3390,9 @@ content_margin_top = 8.0
 content_margin_right = 30.0
 content_margin_bottom = 8.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_5wtw2"), SubResource("StyleBoxFlat_j4hvw"), SubResource("StyleBoxFlat_pnl41"), SubResource("StyleBoxFlat_avcs1"), SubResource("StyleBoxFlat_gn33j"), SubResource("StyleBoxFlat_8563w")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_gk2au"), SubResource("StyleBoxFlat_xryxd"), SubResource("StyleBoxFlat_yyws4"), SubResource("StyleBoxFlat_cus0o"), SubResource("StyleBoxFlat_rpb2l"), SubResource("StyleBoxFlat_6vnvr")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_o82jd"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jx8pq"]
 bg_color = Color(0.21176471, 0.7607843, 0.6901961, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -3093,7 +3404,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.45)
 shadow_size = 10
 shadow_offset = Vector2(0, 4)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_b474p"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5y36e"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 18
@@ -3105,7 +3416,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_f43l0"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_se8tx"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 1
@@ -3116,7 +3427,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3ykyb"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_426na"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_bottom = 12
@@ -3128,7 +3439,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_h4cp6"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ck0hx"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 1
@@ -3142,7 +3453,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_oihs3"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vj5xp"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 6
@@ -3154,7 +3465,7 @@ corner_radius_bottom_left = 3
 corner_detail = 3
 expand_margin_left = 13.0
 
-[sub_resource type="StyleBox" id="StyleBox_5m5tf"]
+[sub_resource type="StyleBox" id="StyleBox_4y5bm"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 22.0
@@ -3162,9 +3473,9 @@ content_margin_top = 8.0
 content_margin_right = 30.0
 content_margin_bottom = 8.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_o82jd"), SubResource("StyleBoxFlat_b474p"), SubResource("StyleBoxFlat_f43l0"), SubResource("StyleBoxFlat_3ykyb"), SubResource("StyleBoxFlat_h4cp6"), SubResource("StyleBoxFlat_oihs3")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_jx8pq"), SubResource("StyleBoxFlat_5y36e"), SubResource("StyleBoxFlat_se8tx"), SubResource("StyleBoxFlat_426na"), SubResource("StyleBoxFlat_ck0hx"), SubResource("StyleBoxFlat_vj5xp")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_6c6cg"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_q8mro"]
 bg_color = Color(0.96862745, 0.9254902, 0.84705883, 0.13)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -3173,7 +3484,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_q1yud"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_opa5t"]
 bg_color = Color(0.9372549, 0.41568628, 0.22745098, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -3182,7 +3493,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_plvb0"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_w08qr"]
 bg_color = Color(0.14901961, 0.20392157, 0.29411766, 0.78)
 corner_radius_top_left = 12
 corner_radius_top_right = 3
@@ -3193,7 +3504,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.2)
 shadow_size = 6
 shadow_offset = Vector2(0, 2)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ywjxh"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_o2qh4"]
 draw_center = false
 border_width_top = 30
 border_color = Color(1, 1, 1, 0.07)
@@ -3204,7 +3515,7 @@ corner_radius_bottom_right = 12
 corner_radius_bottom_left = 3
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_c2qim"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pus5c"]
 draw_center = false
 border_width_left = 8
 border_width_top = 8
@@ -3218,7 +3529,7 @@ corner_radius_bottom_right = 12
 corner_radius_bottom_left = 3
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3lgyd"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8h0am"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -3231,7 +3542,7 @@ corner_radius_bottom_right = 12
 corner_radius_bottom_left = 3
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4lnbv"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_d0uyc"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -3248,7 +3559,7 @@ expand_margin_top = -4.0
 expand_margin_right = -4.0
 expand_margin_bottom = -4.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_m5ajd"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8amj7"]
 draw_center = false
 border_width_left = 3
 border_color = Color(0.21176471, 0.7607843, 0.6901961, 0.85)
@@ -3258,7 +3569,7 @@ corner_radius_bottom_right = 12
 corner_radius_bottom_left = 3
 corner_detail = 1
 
-[sub_resource type="StyleBox" id="StyleBox_6rvqx"]
+[sub_resource type="StyleBox" id="StyleBox_wrla2"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 14.0
@@ -3266,9 +3577,9 @@ content_margin_top = 12.0
 content_margin_right = 16.0
 content_margin_bottom = 12.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_plvb0"), SubResource("StyleBoxFlat_ywjxh"), SubResource("StyleBoxFlat_c2qim"), SubResource("StyleBoxFlat_3lgyd"), SubResource("StyleBoxFlat_4lnbv"), SubResource("StyleBoxFlat_m5ajd")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_w08qr"), SubResource("StyleBoxFlat_o2qh4"), SubResource("StyleBoxFlat_pus5c"), SubResource("StyleBoxFlat_8h0am"), SubResource("StyleBoxFlat_d0uyc"), SubResource("StyleBoxFlat_8amj7")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bubnl"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_i7qr1"]
 bg_color = Color(0.105882354, 0.14901961, 0.21960784, 0.9)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 3
@@ -3279,7 +3590,7 @@ corner_detail = 3
 shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.3)
 shadow_size = 8
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_i7vi8"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_msrvy"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_top = 16
@@ -3291,7 +3602,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_prmqi"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_03pmo"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 10
@@ -3302,7 +3613,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gk2au"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4ro8u"]
 draw_center = false
 skew = Vector2(0.32, 0)
 border_width_left = 1
@@ -3316,7 +3627,7 @@ corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 corner_detail = 3
 
-[sub_resource type="StyleBox" id="StyleBox_xryxd"]
+[sub_resource type="StyleBox" id="StyleBox_mi0rf"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 24.0
@@ -3324,9 +3635,9 @@ content_margin_top = 8.0
 content_margin_right = 24.0
 content_margin_bottom = 8.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_bubnl"), SubResource("StyleBoxFlat_i7vi8"), SubResource("StyleBoxFlat_prmqi"), SubResource("StyleBoxFlat_gk2au")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_i7qr1"), SubResource("StyleBoxFlat_msrvy"), SubResource("StyleBoxFlat_03pmo"), SubResource("StyleBoxFlat_4ro8u")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_yyws4"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_njbjr"]
 bg_color = Color(0.06666667, 0.101960786, 0.15686275, 0.95)
 corner_radius_top_left = 8
 corner_radius_top_right = 2
@@ -3337,7 +3648,7 @@ shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.3)
 shadow_size = 6
 shadow_offset = Vector2(0, 2)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cus0o"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qj7oc"]
 draw_center = false
 border_width_left = 4
 border_width_top = 4
@@ -3351,7 +3662,7 @@ corner_radius_bottom_right = 8
 corner_radius_bottom_left = 2
 corner_detail = 1
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rpb2l"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xkuyv"]
 draw_center = false
 border_width_left = 1
 border_width_top = 1
@@ -3364,7 +3675,7 @@ corner_radius_bottom_right = 8
 corner_radius_bottom_left = 2
 corner_detail = 1
 
-[sub_resource type="StyleBox" id="StyleBox_6vnvr"]
+[sub_resource type="StyleBox" id="StyleBox_arh2x"]
 resource_local_to_scene = false
 resource_name = ""
 content_margin_left = 10.0
@@ -3372,9 +3683,9 @@ content_margin_top = 6.0
 content_margin_right = 10.0
 content_margin_bottom = 6.0
 script = ExtResource("2_jc0sv")
-layers = Array[StyleBox]([SubResource("StyleBoxFlat_yyws4"), SubResource("StyleBoxFlat_cus0o"), SubResource("StyleBoxFlat_rpb2l")])
+layers = Array[StyleBox]([SubResource("StyleBoxFlat_njbjr"), SubResource("StyleBoxFlat_qj7oc"), SubResource("StyleBoxFlat_xkuyv")])
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_aimjr"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_s72ug"]
 bg_color = Color(0.96862745, 0.9254902, 0.84705883, 0.13)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -3383,7 +3694,7 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 3
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jx8pq"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ngne6"]
 bg_color = Color(0.21176471, 0.7607843, 0.6901961, 1)
 skew = Vector2(0.32, 0)
 corner_radius_top_left = 2
@@ -3593,20 +3904,69 @@ DisplayLabel/constants/shadow_offset_y = 3
 DisplayLabel/constants/shadow_outline_size = 0
 DisplayLabel/font_sizes/font_size = 80
 DisplayLabel/fonts/font = ExtResource("4_ynm0y")
+FestivalBanner/base_type = &"Button"
+FestivalBanner/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
+FestivalBanner/colors/font_disabled_color = Color(0.96862745, 0.9254902, 0.84705883, 0.38)
+FestivalBanner/colors/font_focus_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
+FestivalBanner/colors/font_hover_color = Color(1, 1, 1, 1)
+FestivalBanner/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
+FestivalBanner/colors/font_outline_color = Color(0.023529412, 0.039215688, 0.07058824, 0.35)
+FestivalBanner/colors/font_pressed_color = Color(1, 1, 1, 1)
+FestivalBanner/colors/icon_disabled_color = Color(1, 1, 1, 0.4)
+FestivalBanner/colors/icon_focus_color = Color(1, 1, 1, 1)
+FestivalBanner/colors/icon_hover_color = Color(1, 1, 1, 1)
+FestivalBanner/colors/icon_hover_pressed_color = Color(1, 1, 1, 1)
+FestivalBanner/colors/icon_normal_color = Color(1, 1, 1, 1)
+FestivalBanner/colors/icon_pressed_color = Color(1, 1, 1, 1)
+FestivalBanner/constants/h_separation = 14
+FestivalBanner/constants/icon_max_width = 38
+FestivalBanner/constants/outline_size = 0
+FestivalBanner/font_sizes/font_size = 19
+FestivalBanner/fonts/font = SubResource("FontVariation_pvyr1")
+FestivalBanner/styles/disabled = SubResource("StyleBox_6eoo7")
+FestivalBanner/styles/focus = SubResource("StyleBoxFlat_sp7cu")
+FestivalBanner/styles/hover = SubResource("StyleBox_moxip")
+FestivalBanner/styles/hover_pressed = SubResource("StyleBox_8ai08")
+FestivalBanner/styles/normal = SubResource("StyleBox_sckjp")
+FestivalBanner/styles/pressed = SubResource("StyleBox_8ai08")
+FestivalClock/base_type = &"Label"
+FestivalClock/colors/font_color = Color(1, 0.8392157, 0.5411765, 1)
+FestivalClock/colors/font_shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.7)
+FestivalClock/constants/shadow_offset_x = 0
+FestivalClock/constants/shadow_offset_y = 2
+FestivalClock/constants/shadow_outline_size = 0
+FestivalClock/font_sizes/font_size = 28
+FestivalClock/fonts/font = ExtResource("4_ynm0y")
+FestivalName/base_type = &"Label"
+FestivalName/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
+FestivalName/colors/font_shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.6)
+FestivalName/constants/shadow_offset_x = 0
+FestivalName/constants/shadow_offset_y = 3
+FestivalName/constants/shadow_outline_size = 4
+FestivalName/font_sizes/font_size = 28
+FestivalName/fonts/font = ExtResource("3_b66wi")
+FestivalNote/base_type = &"Label"
+FestivalNote/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 0.88)
+FestivalNote/colors/font_shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.6)
+FestivalNote/constants/shadow_offset_x = 0
+FestivalNote/constants/shadow_offset_y = 1
+FestivalNote/constants/shadow_outline_size = 0
+FestivalNote/font_sizes/font_size = 16
+FestivalNote/fonts/font = SubResource("FontVariation_1wg6p")
 GoldBadgePanel/base_type = &"PanelContainer"
-GoldBadgePanel/styles/panel = SubResource("StyleBox_6eoo7")
+GoldBadgePanel/styles/panel = SubResource("StyleBox_q2d7a")
 GoldLabel/base_type = &"Label"
 GoldLabel/colors/font_color = Color(1, 0.8392157, 0.5411765, 1)
 GoldLabel/font_sizes/font_size = 16
 GoldLabel/fonts/font = SubResource("FontVariation_mi2kv")
 HSeparator/constants/separation = 14
-HSeparator/styles/separator = SubResource("StyleBoxLine_sp7cu")
+HSeparator/styles/separator = SubResource("StyleBoxLine_ej0gw")
 HSlider/icons/grabber = ExtResource("7_nqhe2")
 HSlider/icons/grabber_disabled = ExtResource("7_nqhe2")
 HSlider/icons/grabber_highlight = ExtResource("8_pa2ff")
-HSlider/styles/grabber_area = SubResource("StyleBoxFlat_d36m7")
-HSlider/styles/grabber_area_highlight = SubResource("StyleBoxFlat_88blm")
-HSlider/styles/slider = SubResource("StyleBoxFlat_tb1hf")
+HSlider/styles/grabber_area = SubResource("StyleBoxFlat_xigi7")
+HSlider/styles/grabber_area_highlight = SubResource("StyleBoxFlat_2laka")
+HSlider/styles/slider = SubResource("StyleBoxFlat_n565t")
 HeadingLabel/base_type = &"Label"
 HeadingLabel/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
 HeadingLabel/colors/font_shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.55)
@@ -3636,17 +3996,17 @@ HudNumber/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
 HudNumber/font_sizes/font_size = 23
 HudNumber/fonts/font = SubResource("FontVariation_mi2kv")
 HudPanel/base_type = &"PanelContainer"
-HudPanel/styles/panel = SubResource("StyleBox_n24vo")
+HudPanel/styles/panel = SubResource("StyleBox_nuo1m")
 HudPill/base_type = &"PanelContainer"
-HudPill/styles/panel = SubResource("StyleBox_2r3r2")
+HudPill/styles/panel = SubResource("StyleBox_xg8ul")
 HudSmall/base_type = &"Label"
 HudSmall/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 0.66)
 HudSmall/font_sizes/font_size = 13
 HudSmall/fonts/font = SubResource("FontVariation_dtcic")
 InfoPlate/base_type = &"PanelContainer"
-InfoPlate/styles/panel = SubResource("StyleBox_sckjp")
+InfoPlate/styles/panel = SubResource("StyleBox_kybdp")
 InsetPanel/base_type = &"PanelContainer"
-InsetPanel/styles/panel = SubResource("StyleBox_ej0gw")
+InsetPanel/styles/panel = SubResource("StyleBox_g6n1o")
 KeyCap/colors/cap_color = Color(0.96862745, 0.9254902, 0.84705883, 0.95)
 KeyCap/colors/cap_lip = Color(0.7254902, 0.67058825, 0.5803922, 1)
 KeyCap/colors/text_color = Color(0.06666667, 0.101960786, 0.15686275, 1)
@@ -3654,7 +4014,7 @@ KeyCap/font_sizes/font_size = 13
 KeyCap/fonts/font = SubResource("FontVariation_mi2kv")
 Label/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
 LevelCircle/base_type = &"PanelContainer"
-LevelCircle/styles/panel = SubResource("StyleBox_suq8c")
+LevelCircle/styles/panel = SubResource("StyleBox_l0guw")
 LevelNumberLabel/base_type = &"Label"
 LevelNumberLabel/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
 LevelNumberLabel/colors/font_shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.5)
@@ -3681,9 +4041,9 @@ LineEdit/colors/selection_color = Color(0.21176471, 0.7607843, 0.6901961, 0.35)
 LineEdit/constants/minimum_character_width = 8
 LineEdit/font_sizes/font_size = 19
 LineEdit/fonts/font = ExtResource("1_r2kde")
-LineEdit/styles/focus = SubResource("StyleBoxFlat_sjwjo")
-LineEdit/styles/normal = SubResource("StyleBox_nuo1m")
-LineEdit/styles/read_only = SubResource("StyleBox_nlckb")
+LineEdit/styles/focus = SubResource("StyleBoxFlat_7tg3s")
+LineEdit/styles/normal = SubResource("StyleBox_u702h")
+LineEdit/styles/read_only = SubResource("StyleBox_dn1cd")
 LogoLabel/base_type = &"Label"
 LogoLabel/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
 LogoLabel/colors/font_shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.5)
@@ -3692,8 +4052,8 @@ LogoLabel/constants/shadow_offset_y = 6
 LogoLabel/constants/shadow_outline_size = 4
 LogoLabel/font_sizes/font_size = 150
 LogoLabel/fonts/font = ExtResource("3_b66wi")
-Panel/styles/panel = SubResource("StyleBox_3clyg")
-PanelContainer/styles/panel = SubResource("StyleBox_3clyg")
+Panel/styles/panel = SubResource("StyleBox_be1fi")
+PanelContainer/styles/panel = SubResource("StyleBox_be1fi")
 PlateLabel/base_type = &"Label"
 PlateLabel/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
 PlateLabel/colors/font_shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.7)
@@ -3703,16 +4063,16 @@ PlateLabel/constants/shadow_outline_size = 0
 PlateLabel/font_sizes/font_size = 40
 PlateLabel/fonts/font = ExtResource("4_ynm0y")
 PlayerCard/base_type = &"PanelContainer"
-PlayerCard/styles/panel = SubResource("StyleBox_g6n1o")
+PlayerCard/styles/panel = SubResource("StyleBox_67a8k")
 PlayerChip/base_type = &"Panel"
-PlayerChip/styles/panel = SubResource("StyleBoxFlat_ybqa3")
+PlayerChip/styles/panel = SubResource("StyleBoxFlat_8iiah")
 PlayerHealthBar/base_type = &"ProgressBar"
-PlayerHealthBar/styles/background = SubResource("StyleBoxFlat_nynap")
-PlayerHealthBar/styles/fill = SubResource("StyleBoxFlat_q7uqi")
+PlayerHealthBar/styles/background = SubResource("StyleBoxFlat_vy5gf")
+PlayerHealthBar/styles/fill = SubResource("StyleBoxFlat_25hae")
 PlayerOnePanel/base_type = &"PanelContainer"
-PlayerOnePanel/styles/panel = SubResource("StyleBox_5eb8f")
+PlayerOnePanel/styles/panel = SubResource("StyleBox_6whbd")
 PlayerTwoPanel/base_type = &"PanelContainer"
-PlayerTwoPanel/styles/panel = SubResource("StyleBox_wm1ic")
+PlayerTwoPanel/styles/panel = SubResource("StyleBox_s6gdm")
 PrimaryButton/base_type = &"Button"
 PrimaryButton/colors/font_color = Color(1, 1, 1, 1)
 PrimaryButton/colors/font_disabled_color = Color(0.96862745, 0.9254902, 0.84705883, 0.38)
@@ -3732,17 +4092,17 @@ PrimaryButton/constants/icon_max_width = 38
 PrimaryButton/constants/outline_size = 0
 PrimaryButton/font_sizes/font_size = 19
 PrimaryButton/fonts/font = SubResource("FontVariation_pvyr1")
-PrimaryButton/styles/disabled = SubResource("StyleBox_ipdqu")
-PrimaryButton/styles/focus = SubResource("StyleBoxFlat_hxp1k")
-PrimaryButton/styles/hover = SubResource("StyleBox_25hae")
-PrimaryButton/styles/hover_pressed = SubResource("StyleBox_6whbd")
-PrimaryButton/styles/normal = SubResource("StyleBox_s6gdm")
-PrimaryButton/styles/pressed = SubResource("StyleBox_6whbd")
+PrimaryButton/styles/disabled = SubResource("StyleBox_qplh2")
+PrimaryButton/styles/focus = SubResource("StyleBoxFlat_ap1eq")
+PrimaryButton/styles/hover = SubResource("StyleBox_fisec")
+PrimaryButton/styles/hover_pressed = SubResource("StyleBox_2gvvv")
+PrimaryButton/styles/normal = SubResource("StyleBox_5owu6")
+PrimaryButton/styles/pressed = SubResource("StyleBox_2gvvv")
 ProgressBar/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
 ProgressBar/font_sizes/font_size = 13
 ProgressBar/fonts/font = SubResource("FontVariation_1wg6p")
-ProgressBar/styles/background = SubResource("StyleBoxFlat_oh5vk")
-ProgressBar/styles/fill = SubResource("StyleBoxFlat_7o7th")
+ProgressBar/styles/background = SubResource("StyleBoxFlat_c8nq6")
+ProgressBar/styles/fill = SubResource("StyleBoxFlat_2gwlk")
 QuietButton/base_type = &"Button"
 QuietButton/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 0.85)
 QuietButton/colors/font_disabled_color = Color(0.96862745, 0.9254902, 0.84705883, 0.38)
@@ -3762,19 +4122,19 @@ QuietButton/constants/icon_max_width = 22
 QuietButton/constants/outline_size = 0
 QuietButton/font_sizes/font_size = 16
 QuietButton/fonts/font = SubResource("FontVariation_pvyr1")
-QuietButton/styles/disabled = SubResource("StyleBoxEmpty_p8h1g")
-QuietButton/styles/focus = SubResource("StyleBoxFlat_qplh2")
-QuietButton/styles/hover = SubResource("StyleBox_dsy8m")
-QuietButton/styles/hover_pressed = SubResource("StyleBox_5oviu")
-QuietButton/styles/normal = SubResource("StyleBoxEmpty_p8h1g")
-QuietButton/styles/pressed = SubResource("StyleBox_5oviu")
+QuietButton/styles/disabled = SubResource("StyleBoxEmpty_282i6")
+QuietButton/styles/focus = SubResource("StyleBoxFlat_nfwsc")
+QuietButton/styles/hover = SubResource("StyleBox_3pw8y")
+QuietButton/styles/hover_pressed = SubResource("StyleBox_4c1p5")
+QuietButton/styles/normal = SubResource("StyleBoxEmpty_282i6")
+QuietButton/styles/pressed = SubResource("StyleBox_4c1p5")
 RivalCard/base_type = &"PanelContainer"
-RivalCard/styles/panel = SubResource("StyleBox_fqvgx")
+RivalCard/styles/panel = SubResource("StyleBox_8na5u")
 RivalChip/base_type = &"Panel"
-RivalChip/styles/panel = SubResource("StyleBoxFlat_m45kp")
+RivalChip/styles/panel = SubResource("StyleBoxFlat_5wtw2")
 RivalHealthBar/base_type = &"ProgressBar"
-RivalHealthBar/styles/background = SubResource("StyleBoxFlat_fssqr")
-RivalHealthBar/styles/fill = SubResource("StyleBoxFlat_0357r")
+RivalHealthBar/styles/background = SubResource("StyleBoxFlat_j4hvw")
+RivalHealthBar/styles/fill = SubResource("StyleBoxFlat_pnl41")
 ScoreLabel/base_type = &"Label"
 ScoreLabel/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
 ScoreLabel/font_sizes/font_size = 44
@@ -3790,8 +4150,8 @@ SegmentBar/colors/low_color = Color(0.21176471, 0.7607843, 0.6901961, 1)
 SegmentBar/colors/mid_color = Color(0.9372549, 0.41568628, 0.22745098, 1)
 Slash/constants/slant_percent = 32
 StatBar/base_type = &"ProgressBar"
-StatBar/styles/background = SubResource("StyleBoxFlat_pg3im")
-StatBar/styles/fill = SubResource("StyleBoxFlat_5owu6")
+StatBar/styles/background = SubResource("StyleBoxFlat_avcs1")
+StatBar/styles/fill = SubResource("StyleBoxFlat_gn33j")
 StatusChip/colors/danger = Color(0.84313726, 0.14901961, 0.23921569, 1)
 StatusChip/colors/fill = Color(0.06666667, 0.101960786, 0.15686275, 0.9)
 StatusChip/colors/info = Color(0.21176471, 0.7607843, 0.6901961, 1)
@@ -3816,7 +4176,7 @@ TaskLabel/constants/shadow_outline_size = 0
 TaskLabel/font_sizes/font_size = 28
 TaskLabel/fonts/font = ExtResource("4_ynm0y")
 TaskPlate/base_type = &"PanelContainer"
-TaskPlate/styles/panel = SubResource("StyleBox_3ychk")
+TaskPlate/styles/panel = SubResource("StyleBox_f43l0")
 TaskProgressLabel/base_type = &"Label"
 TaskProgressLabel/colors/font_color = Color(1, 0.8392157, 0.5411765, 1)
 TaskProgressLabel/colors/font_shadow_color = Color(0.023529412, 0.039215688, 0.07058824, 0.7)
@@ -3826,7 +4186,7 @@ TaskProgressLabel/constants/shadow_outline_size = 0
 TaskProgressLabel/font_sizes/font_size = 28
 TaskProgressLabel/fonts/font = ExtResource("4_ynm0y")
 TealBadgePanel/base_type = &"PanelContainer"
-TealBadgePanel/styles/panel = SubResource("StyleBox_iphnm")
+TealBadgePanel/styles/panel = SubResource("StyleBox_5m5tf")
 TealButton/base_type = &"Button"
 TealButton/colors/font_color = Color(0.06666667, 0.101960786, 0.15686275, 1)
 TealButton/colors/font_disabled_color = Color(0.96862745, 0.9254902, 0.84705883, 0.38)
@@ -3846,12 +4206,12 @@ TealButton/constants/icon_max_width = 38
 TealButton/constants/outline_size = 0
 TealButton/font_sizes/font_size = 19
 TealButton/fonts/font = SubResource("FontVariation_pvyr1")
-TealButton/styles/disabled = SubResource("StyleBox_wakds")
-TealButton/styles/focus = SubResource("StyleBoxFlat_4c1p5")
-TealButton/styles/hover = SubResource("StyleBox_8na5u")
-TealButton/styles/hover_pressed = SubResource("StyleBox_vguen")
-TealButton/styles/normal = SubResource("StyleBox_5m5tf")
-TealButton/styles/pressed = SubResource("StyleBox_vguen")
+TealButton/styles/disabled = SubResource("StyleBox_ywjxh")
+TealButton/styles/focus = SubResource("StyleBoxFlat_c2qim")
+TealButton/styles/hover = SubResource("StyleBox_prmqi")
+TealButton/styles/hover_pressed = SubResource("StyleBox_aimjr")
+TealButton/styles/normal = SubResource("StyleBox_4y5bm")
+TealButton/styles/pressed = SubResource("StyleBox_aimjr")
 TealLabel/base_type = &"Label"
 TealLabel/colors/font_color = Color(0.21176471, 0.7607843, 0.6901961, 1)
 TealLabel/font_sizes/font_size = 16
@@ -3861,8 +4221,8 @@ Team/colors/player_one_text = Color(0.88235295, 0.36078432, 0.42745098, 1)
 Team/colors/player_two = Color(0.5647059, 0.3882353, 0.80784315, 1)
 Team/colors/player_two_text = Color(0.63529414, 0.5137255, 0.85882354, 1)
 TensionBar/base_type = &"ProgressBar"
-TensionBar/styles/background = SubResource("StyleBoxFlat_6c6cg")
-TensionBar/styles/fill = SubResource("StyleBoxFlat_q1yud")
+TensionBar/styles/background = SubResource("StyleBoxFlat_q8mro")
+TensionBar/styles/fill = SubResource("StyleBoxFlat_opa5t")
 TierFrame/colors/common = Color(0.8509804, 0.79607844, 0.69803923, 1)
 TierFrame/colors/epic = Color(1, 0.49803922, 0.30980393, 1)
 TierFrame/colors/legendary = Color(0.9490196, 0.6509804, 0.3529412, 1)
@@ -3871,7 +4231,7 @@ TierFrame/colors/rare = Color(0.37254903, 0.84705883, 0.78431374, 1)
 TierFrame/font_sizes/font_size = 13
 TierFrame/fonts/font = SubResource("FontVariation_dtcic")
 TilePanel/base_type = &"PanelContainer"
-TilePanel/styles/panel = SubResource("StyleBox_6rvqx")
+TilePanel/styles/panel = SubResource("StyleBox_wrla2")
 TimerLabel/base_type = &"Label"
 TimerLabel/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
 TimerLabel/font_sizes/font_size = 56
@@ -3893,14 +4253,14 @@ TitleText/colors/shadow = Color(0.023529412, 0.039215688, 0.07058824, 0.55)
 TitleText/font_sizes/font_size = 150
 TitleText/fonts/font = ExtResource("3_b66wi")
 ToastPanel/base_type = &"PanelContainer"
-ToastPanel/styles/panel = SubResource("StyleBox_xryxd")
+ToastPanel/styles/panel = SubResource("StyleBox_mi0rf")
 TooltipLabel/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
 TooltipLabel/font_sizes/font_size = 16
-TooltipPanel/styles/panel = SubResource("StyleBox_6vnvr")
+TooltipPanel/styles/panel = SubResource("StyleBox_arh2x")
 ValueLabel/base_type = &"Label"
 ValueLabel/colors/font_color = Color(0.96862745, 0.9254902, 0.84705883, 1)
 ValueLabel/font_sizes/font_size = 23
 ValueLabel/fonts/font = SubResource("FontVariation_mi2kv")
 XpBar/base_type = &"ProgressBar"
-XpBar/styles/background = SubResource("StyleBoxFlat_aimjr")
-XpBar/styles/fill = SubResource("StyleBoxFlat_jx8pq")
+XpBar/styles/background = SubResource("StyleBoxFlat_s72ug")
+XpBar/styles/fill = SubResource("StyleBoxFlat_ngne6")

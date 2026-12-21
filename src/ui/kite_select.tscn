@@ -108,6 +108,13 @@ toggle_mode = true
 button_pressed = true
 text = "Kites"
 
+[node name="FestivalTab" type="Button" parent="Body/GridPanel/GridCol/Tabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(170, 46)
+layout_mode = 2
+toggle_mode = true
+text = "Festival"
+
 [node name="SpoolsTab" type="Button" parent="Body/GridPanel/GridCol/Tabs"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(150, 46)

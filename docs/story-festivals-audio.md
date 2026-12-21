@@ -174,6 +174,8 @@ instead of the wind advice. The handling below is a proposal for the handling ta
 - **The winter kite's long tail** is described in the gear check and shown on the card, and
   is drawn once the tail table is approved.
 
+**Handling table (waiting for the owner's approval; nothing in it is in the game yet):**
+
 | Kite | Festival | Tier | Paper (body / top / flap) | How it handles (proposal) | Card: weight / wind / cut |
 |---|---|---|---|---|---|
 | **Boishakh Sun** | Pohela Boishakh | Rare | white / red / red (the New Year's red and white) | Light paper and a thin bow: quick to turn and twitchy, climbs in a light spring breeze. Mass 0.22 kg (-12%), slack steering 350 °/s (+10%), idle spin 14 °/s | 0.35 / 0.75 / 0.5 |
@@ -202,6 +204,19 @@ a "Festival Star"; it stays a normal kite.)
 |---|---|---|
 | **Pohela Boishakh** (spring, before the monsoon) | Clearer air and a deeper blue sky (less horizon haze), big white cumulus (more and brighter clouds), a higher, stronger sun, a little more saturation. References: the blue skies with cumulus, and the storm clouds building over a city. About 25 kites in red, white and yellow over the roofs | The same spring sky over the paddy, with a soft green-gold grade. About 15 kites over the village |
 | **Winter Kite Festival** | A hazy winter afternoon: a lower, paler sun, a small disc in thick warm haze, denser fog, cooler shadows, a little less saturation. References: the road in fog, the orange sun disc in haze. About 40 kites in every colour (Shakrain's sky) | Winter fog over the fields (fog closer in), a low orange-red sun behind the palms. References: the red sun over palms, the hazy sun over a field. About 12 kites |
+
+### Built (Part C): what changed from the plan
+
+- **The shop** has a Festival tab for the five kites instead of mixing them into the grid. The
+  tab stays all year, with the return dates.
+- **Pohela Boishakh** uses a second CC0 sky photo (Kloofendal 48d Partly Cloudy, Poly Haven): big
+  white cumulus on deep blue. The winter sky is the game's own gradient sky, with the pale sun
+  disc of the references in view.
+- **The far kites** get less of the fog than the houses do. With all of it, the winter haze hid
+  them.
+- **The gear check** gives a festival kite's own frame and tail in its two lines.
+- **Tested:** the first and last day of each festival, the new year in the middle of the winter
+  one, the kites, the banner, the shop, and both skies in both places.
 
 ## 6. Audio
 

@@ -17,6 +17,16 @@ extends Resource
 ## Rarity frame on its shop card (looks only).
 @export_enum("Common", "Rare", "Epic", "Legendary") var tier := 0
 
+## A festival's kite: the festival's id (tuning/festivals.tres). It is unlocked for everyone
+## while that festival is on, needs no XP, and is locked for the rest of the year.
+@export var festival := ""
+
+@export_group("Assembly")
+## How it's put together, for the gear check ("spine and bow tied in, paper tight").
+@export var assembly := "spine and bow tied in, paper tight"
+## Its own tail, for the gear check. Empty: the tail is matched to the wind.
+@export var tail_note := ""
+
 @export_group("Paper colours")
 ## Main paper (lower body).
 @export var body_color := Color("d7263d")
@@ -41,7 +51,13 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var cut_strength := 0.5
 
 
+## The festival going on now ("": none). Set by the Festivals autoload.
+static var open_festival := ""
+
+
 func is_unlocked(total_xp: int) -> bool:
+	if festival != "":
+		return festival == open_festival
 	return total_xp >= xp_required
 
 

@@ -207,6 +207,8 @@ final art, music.
   - festival skies and a sky full of kites (no props);
   - audio candidates: Bombay Summer (CC BY 4.0) and BigSoundBank ambiences (CC0).
 - **B, the story (done):** see Story below.
+- **C, festivals (done; the festival kites' handling table waits for the owner):** see Festivals
+  below.
 - No Bangla voice unless the owner says yes. No props, new kite models or online features.
 
 ## Look (art direction)
@@ -617,6 +619,29 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   the one before is done, and finished ones can be replayed.
 - Numbers: `tuning/story.tres` (`StorySettings`).
 
+## Festivals
+
+- **Festivals** (`src/core/festivals.gd`, autoload): reads the date on this PC and checks it
+  against `tuning/festivals.tres` (`FestivalCalendar` of `FestivalEvent`): Pohela Boishakh
+  (14-20 April) and the Winter Kite Festival (15 December to 15 January). `current`,
+  `coming()` (14 days ahead), `seconds_left()`, `return_date()`, and `changed` when one begins or
+  ends. Checked at the start, when the main menu opens and every minute.
+  - `--date=YYYY-MM-DD` pretends a date (never saved). The tests have no festival unless they
+    call `Festivals.pretend()`.
+- **Kites:** a `KiteType` with a `festival` id is unlocked only while that festival is on
+  (`KiteType.open_festival`), needs no XP, and has its own `assembly` and `tail_note` for the gear
+  check. Afterwards you fly the Classic, but the choice is kept for next year.
+  `KiteCatalog.regular()` is the shop without them (the Collector badge, the profile's count).
+  - All five fly with `tuning/kite.tres` until the handling table in
+    `docs/story-festivals-audio.md` is approved; the long winter tail isn't drawn until then.
+- **Shop:** the Festival tab, always there. Locked cards say "RETURNS APRIL 14".
+- **Main menu banner** (`src/ui/festival_banner.gd`): the name and a live countdown, or
+  "STARTS IN N DAYS". A click opens the Festival tab.
+- **Skies:** `Festivals.dress()` (called by the Match) gives the location's Atmosphere the
+  festival's look (`tuning/look_<place>_<festival>.tres`) and adds a `FestivalSky`
+  (`src/world/festival_sky.gd`): far kites on strings, two draw calls, moved in the shaders,
+  never in the fight. A match keeps the look it started with.
+
 ## How the simulation works
 
 - **Wind** (`src/world/wind.gd`): base speed and heading, gusts and direction wander from
@@ -792,6 +817,10 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 # Story: a chapter on its own (1-5), and the menu's chapter list
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/story_match.tscn -- --story-chapter=3
 /Applications/Godot.app/Contents/MacOS/Godot --path . -- --menu-panel=story
+# Festivals: pretend a date (nothing is saved): the banner, the shop's festival tab, the skies
+/Applications/Godot.app/Contents/MacOS/Godot --path . -- --date=2027-04-16
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/kite_select.tscn -- --date=2027-04-16 --festival-tab
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=rooftop --date=2027-04-16
 # Online: start the local server (Docker Desktop running; see tools/nakama/README.md), then two
 # windows logged in as test accounts (device logins, nothing saved). --online-demo shows the
 # online screen with sample friends and no server; --online-view=login|waiting opens that view
@@ -824,7 +853,8 @@ python3 tools/blender/paint_outfits.py [faces]
 # result for both, pack-up), online (packets, playback, the clock, own-line cuts, a whole match
 # between two PCs over a loopback, a cut that wins, a friend leaving, a link dropping mid-fight;
 # XP on the account: the offline queue, the merge, repeats, the caps, RESULT, the save note),
-# story (every line fits, the whole story from home to landing, pause, retries).
+# story (every line fits, the whole story from home to landing, pause, retries), festival (the
+# calendar's edges, kites opening and locking, the banner, the shop, the skies).
 # The groups run in parallel (JOBS=n sets how many)
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test
