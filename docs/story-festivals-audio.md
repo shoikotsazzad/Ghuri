@@ -220,8 +220,8 @@ a "Festival Star"; it stays a normal kite.)
 
 ## 6. Audio
 
-**Candidates.** Nothing is downloaded yet. The licences were read on each source's own page
-on 11 December 2026.
+**Candidates**, as planned; what went in is under Built (Part D). The licences were read on
+each source's own page on 11 December 2026.
 
 | Use | Track | Author | Source | Licence | Length |
 |---|---|---|---|---|---|
@@ -259,6 +259,26 @@ on 11 December 2026.
 - **Credits:** every track goes in `docs/credits.md` before it goes into the game: source,
   author, licence. It also goes in `assets/CREDITS.md`, which ships, and the CC BY credit
   also shows in the game's Settings.
+
+### Built (Part D): what changed from the plan
+
+- **Bombay Summer is out.** Its site now asks visitors to prove they aren't a bot, and I don't
+  work around that. Two tracks by Kevin MacLeod (incompetech.com, CC BY 4.0) replace it:
+  - **Vadodora Chill Mix** in the menus and on the result screen.
+  - **Dhaka** in the story, on the walk and in the gear check, where it suits the place.
+  - To go back to Bombay Summer: download it in a browser, put it in `assets/audio/music/`, add
+    its line to `docs/credits.md` and set it in `tuning/audio.tres`.
+- **The fight has no music**, only the wind, the birds, the crowd and the lines
+  (`quiet_fight`).
+- **All eight BigSoundBank sounds** went in as planned. The markets go through a low-pass
+  filter on a Crowd bus of their own, inside Ambience.
+- **The wind layers follow the gusts** (`gust_db`), so you can hear a lull coming.
+- **Layers:** the rooftop has wind, birds and people far off, with stronger wind in winter. The
+  field has wind and insects, with people only during a festival. A cut brings a cheer and a win
+  brings applause, at festivals only.
+- **Levels were set by measuring the files**, not by ear. Each one is in `tuning/audio.tres`.
+- **Tests:** group `audio`: the buses, the sliders, which music plays where, each place's
+  layers, and that every audio file has a source and a licence in both credit files.
 
 ## 7. Bangla voice
 

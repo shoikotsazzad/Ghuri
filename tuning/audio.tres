@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="AudioSettings" format=3]
+
+[ext_resource type="Script" path="res://src/core/tuning/audio_settings.gd" id="1_audio"]
+[ext_resource type="Script" path="res://src/core/tuning/ambience_layer.gd" id="2_layer"]
+[ext_resource type="AudioStream" path="res://assets/audio/music/vadodora_chill_mix.mp3" id="m_menu"]
+[ext_resource type="AudioStream" path="res://assets/audio/music/dhaka.mp3" id="m_calm"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambience/wind_grass.ogg" id="a_wind_grass"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambience/wind_shrub.ogg" id="a_wind_shrub"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambience/city_birds.ogg" id="a_city_birds"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambience/countryside.ogg" id="a_countryside"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambience/crowd_market_1.ogg" id="a_crowd_market_1"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambience/crowd_market_2.ogg" id="a_crowd_market_2"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambience/cheer.ogg" id="a_cheer"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambience/applause.ogg" id="a_applause"]
+
+[sub_resource type="Resource" id="roof_wind"]
+script = ExtResource("2_layer")
+stream = ExtResource("a_wind_grass")
+volume_db = 4.0
+is_wind = true
+
+[sub_resource type="Resource" id="roof_winter"]
+script = ExtResource("2_layer")
+stream = ExtResource("a_wind_shrub")
+volume_db = -9.0
+is_wind = true
+plays = 2
+festival = "winter"
+
+[sub_resource type="Resource" id="roof_birds"]
+script = ExtResource("2_layer")
+stream = ExtResource("a_city_birds")
+volume_db = -12.0
+
+[sub_resource type="Resource" id="roof_people"]
+script = ExtResource("2_layer")
+stream = ExtResource("a_crowd_market_1")
+volume_db = -10.0
+festival_db = 8.0
+is_crowd = true
+
+[sub_resource type="Resource" id="field_wind"]
+script = ExtResource("2_layer")
+stream = ExtResource("a_wind_grass")
+volume_db = 5.0
+is_wind = true
+
+[sub_resource type="Resource" id="field_birds"]
+script = ExtResource("2_layer")
+stream = ExtResource("a_countryside")
+volume_db = 1.0
+
+[sub_resource type="Resource" id="field_people"]
+script = ExtResource("2_layer")
+stream = ExtResource("a_crowd_market_2")
+volume_db = -6.0
+is_crowd = true
+plays = 2
+
+[resource]
+script = ExtResource("1_audio")
+menu_music = ExtResource("m_menu")
+calm_music = ExtResource("m_calm")
+menu_music_db = -14.0
+calm_music_db = -3.0
+rooftop = Array[ExtResource("2_layer")]([SubResource("roof_wind"), SubResource("roof_winter"), SubResource("roof_birds"), SubResource("roof_people")])
+field = Array[ExtResource("2_layer")]([SubResource("field_wind"), SubResource("field_birds"), SubResource("field_people")])
+cheer = ExtResource("a_cheer")
+applause = ExtResource("a_applause")

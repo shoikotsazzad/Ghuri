@@ -83,10 +83,12 @@ func _ready() -> void:
 	_saw_player = AudioStreamPlayer3D.new()
 	_saw_player.stream = Sfx.saw_loop()
 	_saw_player.unit_size = 25.0
+	_saw_player.bus = &"Effects"
 	add_child(_saw_player)
 	_snap_player = AudioStreamPlayer3D.new()
 	_snap_player.stream = Sfx.snap()
 	_snap_player.unit_size = 40.0
+	_snap_player.bus = &"Effects"
 	add_child(_snap_player)
 
 

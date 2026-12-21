@@ -95,6 +95,7 @@ func _ready() -> void:
 	add_child(location)
 	move_child(location, 0)
 	Festivals.dress(location, Game.selected_location)
+	add_child(Ambience.new())
 	if location.wind_settings:
 		wind.apply_settings(location.wind_settings)
 	_place_flyers()

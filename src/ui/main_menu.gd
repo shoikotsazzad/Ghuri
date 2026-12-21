@@ -39,6 +39,12 @@ func _ready() -> void:
 		Hud._keys("p2_steer_right", 1), Hud._keys("p2_reel", 1)]
 	# Settings.
 	%Volume.value_changed.connect(_on_volume)
+	%MusicVolume.value_changed.connect(func(v: float) -> void:
+		Profile.set_music_volume(v / 100.0)
+		%MusicValue.text = "%d%%" % roundi(v))
+	%AmbienceVolume.value_changed.connect(func(v: float) -> void:
+		Profile.set_ambience_volume(v / 100.0)
+		%AmbienceValue.text = "%d%%" % roundi(v))
 	%Fullscreen.toggled.connect(Profile.set_fullscreen)
 	%Hints.toggled.connect(Profile.set_show_hints)
 	%SkipWalk.toggled.connect(Profile.set_skip_walk)
@@ -241,6 +247,10 @@ static func _next_unlock(total: int) -> String:
 func _open_settings() -> void:
 	%Volume.set_value_no_signal(roundf(Profile.master_volume * 100.0))
 	%VolumeValue.text = "%d%%" % roundi(Profile.master_volume * 100.0)
+	%MusicVolume.set_value_no_signal(roundf(Profile.music_volume * 100.0))
+	%MusicValue.text = "%d%%" % roundi(Profile.music_volume * 100.0)
+	%AmbienceVolume.set_value_no_signal(roundf(Profile.ambience_volume * 100.0))
+	%AmbienceValue.text = "%d%%" % roundi(Profile.ambience_volume * 100.0)
 	%Fullscreen.set_pressed_no_signal(Profile.fullscreen)
 	%Hints.set_pressed_no_signal(Profile.show_hints)
 	%SkipWalk.set_pressed_no_signal(Profile.skip_walk)

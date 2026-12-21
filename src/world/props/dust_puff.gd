@@ -77,6 +77,7 @@ func _ready() -> void:
 		_sound.stream = Sfx.thud()
 		_sound.volume_db = volume_db
 		_sound.unit_size = 12.0
+		_sound.bus = &"Effects"
 		add_child(_sound)
 		_sound.play()
 	get_tree().create_timer(lifetime + 0.6, false).timeout.connect(queue_free)

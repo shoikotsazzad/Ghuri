@@ -56,6 +56,8 @@ func _ready() -> void:
 			await test_story()
 		"festival":
 			await test_festival()
+		"audio":
+			await test_audio()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -2714,3 +2716,82 @@ func test_festival() -> void:
 			await _frames(2)
 	Profile.kite_id = keep
 	Festivals.pretend("")
+
+
+# ---------------------------------------------------------------- music and ambience
+
+## The buses and their volumes, which music plays where, each place's ambience, and a licence
+## entry for every audio file.
+func test_audio() -> void:
+	var sends := {"Music": "Master", "Ambience": "Master", "Crowd": "Ambience", "Effects": "Master"}
+	var wired := true
+	for bus: String in sends:
+		var i := AudioServer.get_bus_index(bus)
+		wired = wired and i > 0 and AudioServer.get_bus_send(i) == StringName(sends[bus])
+	_check(wired, "audio: Music, Ambience, Crowd and Effects buses, the crowd inside the ambience")
+
+	# Every file is credited, and the music's credit is in Settings.
+	var credits := FileAccess.get_file_as_string("res://docs/credits.md")
+	var shipped := FileAccess.get_file_as_string("res://assets/CREDITS.md")
+	var missing := PackedStringArray()
+	var files := 0
+	for dir: String in ["res://assets/audio/music", "res://assets/audio/ambience"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.get_extension() not in ["mp3", "ogg", "wav"]:
+				continue
+			files += 1
+			var path := dir.trim_prefix("res://").path_join(f)
+			for text in [credits, shipped]:
+				var line := ""
+				for l: String in text.split("\n"):
+					if l.contains(path):
+						line = l
+				if not (line.contains("CC0 1.0") or line.contains("CC BY 4.0")) or not line.contains("https://"):
+					missing.append(path)
+	_check(files == 10 and missing.is_empty(), "audio: all %d files have a licence and a source in docs/credits.md and assets/CREDITS.md %s" % [files, missing])
+	var menu := (load("res://src/ui/main_menu.tscn") as PackedScene).instantiate()
+	add_child(menu)
+	await get_tree().process_frame
+	var credit := (menu.get_node("%MusicCredit") as Label).text
+	_check(credit.contains("Dhaka") and credit.contains("Vadodora Chill Mix") and credit.contains("Kevin MacLeod")
+		and credit.contains("creativecommons.org/licenses/by/4.0"), "audio: the music's CC BY credit is in Settings")
+
+	# The sliders.
+	var keep := [Profile.music_volume, Profile.ambience_volume]
+	menu._open_settings()
+	(menu.get_node("%MusicVolume") as HSlider).value = 50.0
+	(menu.get_node("%AmbienceVolume") as HSlider).value = 0.0
+	var music_db := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music"))
+	var amb_db := AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambience"))
+	_check(is_equal_approx(Profile.music_volume, 0.5) and absf(music_db - linear_to_db(0.5)) < 0.01 and amb_db < -70.0
+		and (menu.get_node("%MusicValue") as Label).text == "50%" and (menu.get_node("%AmbienceValue") as Label).text == "0%",
+		"audio: the sliders set the buses (music at 50%%: %.1f dB, ambience off: %.0f dB)" % [music_db, amb_db])
+	_check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Effects")), 0.0), "audio: and leave the effects alone")
+	Profile.set_music_volume(keep[0])
+	Profile.set_ambience_volume(keep[1])
+
+	# Which music where.
+	_check(Music.mood_for(menu) == Music.Mood.MENU, "audio: the menu track in the menus")
+	menu.queue_free()
+	var m := await _new_match("field", Game.Prep.GEAR)
+	_check(Music.mood_for(m) == Music.Mood.CALM, "audio: the calm track in the gear check")
+	m.queue_free()
+	await _frames(2)
+	m = await _new_match("rooftop", Game.Prep.NONE)
+	_check(Music.mood_for(m) == Music.Mood.NONE, "audio: no music from the launch on")
+	m._set_phase(Match.Phase.FINISHED)
+	_check(Music.mood_for(m) == Music.Mood.MENU, "audio: the menu track again at the result")
+	_check(m.get_node_or_null("Ambience") != null, "audio: a match has its ambience")
+	m.queue_free()
+	await _frames(2)
+	var s: StoryMatch = await _new_story(1)
+	await _wait_for(func() -> bool: return s.director.blocking, 5.0)
+	_check(Music.mood_for(s) == Music.Mood.CALM and Music._talking, "audio: the calm track in the story, quieter while someone talks")
+	await _end_story(s)
+
+	# Each place's layers.
+	var winter := Festivals.CALENDAR.find("winter")
+	var spring := Festivals.CALENDAR.find("pohela_boishakh")
+	for c: Array in [["rooftop", null, 3], ["rooftop", spring, 3], ["rooftop", winter, 4], ["field", null, 2], ["field", winter, 3]]:
+		var layers := Ambience.layers_for(c[0], c[1])
+		_check(layers.size() == c[2], "audio: %s, %s: %d layers" % [c[0], c[1].display_name if c[1] else "no festival", layers.size()])

@@ -25,6 +25,7 @@ Profile="*res://src/core/profile.gd"
 UiFx="*res://src/ui/ui_fx.gd"
 Nakama="*res://addons/com.heroiclabs.nakama/Nakama.gd"
 Online="*res://src/online/online.gd"
+Music="*res://src/core/music.gd"
 
 [display]
 

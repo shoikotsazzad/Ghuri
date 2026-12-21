@@ -39,6 +39,7 @@ assets/                Shipped assets only
   sky/                 Poly Haven CC0 sky HDRI
   textures/            ambientCG CC0 surface textures, painted foliage cards, noise
   characters/          The four character glTFs and their painted textures
+  audio/               music/ (CC BY) and ambience/ (CC0) recordings, credited in docs/credits.md
   ui/                  Original icons (plain, and kite-framed in icons/framed/), toggle and slider
                        textures, location thumbnails
   CREDITS.md           Third-party asset licences
@@ -48,7 +49,7 @@ tuning/                All tuning values as .tres resources (edit these in the I
 src/
   core/                Game autoload (scene flow, command-line flags), Profile autoload
                        (two PlayerRecords: XP, stats, badges, chosen kite and spool; settings),
-                       sfx helper
+                       Festivals and Music autoloads, sfx helper
   core/tuning/         Resource classes behind tuning/*.tres (incl. SpoolType, SpoolCatalog)
   world/               Wind field, location base script, Atmosphere (sky, lights, fog, grade)
   world/props/         Blocks, trees/palms/bamboo, scattered stones and grass, contact
@@ -209,6 +210,7 @@ final art, music.
 - **B, the story (done):** see Story below.
 - **C, festivals (done; the festival kites' handling table waits for the owner):** see Festivals
   below.
+- **D, audio (done; the levels wait for the owner's ears):** see Audio below.
 - No Bangla voice unless the owner says yes. No props, new kite models or online features.
 
 ## Look (art direction)
@@ -642,6 +644,22 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   (`src/world/festival_sky.gd`): far kites on strings, two draw calls, moved in the shaders,
   never in the fight. A match keeps the look it started with.
 
+## Audio
+
+- **Credits first:** every track and recording gets its line in `docs/credits.md` (source, author,
+  licence) and `assets/CREDITS.md` before it goes into `assets/audio/`. The audio test fails
+  without one. The music's CC BY credit is also in Settings.
+- **Buses** (`default_bus_layout.tres`): Master → Music, Ambience, Effects; Crowd (low-passed) →
+  Ambience. New sound effects play on Effects. Settings has Master, Music and Ambience
+  sliders (`Profile.music_volume`, `ambience_volume`).
+- **Music** (`src/core/music.gd`, autoload): reads the current scene and picks a mood: MENU (menus
+  and results), CALM (story, walk, gear check) or NONE (the fight). It fades between them and is
+  quieter while a story line is up.
+- **Ambience** (`src/world/ambience.gd`, added by the Match): looping `AmbienceLayer`s per location,
+  some for a festival only. The wind follows the gusts. At festivals a cut brings a cheer and a
+  win brings applause.
+- Tracks, layers and levels: `tuning/audio.tres` (`AudioSettings`). Headless runs play nothing.
+
 ## How the simulation works
 
 - **Wind** (`src/world/wind.gd`): base speed and heading, gusts and direction wander from
@@ -854,7 +872,8 @@ python3 tools/blender/paint_outfits.py [faces]
 # between two PCs over a loopback, a cut that wins, a friend leaving, a link dropping mid-fight;
 # XP on the account: the offline queue, the merge, repeats, the caps, RESULT, the save note),
 # story (every line fits, the whole story from home to landing, pause, retries), festival (the
-# calendar's edges, kites opening and locking, the banner, the shop, the skies).
+# calendar's edges, kites opening and locking, the banner, the shop, the skies), audio (buses,
+# sliders, music per screen, layers per place, a licence for every file).
 # The groups run in parallel (JOBS=n sets how many)
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test

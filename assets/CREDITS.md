@@ -18,6 +18,16 @@ Every third-party asset shipped with the game, with its source and licence.
 | Metal sheet texture (tin roofs) | assets/textures/corrugatedsteel005_*.jpg | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/a/CorrugatedSteel005 |
 | Sky: Hilly Terrain 01 (Pure Sky), 2K HDR | assets/sky/hilly_terrain_01_puresky_2k.hdr | Poly Haven (Dimitrios Savva, Jarod Guest) | CC0 1.0 | https://polyhaven.com/a/hilly_terrain_01_puresky |
 | Sky: Kloofendal 48d Partly Cloudy (Pure Sky), 2K HDR (Pohela Boishakh) | assets/sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr | Poly Haven (Greg Zaal, Jarod Guest) | CC0 1.0 | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
+| Music: Dhaka | assets/audio/music/dhaka.mp3 | Kevin MacLeod (incompetech.com) | CC BY 4.0 | https://incompetech.com/music/royalty-free/mp3-royaltyfree/Dhaka.mp3 |
+| Music: Vadodora Chill Mix | assets/audio/music/vadodora_chill_mix.mp3 | Kevin MacLeod (incompetech.com) | CC BY 4.0 | https://incompetech.com/music/royalty-free/mp3-royaltyfree/Vadodora%20Chill%20Mix.mp3 |
+| Sound: Countryside | assets/audio/ambience/countryside.ogg | Joseph Sardin | CC0 1.0 | https://bigsoundbank.com/countryside-s0097.html |
+| Sound: Wind in Tall Grass | assets/audio/ambience/wind_grass.ogg | Joseph Sardin | CC0 1.0 | https://bigsoundbank.com/wind-in-tall-grass-s0908.html |
+| Sound: Wind in shrub | assets/audio/ambience/wind_shrub.ogg | Joseph Sardin | CC0 1.0 | https://bigsoundbank.com/wind-in-shrub-s0907.html |
+| Sound: Birds in the City #1 | assets/audio/ambience/city_birds.ogg | Joseph Sardin | CC0 1.0 | https://bigsoundbank.com/oiseaux-en-ville-1-s3575.html |
+| Sound: Outdoor Market #1 | assets/audio/ambience/crowd_market_1.ogg | Joseph Sardin | CC0 1.0 | https://bigsoundbank.com/outdoor-market-1-s2728.html |
+| Sound: Outdoor market #2 | assets/audio/ambience/crowd_market_2.ogg | Joseph Sardin | CC0 1.0 | https://bigsoundbank.com/outdoor-market-2-s2729.html |
+| Sound: Shouts and Applauses of Teens #1 | assets/audio/ambience/cheer.ogg | Denis Chardonnet (as listed) | CC0 1.0 | https://bigsoundbank.com/shouts-and-applauses-of-teens-1-s0236.html |
+| Sound: Applause: 150 People | assets/audio/ambience/applause.ogg | Joseph Sardin | CC0 1.0 | https://bigsoundbank.com/applause-150-people-s0019.html |
 | Nakama Godot client (online play) | addons/com.heroiclabs.nakama/ | Heroic Labs | Apache 2.0 (addons/com.heroiclabs.nakama/LICENSE) | https://github.com/heroiclabs/nakama-godot (commit 6dc7b39) |
 
 Foliage textures in `assets/textures/foliage/` are original, painted from simple shapes by
@@ -39,4 +49,7 @@ The icons in `assets/ui/icons/` (plain glyphs and their kite-shaped framed copie
 are original, drawn from simple shapes by `tools/ui/make_icons.py`.
 
 All other visuals are procedural geometry made in code. Sound effects are
-synthesised at runtime (`src/core/sfx.gd`). No recorded audio files.
+synthesised at runtime (`src/core/sfx.gd`). Music and ambience are recordings, listed above and in
+`docs/credits.md`. Music credit: "Dhaka" and "Vadodora Chill Mix" by Kevin MacLeod
+(incompetech.com), licensed under Creative Commons: By Attribution 4.0
+(http://creativecommons.org/licenses/by/4.0/).

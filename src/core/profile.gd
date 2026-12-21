@@ -68,6 +68,8 @@ var record_in_memory := false
 
 # Settings.
 var master_volume := 1.0
+var music_volume := 0.8
+var ambience_volume := 0.8
 var fullscreen := false
 var show_hints := true
 ## Skip the walk to the spot before a match (straight to the gear check).
@@ -400,6 +402,18 @@ func set_master_volume(v: float) -> void:
 	save_profile()
 
 
+func set_music_volume(v: float) -> void:
+	music_volume = clampf(v, 0.0, 1.0)
+	apply_settings()
+	save_profile()
+
+
+func set_ambience_volume(v: float) -> void:
+	ambience_volume = clampf(v, 0.0, 1.0)
+	apply_settings()
+	save_profile()
+
+
 func set_fullscreen(on: bool) -> void:
 	fullscreen = on
 	apply_settings()
@@ -419,7 +433,8 @@ func set_skip_walk(on: bool) -> void:
 
 
 func apply_settings() -> void:
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.0001)))
+	for bus: Array in [[&"Master", master_volume], [&"Music", music_volume], [&"Ambience", ambience_volume]]:
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(bus[0]), linear_to_db(maxf(bus[1], 0.0001)))
 	if DisplayServer.get_name() == "headless":
 		return
 	var mode := DisplayServer.window_get_mode()
@@ -450,6 +465,8 @@ func load_profile() -> void:
 	carried = bool(cfg.get_value("account", "carried", false))
 	gear_dirty = bool(cfg.get_value("account", "gear_dirty", false))
 	master_volume = float(cfg.get_value("settings", "master_volume", 1.0))
+	music_volume = float(cfg.get_value("settings", "music_volume", 0.8))
+	ambience_volume = float(cfg.get_value("settings", "ambience_volume", 0.8))
 	fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
 	show_hints = bool(cfg.get_value("settings", "show_hints", true))
 	skip_walk = bool(cfg.get_value("settings", "skip_walk", false))
@@ -467,6 +484,8 @@ func save_profile() -> void:
 	cfg.set_value("account", "carried", carried)
 	cfg.set_value("account", "gear_dirty", gear_dirty)
 	cfg.set_value("settings", "master_volume", master_volume)
+	cfg.set_value("settings", "music_volume", music_volume)
+	cfg.set_value("settings", "ambience_volume", ambience_volume)
 	cfg.set_value("settings", "fullscreen", fullscreen)
 	cfg.set_value("settings", "show_hints", show_hints)
 	cfg.set_value("settings", "skip_walk", skip_walk)

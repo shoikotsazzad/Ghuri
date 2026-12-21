@@ -46,6 +46,7 @@ func _ready() -> void:
 	_layer.add_child(_rect)
 	_sound = AudioStreamPlayer.new()
 	_sound.volume_db = sound_db
+	_sound.bus = &"Effects"
 	add_child(_sound)
 
 
@@ -53,11 +54,13 @@ func _on_node_added(n: Node) -> void:
 	if n is Button and not (n is CheckButton or n is CheckBox or n is OptionButton
 			or n is MenuButton or n is ColorPickerButton):
 		if not n.has_meta("no_fx"):
-			_decorate.call_deferred(n)
+			_decorate.call_deferred(n.get_instance_id())
 
 
-func _decorate(b: Button) -> void:
-	if not is_instance_valid(b) or not b.is_inside_tree() or b.has_meta("_fx"):
+## By id: a screen can be freed in the same frame it came in, and its buttons with it.
+func _decorate(id: int) -> void:
+	var b := instance_from_id(id) as Button
+	if b == null or not b.is_inside_tree() or b.has_meta("_fx"):
 		return
 	b.set_meta("_fx", true)
 	b.text = b.text.to_upper()
