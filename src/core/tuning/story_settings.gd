@@ -39,6 +39,9 @@ extends Resource
 @export_range(5.0, 120.0, 1.0) var target_line := 30.0
 ## Height above the hand at which Uncle hands the kite over in chapter 5, m.
 @export_range(1.0, 60.0, 0.5) var hand_over_height := 12.0
+## Chapter 5: a kite lower than this above your hand after the fight is flown back up by Uncle
+## before you land it, m (a kite this low hits something on the way in).
+@export_range(0.0, 40.0, 0.5) var land_from_height := 6.0
 
 @export_group("The rival")
 ## How the gentle rival flies in chapter 4 (slower to react, a worse aim, longer pauses).

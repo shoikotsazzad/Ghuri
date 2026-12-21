@@ -325,7 +325,7 @@ func _bring_it_home(ch: StoryChapter) -> void:
 	var fu := ch.step("fly_up")
 	var land := ch.step("land")
 	var pk := ch.step("pack")
-	if _kite_down():
+	if _kite_down() or not _kite_up(0.0, settings.land_from_height):
 		await _uncle_flies(fu, true)
 	step_id = land.id
 	await say(land.lines)

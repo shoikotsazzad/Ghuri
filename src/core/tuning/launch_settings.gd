@@ -109,6 +109,9 @@ extends Resource
 @export_range(0.0, 85.0, 1.0) var landing_elevation_deg := 70.0
 ## How hard the trim works toward the landing elevation, degrees of trim per degree off.
 @export_range(0.0, 10.0, 0.05) var landing_trim_gain := 1.2
+## The story's landing aid keeps the nose up for you: how much it eases off as the nose
+## swings back, seconds (0 swings from side to side).
+@export_range(0.0, 1.0, 0.01) var landing_aid_damping := 0.2
 ## Seconds for the bridle to ease off when you start reeling (and to firm up after).
 @export_range(0.05, 5.0, 0.05) var depower_time := 0.6
 ## A kite that touches a floor slower than this settles there, m/s.

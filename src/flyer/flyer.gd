@@ -432,7 +432,7 @@ func _physics_process(delta: float) -> void:
 			# Bring it in: wind the line.
 			in_reel = true
 	elif landing_aid and in_reel and absf(in_steer) < 0.15:
-		in_steer = _nose_up_steer()
+		in_steer = _nose_up_steer(launch_settings.landing_aid_damping)
 	var pressed := in_pull and not _prev_pull
 	var released := _prev_pull and not in_pull
 	_prev_pull = in_pull
@@ -986,8 +986,9 @@ func _update_warning(delta: float, in_reel: bool, crank: float) -> void:
 		warning = _warn_candidate
 
 
-## Steering that keeps the nose up (used while packing up).
-func _nose_up_steer() -> float:
+## Steering that keeps the nose up (used while packing up and by the landing aid). `damping`
+## (seconds) eases off as the nose swings back, so it doesn't overshoot from side to side.
+func _nose_up_steer(damping := 0.0) -> float:
 	if not has_kite_in_air():
 		return 0.0
 	var face := kite.face_direction()
@@ -995,6 +996,7 @@ func _nose_up_steer() -> float:
 	if up.length_squared() < 1e-4:
 		return 0.0
 	var ang := kite.nose_direction().signed_angle_to(up.normalized(), face)
+	ang -= kite.angular_velocity.dot(face) * damping
 	return clampf(-ang * 2.0, -1.0, 1.0)
 
 

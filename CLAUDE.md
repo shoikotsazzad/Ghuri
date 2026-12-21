@@ -74,6 +74,8 @@ src/
   ui/                  Main menu, kite shop, two-player setup, gear check, pause menu, result screen,
                        HUD, the theme, the UiFx autoload (button motion, sounds, screen wipes) and widgets drawn
                        in code (title, level ring, tier frame, segment bar, status chip...)
+  story/               StoryMatch, StoryDirector (the five chapters), the story's text
+  ui/story/            Dialogue box, task plate, chapter card, the menu's chapter list
   ui/online/           The online screen: login, friends, invites, the waiting screen
 tests/                 Headless simulation tests (run_tests.sh); the online loopback (a stand-in
                        server: the referee, the progress store, two net ends) and online_view.tscn
@@ -204,6 +206,7 @@ final art, music.
   - five festival kites (Classic shape, their handling table waiting for the owner);
   - festival skies and a sky full of kites (no props);
   - audio candidates: Bombay Summer (CC BY 4.0) and BigSoundBank ambiences (CC0).
+- **B, the story (done):** see Story below.
 - No Bangla voice unless the owner says yes. No props, new kite models or online features.
 
 ## Look (art direction)
@@ -589,6 +592,31 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   - **Result screen:** Friends instead of Play Again, no Change Kite, and the friend's name.
   - No restart key.
 
+## Story
+
+- **StoryMatch** (`src/story/story_match.gd`; `src/match/story_match.tscn` inherits
+  `match.tscn`): the rooftop, the starter kite and spool, no clock, no result screen, no XP. It
+  overrides the Match hooks (`is_story()`, `can_skip_walk()`, `holds_pause()`, `can_tick_gear()`,
+  `can_start_gear()`, `gear_detail()`, `menu_info()`, `_controls_for()`...).
+- **StoryDirector** (`src/story/story_director.gd`) runs the five chapters as coroutines, one
+  function each: say the lines, set the task, wait until the player has really done it.
+  - Lines and cards pause the tree; tasks wait on the director's own `_tick`, which stops with it.
+  - A press that closes a line isn't taken as a pull (`PlayerInput.hold_off()`).
+  - Chapter 3 holds the gusts (`Wind.gust_hold`): a lull, then steady.
+  - Chapter 4's rival flies on `tuning/ai_story.tres`; his line starts weaker after each line
+    you lose (`rival_health_after_losses`).
+  - Chapter 5: if your kite is down or low, Uncle (the AI on your kite) flies it up and hands it
+    over. While you reel in, `Flyer.landing_aid` keeps the nose up unless you steer. A crash:
+    he puts it back up and you try again.
+- **Text:** `src/story/story_script.tres` (`StoryScript` > `StoryChapter` > `StoryStep`), lines
+  as `SPEAKER: text`. Keys are `{pull}`, `{reel}`..., filled in from the Input Map. The story test
+  checks that every line fits two rows and none is missing.
+- **StoryUi** (`src/ui/story/`): the dialogue box, the task plate and the chapter card. It only
+  reads the director. `StoryPanel` is the chapter list in the main menu.
+- **Progress:** `Profile.story_done` (chapters finished), this PC's only. A chapter opens when
+  the one before is done, and finished ones can be replayed.
+- Numbers: `tuning/story.tres` (`StorySettings`).
+
 ## How the simulation works
 
 - **Wind** (`src/world/wind.gd`): base speed and heading, gusts and direction wander from
@@ -761,6 +789,9 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 /Applications/Godot.app/Contents/MacOS/Godot --path . -- --menu-panel=mode
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/local_setup.tscn -- --location=field --dev-press=p1_pull@2.2,p2_pull@2.6,p1_pull@7.5,p1_pull@7.9,p2_pull@8.1,p1_pull@8.3,p2_pull@8.5,p1_pull@8.7,p2_pull@8.9,p1_pull@9.1
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/local_match.tscn -- --location=rooftop --autopilot --match-seconds=30
+# Story: a chapter on its own (1-5), and the menu's chapter list
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/story_match.tscn -- --story-chapter=3
+/Applications/Godot.app/Contents/MacOS/Godot --path . -- --menu-panel=story
 # Online: start the local server (Docker Desktop running; see tools/nakama/README.md), then two
 # windows logged in as test accounts (device logins, nothing saved). --online-demo shows the
 # online screen with sample friends and no server; --online-view=login|waiting opens that view
@@ -792,7 +823,9 @@ python3 tools/blender/paint_outfits.py [faces]
 # prep, local (two players: input routing, both gear checks, launch, helpers, pause, fight, cut,
 # result for both, pack-up), online (packets, playback, the clock, own-line cuts, a whole match
 # between two PCs over a loopback, a cut that wins, a friend leaving, a link dropping mid-fight;
-# XP on the account: the offline queue, the merge, repeats, the caps, RESULT, the save note)
+# XP on the account: the offline queue, the merge, repeats, the caps, RESULT, the save note),
+# story (every line fits, the whole story from home to landing, pause, retries).
+# The groups run in parallel (JOBS=n sets how many)
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test
 # One test with options (--verbose, --seed=N, --ai-debug):

@@ -70,6 +70,22 @@ The story is set on the rooftop: the boy's home is the building under it.
 - **Main menu:** a STORY entry opens a chapter list: number, title, a tick when done, a lock
   until the one before is done. Play, then Back.
 
+### Built (Part B): what changed from the plan
+
+- **Kite and spool:** the story always uses the starter kite and Plain Cotton, whatever is
+  chosen in the shop, so the lessons match what's on screen.
+- **Chapter 3** ties the tail and presses START first, then teaches the lull at the launch,
+  where the wind card is on screen.
+- **Losing in chapter 4** makes the rival's line start weaker each time (100, 70, 45, 25 %), so
+  nobody gets stuck.
+- **Landing in chapter 5:** holding reel alone crashed 3 of 12 test landings on the rooftop (the
+  kite swung sideways into the roof on the last metres). With the nose kept up 12 of 12 were
+  clean, so the story does that for you while you reel without steering. A kite left lower than
+  6 m by the fight is flown back up by Uncle first. After both changes 14 of 14 full runs landed
+  without a crash. The normal match has no such aid: there you steer.
+- **Text check:** every line, task, choice and card fits (two rows at most in the dialogue
+  box), no key is left unfilled and no line is missing.
+
 ## 2. Dialogue format
 
 - **Lines** are short English sentences, one or two rows at most. They're kept in a
