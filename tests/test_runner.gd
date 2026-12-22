@@ -2620,10 +2620,37 @@ func test_festival() -> void:
 			continue
 		ids.append(k.id)
 		if Festivals.CALENDAR.find(k.festival) == null or k.assembly == KiteType.new().assembly or k.tail_note == "" \
-				or k.xp_required != 0 or k.kite_settings != Profile.KITES.starter().kite_settings:
+				or k.xp_required != 0 or k.kite_settings == Profile.KITES.starter().kite_settings \
+				or not k.kite_settings.provisional or k.kite_settings.resource_path != "res://tuning/kite_%s.tres" % k.id:
 			bare.append(k.id)
 	_check(ids.size() == 5 and bare.is_empty(),
-		"festival: %d kites, each with a festival, its own assembly and tail, no XP, the Classic's handling %s" % [ids.size(), bare])
+		"festival: %d kites, each with a festival, its own assembly and tail, no XP, its own provisional handling %s" % [ids.size(), bare])
+	var classic := Profile.KITES.starter().kite_settings
+	_check(not classic.provisional and classic.launch_wind_offset == 0.0
+		and Profile.KITES.find("winter_heavyweight").kite_settings.launch_wind_offset == 1.0
+		and Profile.KITES.find("winter_heavyweight").kite_settings.mass > classic.mass
+		and Profile.KITES.find("boishakh_sun").kite_settings.mass < classic.mass,
+		"festival: the table's numbers: the winter kite heavier and needing 1 m/s more wind, the Boishakh Sun lighter")
+
+	# Each flies: the AI launches it on its own handling and gets it up for the fight.
+	Game.autopilot = true
+	for id in ids:
+		Game.flags["kite"] = id
+		var fm: Match = await _new_match("field", Game.Prep.NONE)
+		var up := await _wait_for(func() -> bool: return fm.phase >= Match.Phase.COUNTDOWN, 60.0)
+		var top := 0.0
+		for i in 60 * 20:
+			await get_tree().physics_frame
+			if fm.player.kite:
+				top = maxf(top, fm.player.kite.global_position.y - fm.player.global_position.y)
+		var k := fm.player.kite
+		_check(up and fm.player.kite_settings == Profile.KITES.find(id).kite_settings
+			and k != null and is_equal_approx(k.mass, fm.player.kite_settings.mass),
+			"festival: %s launches and is up for the fight (mass %.2f kg, %.0f m up within 20 s)" % [id, k.mass if k else 0.0, top])
+		fm.queue_free()
+		await _frames(2)
+	Game.flags.erase("kite")
+	Game.autopilot = false
 	var keep := Profile.kite_id
 	var heavy := Profile.KITES.find("winter_heavyweight")
 	Festivals.pretend("2026-12-20")

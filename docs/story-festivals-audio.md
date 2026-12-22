@@ -169,12 +169,14 @@ its own assembly, a tier frame, card stats and a short story. Its own assembly m
 check's "kite assembled" line describes its frame, and its "tail" line names its own tail
 instead of the wind advice. The handling below is a proposal for the handling table:
 
-- **Until approved,** every festival kite flies with `tuning/kite.tres` (as all the shop
-  kites do), so the stats are display only.
+- **Provisional, in the game since 22 December 2026:** the owner decided the festival kites fly
+  on these values now, marked provisional, and later sprints build on them. Each has its own
+  `tuning/kite_<id>.tres` with `provisional = true`; the shop says "Handling on trial". The
+  Winter Heavyweight's extra launch wind is `launch_wind_offset`.
 - **The winter kite's long tail** is described in the gear check and shown on the card, and
   is drawn once the tail table is approved.
 
-**Handling table (waiting for the owner's approval; nothing in it is in the game yet):**
+**Handling table (provisional: in the game, not yet signed off):**
 
 | Kite | Festival | Tier | Paper (body / top / flap) | How it handles (proposal) | Card: weight / wind / cut |
 |---|---|---|---|---|---|

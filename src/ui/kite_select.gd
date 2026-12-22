@@ -145,6 +145,8 @@ func _select(card: KiteCard, animate: bool) -> void:
 			big.pop()
 		%KiteName.text = k.display_name
 		%About.text = "%s  ·  %s" % [TIER_NAMES[k.tier].to_upper(), k.description]
+		if k.kite_settings and k.kite_settings.provisional:
+			%About.text += "  (Handling on trial: provisional values.)"
 		values = [k.weight, k.wind_response, k.cut_strength]
 		_stat_names(["WEIGHT", "WIND RESPONSE", "CUT STRENGTH"])
 		%WeightWord.text = _word(k.weight, ["Very light", "Light", "Medium", "Heavy", "Very heavy"])

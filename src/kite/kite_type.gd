@@ -10,7 +10,8 @@ extends Resource
 @export var display_name := "Classic Fighter"
 ## One or two lines for the large preview.
 @export_multiline var description := ""
-## Flight physics. Every kite uses tuning/kite.tres until it gets its own in Sprint 3C.
+## Flight physics. The regular kites use tuning/kite.tres; the festival kites have their own
+## files (tuning/kite_<id>.tres) with the provisional handling table's values.
 @export var kite_settings: KiteSettings
 ## Total XP needed to unlock it. 0 = unlocked from the start.
 @export_range(0, 100000, 10) var xp_required := 0

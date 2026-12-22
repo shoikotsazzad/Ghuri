@@ -3,6 +3,11 @@
 [ext_resource type="Script" path="res://src/kite/kite_catalog.gd" id="1_cat"]
 [ext_resource type="Script" path="res://src/kite/kite_type.gd" id="2_type"]
 [ext_resource type="Resource" path="res://tuning/kite.tres" id="3_physics"]
+[ext_resource type="Resource" path="res://tuning/kite_boishakh_sun.tres" id="k_boishakh_sun"]
+[ext_resource type="Resource" path="res://tuning/kite_procession_owl.tres" id="k_procession_owl"]
+[ext_resource type="Resource" path="res://tuning/kite_winter_heavyweight.tres" id="k_winter_heavyweight"]
+[ext_resource type="Resource" path="res://tuning/kite_shakrain_night.tres" id="k_shakrain_night"]
+[ext_resource type="Resource" path="res://tuning/kite_fog_runner.tres" id="k_fog_runner"]
 
 [sub_resource type="Resource" id="kite_classic"]
 script = ExtResource("2_type")
@@ -117,7 +122,7 @@ script = ExtResource("2_type")
 id = "boishakh_sun"
 display_name = "Boishakh Sun"
 description = "A New Year kite in red and white. Light paper on a thin bow: it answers at once and climbs in a gentle spring breeze."
-kite_settings = ExtResource("3_physics")
+kite_settings = ExtResource("k_boishakh_sun")
 xp_required = 0
 festival = "pohela_boishakh"
 assembly = "light paper on a thin bow, tied loose"
@@ -138,7 +143,7 @@ script = ExtResource("2_type")
 id = "procession_owl"
 display_name = "Procession Owl"
 description = "Yellow and black like the owl masks of the New Year procession. A steady glider that holds its line through gusts."
-kite_settings = ExtResource("3_physics")
+kite_settings = ExtResource("k_procession_owl")
 xp_required = 0
 festival = "pohela_boishakh"
 assembly = "wide bow, double-tied at the shoulders"
@@ -159,7 +164,7 @@ script = ExtResource("2_type")
 id = "winter_heavyweight"
 display_name = "Winter Heavyweight"
 description = "A heavy frame and a long white tail for strong winter gusts. Slow to turn, hard to shake."
-kite_settings = ExtResource("3_physics")
+kite_settings = ExtResource("k_winter_heavyweight")
 xp_required = 0
 festival = "winter"
 assembly = "double spine and a thick bow, a heavier frame"
@@ -180,7 +185,7 @@ script = ExtResource("2_type")
 id = "shakrain_night"
 display_name = "Shakrain Night"
 description = "Black and gold for the night the old town lights its roofs. Fast in a dash and restless in the hand."
-kite_settings = ExtResource("3_physics")
+kite_settings = ExtResource("k_shakrain_night")
 xp_required = 0
 festival = "winter"
 assembly = "stiff bow, paper stretched drum-tight"
@@ -201,7 +206,7 @@ script = ExtResource("2_type")
 id = "fog_runner"
 display_name = "Fog Runner"
 description = "Pale as a winter morning. It climbs in the lightest air and gets pushed about in a gust."
-kite_settings = ExtResource("3_physics")
+kite_settings = ExtResource("k_fog_runner")
 xp_required = 0
 festival = "winter"
 assembly = "thin spine, wide light paper"

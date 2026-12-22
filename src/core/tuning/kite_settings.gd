@@ -2,6 +2,10 @@ class_name KiteSettings
 extends Resource
 ## Physical and handling values for a fighter kite (ghuri).
 
+## True for values still on trial: the festival kites fly on the provisional handling table in
+## docs/story-festivals-audio.md until the owner signs it off. Shown on the shop card.
+@export var provisional := false
+
 @export_group("Body")
 ## Kite mass, kg. Lighter = twitchier.
 @export_range(0.02, 3.0, 0.01) var mass := 0.25
@@ -13,6 +17,9 @@ extends Resource
 @export_range(0.001, 1.0, 0.001) var inertia := 0.03
 ## Multiplier on world gravity.
 @export_range(0.0, 3.0, 0.01) var gravity_scale := 1.0
+## Extra wind this kite needs before it lifts off, m/s, on top of the launch settings'
+## min_launch_wind (a heavier frame needs more).
+@export_range(-3.0, 5.0, 0.1) var launch_wind_offset := 0.0
 ## Hard speed cap for safety, m/s.
 @export_range(1.0, 80.0, 0.5) var max_speed := 32.0
 

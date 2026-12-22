@@ -208,7 +208,7 @@ final art, music.
   - festival skies and a sky full of kites (no props);
   - audio candidates: Bombay Summer (CC BY 4.0) and BigSoundBank ambiences (CC0).
 - **B, the story (done):** see Story below.
-- **C, festivals (done; the festival kites' handling table waits for the owner):** see Festivals
+- **C, festivals (done; the festival kites fly on the provisional handling table):** see Festivals
   below.
 - **D, audio (done; the levels wait for the owner's ears):** see Audio below.
 - No Bangla voice unless the owner says yes. No props, new kite models or online features.
@@ -634,8 +634,9 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   (`KiteType.open_festival`), needs no XP, and has its own `assembly` and `tail_note` for the gear
   check. Afterwards you fly the Classic, but the choice is kept for next year.
   `KiteCatalog.regular()` is the shop without them (the Collector badge, the profile's count).
-  - All five fly with `tuning/kite.tres` until the handling table in
-    `docs/story-festivals-audio.md` is approved; the long winter tail isn't drawn until then.
+  - All five fly on the provisional handling table in `docs/story-festivals-audio.md`
+    (`tuning/kite_<id>.tres`, `provisional = true`, "Handling on trial" in the shop). The owner
+    chose to build on these values rather than wait for sign-off.
 - **Shop:** the Festival tab, always there. Locked cards say "RETURNS APRIL 14".
 - **Main menu banner** (`src/ui/festival_banner.gd`): the name and a live countdown, or
   "STARTS IN N DAYS". A click opens the Festival tab.

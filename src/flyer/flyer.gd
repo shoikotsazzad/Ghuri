@@ -913,7 +913,8 @@ func _flying_step(delta: float, in_pull: bool, pressed: bool, in_reel: bool, in_
 	# while reeling in to land.
 	var air := Wind.sample_at(kite.global_position)
 	var wind_speed := Vector2(air.x, air.z).length()
-	_wind_ok = smoothstep(ls.min_launch_wind, ls.min_launch_wind + ls.launch_wind_band, wind_speed)
+	var need := ls.min_launch_wind + kite_settings.launch_wind_offset
+	_wind_ok = smoothstep(need, need + ls.launch_wind_band, wind_speed)
 	var line_ok := smoothstep(ls.min_climb_line - ls.climb_line_band, ls.min_climb_line, line_length)
 	var launch_factor := lerpf(ls.weak_wind_lift, 1.0, _wind_ok) * lerpf(ls.short_line_lift, 1.0, line_ok)
 	if not in_pull and tension < ls.drop_tension_threshold:

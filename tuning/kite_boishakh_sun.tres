@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="KiteSettings" format=3]
+
+[ext_resource type="Script" path="res://src/core/tuning/kite_settings.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+provisional = true
+mass = 0.22
+steer_rate_slack_deg = 350.0
+idle_spin_deg = 14.0
