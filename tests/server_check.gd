@@ -220,4 +220,27 @@ func _merge_check() -> void:
 	var c: Dictionary = (await Online.call_server("profile_merge", {"entries": [greedy]})).get("profile", {})
 	var xp3 := float(c.get("xp", 0.0))
 	_check(xp3 > xp2 and xp3 - xp2 <= 400.0, "profile_merge: a match claiming 500 cuts is capped (+%.0f XP)" % (xp3 - xp2))
+	# A kite-safety mission (kind "mission"): its XP once per mission, never for one made up.
+	var reward := float((load("res://tuning/safety.tres") as SafetySettings).xp_reward)
+	var done: Variant = c.get("missions", [])
+	var fresh := ""
+	for m in ["power_line", "low_near_homes", "clear_roof", "safe_landing"]:
+		if not (done is Array and (done as Array).has(m)):
+			fresh = m
+			break
+	var mission := fresh if fresh != "" else "power_line"
+	var d: Dictionary = (await Online.call_server("profile_merge", {"entries": [
+		{"id": id + "-m1", "kind": "mission", "mission": mission}]})).get("profile", {})
+	var xp4 := float(d.get("xp", 0.0))
+	var e: Dictionary = (await Online.call_server("profile_merge", {"entries": [
+		{"id": id + "-m2", "kind": "mission", "mission": mission},
+		{"id": id + "-m3", "kind": "mission", "mission": "made_up"}]})).get("profile", {})
+	var xp5 := float(e.get("xp", 0.0))
+	var listed: Variant = d.get("missions", [])
+	if fresh != "":
+		_check(is_equal_approx(xp4 - xp3, reward) and listed is Array and (listed as Array).has(mission),
+			"profile_merge: a safety mission done offline (%s) gives %.0f XP and is on the account (+%.0f)" % [mission, reward, xp4 - xp3])
+	else:
+		_check(is_equal_approx(xp4, xp3), "profile_merge: every mission already on the account, a repeat gives nothing")
+	_check(is_equal_approx(xp5, xp4), "profile_merge: the same mission again, or one made up, gives nothing (%.0f -> %.0f)" % [xp4, xp5])
 
