@@ -342,3 +342,14 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     with the player's roof: Player 1 in two-player, "you" online). Not in the story (its own
     cast) or the safety missions (the crowd mission brings its own people). `--no-neighbours`
     turns them off for frame-time comparisons.
+
+## Sprint 10: final pass
+
+68. **English-only scan** (`tools/check_english.py`, run on 25 Dec 2026): no Bengali script in
+    any tracked file, and the only non-ASCII character in game files is the middle dot used as
+    a separator (Roboto has it). Kept on purpose: the title GHURI, "Pohela Boishakh" and
+    "Boishakh Sun" (the festival's name as English writing uses it) and "manja" (the kite
+    fighter's word for glass-coated string, as the brief uses it). Clothes words (panjabi,
+    lungi, gamcha) appear only in comments and docs. The crowd recordings are French markets,
+    low-passed, with no Bangla speech. The script fails on Bengali script, any other non-ASCII
+    character and a watch list of transliterated words in quoted strings.

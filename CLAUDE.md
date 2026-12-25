@@ -1090,6 +1090,8 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://tests/online_view.tscn -- --location=field --autopilot --friend-view
 # After changing tuning/match.tres or tuning/online.tres: rewrite the referee's numbers
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script tools/nakama/export_tuning.gd
+# Check that all game text is English (no Bengali script, no stray non-ASCII, no Bangla words)
+python3 tools/check_english.py
 # Rebuild the UI theme after changing tools/ui/make_theme.gd (and the icons, toggle/slider
 # textures; new icons need mipmaps on in their .import files)
 python3 tools/ui/make_icons.py

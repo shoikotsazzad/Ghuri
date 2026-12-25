@@ -36,7 +36,7 @@ decision 11).
   test 41/41
 - [x] Rooftop social features (six neighbours, two field spectators, cheer/tease/loss pools of 12+,
   no repeats, 8 s gap): social test 14/14, full suite passing, seen in game on both locations
-- [ ] Final pass: English-only scan
+- [x] Final pass: English-only scan (tools/check_english.py: all text is English)
 - [ ] Final pass: fonts (display font for titles, Roboto for body and HUD, unused fonts removed)
 - [ ] Final pass: docs/credits.md complete and tools/check_credits script
 - [ ] Final pass: full playthrough, single player and two-player, fixes committed
