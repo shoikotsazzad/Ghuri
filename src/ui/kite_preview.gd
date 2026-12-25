@@ -48,6 +48,20 @@ const SHADE := preload("res://src/ui/kite_paper_shade.gdshader")
 	set(value):
 		shaded = value
 		_rebuild()
+## The parts drawn (KiteModel.Part bits): the gear check shows the kite as it is put together.
+@export_flags("Spine", "Bow", "Bridle", "Flying line", "Tail") var parts := KiteModel.ALL_PARTS:
+	set(value):
+		if value != parts:
+			parts = value
+			_rebuild()
+## The tail tied on when the Tail part is (null: the kite's own choice, KiteType.shown_tail).
+var tail: KiteTail:
+	set(value):
+		tail = value
+		_rebuild()
+## The flying line drawn from the bridle's knot once that part is on (and its colour).
+var line_stub := 0.0
+var line_color := Color("ede6d6")
 ## Draw the line from the bridle to this point, as a fraction of this control's size
 ## (it may lie outside, e.g. (-0.8, 1.3) runs off to the lower left). Zero = no line.
 @export var string_to := Vector2.ZERO
@@ -170,6 +184,11 @@ func _rebuild() -> void:
 		look.shadow = 0.72
 	# The game's border string is sized for a kite far away; close up it can be thinner.
 	look.outline_width = s.outline_width * outline_scale
+	if tail:
+		look.tail_shape = tail
+	look.parts = parts
+	look.line_stub = line_stub
+	look.line_color = line_color
 	_mesh.mesh = KiteModel.build(look)
 	_height = s.height
 	if shaded:

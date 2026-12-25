@@ -200,7 +200,7 @@ func _ground_kites() -> void:
 
 ## The gear check is done: tell the server. The launch starts when both are ready.
 func begin_launch() -> void:
-	if phase != Phase.PREP or _ready_sent:
+	if phase != Phase.PREP or _ready_sent or refuse_launch():
 		return
 	_ready_sent = true
 	_send_event({"kind": "ready"})

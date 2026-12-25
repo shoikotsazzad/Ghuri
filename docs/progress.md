@@ -29,8 +29,11 @@ The brief is `tools/prompts/main.txt`. The Sprints 1-10 queue is in
   slips or pays out, reeling still works); the ratchet unlocks last and the shop says so;
   the hands measured after the IK in idle, walk, pull, reel in and launch (`spools` group,
   14 checks); decisions 96-98
-- [ ] Q5. Assembly checklist on the HUD (spine, bow, bridle, flying line, tail; the launch
-  blocked without the bridle or out of order; checks)
+- [x] Q5. Assembly checklist: the gear check's five rows are spine, bow, bridle, flying line and
+  tail, each with an icon and a tick, in order (KiteAssembly); a part out of order is refused
+  with the reason, and Match.begin_launch refuses a kite with no bridle, the wrong order or a
+  part missing (launch_blocked); the kite on the ground and in the picture shows the parts
+  that are on; 10 checks in the prep group; decisions 99-102
 - [ ] Q6. Two new locations (the village field, the Old Dhaka rooftop) with the whole kite
   process working
 - [ ] Q7. Props from Blender scripts (bamboo fence, water tanks, satellite dish, clothesline),

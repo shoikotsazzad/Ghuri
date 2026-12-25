@@ -1,28 +1,32 @@
 class_name GearCheck
 extends CanvasLayer
 ## Before the match: a caption while the player walks to the spot (their pull key skips the
-## walk), then the gear check. Each player gets a panel with five items: kite assembled,
-## bridle attached, line tied, tail matched to the wind and spool loaded. Their pull key ticks
-## the next item (or click an item); with every item ticked they are ready, and when every
-## player is ready the match launches (Match.begin_launch). The story (StoryMatch) says which
-## item may be ticked now, ticks items for you (gear_given) and holds Start until its lesson
-## is done. Menu code only: it reads the match it belongs to and calls begin_launch,
-## skip_walk and gear_ticked; the match never calls it.
+## walk), then the gear check. Each player gets a panel with the kite's five parts in the
+## order they go on (KiteAssembly): spine, bow, bridle, flying line and tail, each with its
+## icon and tick, and the kite in the picture as it is put together. Their pull key fits the
+## next part; a click fits a part or takes the last one off again, and a part out of order is
+## refused with the reason. With every part on they are ready, and when every player is ready
+## the match launches (Match.begin_launch, which refuses a kite that isn't put together right:
+## launch_blocked). The story (StoryMatch) says which part may be fitted now, fits parts for
+## you (gear_given) and holds Start until its lesson is done. Menu code only: it reads the
+## match it belongs to and calls begin_launch, skip_walk, fit_part and remove_part; the match
+## never calls it.
 
 ## Seconds between the last player getting ready and the launch (two players).
 @export var launch_delay := 0.7
 ## How long the panels take to rise in, s.
 @export var slide_seconds := 0.35
 
-const ITEMS := ["kite", "bridle", "line", "tail", "spool"]
+const ITEMS := KiteAssembly.PARTS
 const TITLES := {
-	"kite": "Kite assembled", "bridle": "Bridle attached", "line": "Line tied",
-	"tail": "Tail matched to the wind", "spool": "Spool loaded",
+	"spine": "Spine", "bow": "Bow", "bridle": "Bridle", "line": "Flying line", "tail": "Tail",
 }
 
 var game: Match
 ## One entry per player: the Match's human_players() entry plus "checks" (item id -> bool),
-## "ticks" (item id -> CheckTick), "rows", "details" (item id -> Label), "ready_button",
+## "ticks" (item id -> CheckTick), "icons" (item id -> PartIcon), "rows", "details" (item id ->
+## Label), "note" (the line under the parts: what's next, or why not), "refusal" (the last
+## reason a part or the launch was refused), "preview" (the KitePreview), "ready_button",
 ## "panel", "ready" and "could_start" (Match.can_start_gear() when last looked).
 var _players: Array[Dictionary] = []
 var _root: Control
@@ -47,6 +51,7 @@ func _ready() -> void:
 
 func _setup() -> void:
 	game.prep_changed.connect(_on_prep_changed)
+	game.launch_blocked.connect(_on_launch_blocked)
 	game.phase_changed.connect(_on_phase_changed)
 	if game.phase == Match.Phase.PREP:
 		_on_prep_changed(game.prep)
@@ -118,6 +123,8 @@ func _show_panels() -> void:
 		var entry: Dictionary = p.duplicate()
 		entry["checks"] = {}
 		entry["ticks"] = {}
+		entry["icons"] = {}
+		entry["refusal"] = ""
 		entry["rows"] = {}
 		entry["details"] = {}
 		entry["ready"] = false
@@ -198,8 +205,13 @@ func _build_panel(i: int, two: bool) -> Control:
 	var kp := KitePreview.new()
 	kp.custom_minimum_size = Vector2(92, 92)
 	kp.second_colours = bool(p.get("second_colours", false))
+	kp.parts = 0
+	kp.line_stub = 0.55
+	kp.line_color = (p["flyer"] as Flyer).line_color
 	kp.kite = kite
+	kp.tail = (p["flyer"] as Flyer).flight_tail()
 	gear.add_child(kp)
+	p["preview"] = kp
 	gear.add_child(_name_block("KITE", kite.display_name if kite else "Classic"))
 	var sp := SpoolPreview.new()
 	sp.custom_minimum_size = Vector2(80, 80)
@@ -215,13 +227,20 @@ func _build_panel(i: int, two: bool) -> Control:
 	for id: String in ITEMS:
 		items.add_child(_build_row(i, id))
 	col.add_child(items)
+	var note := Label.new()
+	note.theme_type_variation = &"DimLabel"
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(0, 40)
+	col.add_child(note)
+	p["note"] = note
+	_show_parts(i)
 	# How to tick, and the way out.
 	var hint := HBoxContainer.new()
 	hint.add_theme_constant_override("separation", 8)
 	hint.add_child(_key_cap(String(p["prefix"]) + "pull"))
 	var hint_text := Label.new()
 	hint_text.theme_type_variation = &"CaptionLabel"
-	hint_text.text = "TICK THE NEXT ITEM" if not two else "TICK THE NEXT ITEM, THEN AGAIN WHEN READY"
+	hint_text.text = "FIT THE NEXT PART" if not two else "FIT THE NEXT PART, THEN AGAIN WHEN READY"
 	hint_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hint.add_child(hint_text)
 	col.add_child(hint)
@@ -298,6 +317,11 @@ func _build_row(i: int, id: String) -> Control:
 	tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(tick)
+	var icon := PartIcon.new()
+	icon.part = id
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(icon)
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -317,11 +341,13 @@ func _build_row(i: int, id: String) -> Control:
 	h.add_child(v)
 	margin.add_child(h)
 	row.add_child(margin)
-	# An item already done (the story's chapter 3 starts with four ticked) starts ticked.
-	var given := game.gear_given(i, id)
+	# A part already done (the story's chapter 3 starts with four on) starts ticked.
+	var given := game.gear_given(i, id) and game.fit_part(i, id, false) == ""
 	tick.checked = given
+	icon.done = given
 	p["checks"][id] = given
 	p["ticks"][id] = tick
+	p["icons"][id] = icon
 	p["rows"][id] = row
 	p["details"][id] = d
 	return row
@@ -338,18 +364,21 @@ func _own_detail(p: Dictionary, id: String) -> String:
 	var kite: KiteType = p.get("kite")
 	var spool: SpoolType = p.get("spool")
 	match id:
-		"kite":
-			if kite == null:
-				return "Spine and bow tied in, paper tight"
-			if kite.festival != "":  # its own frame, described in full
+		"spine":
+			if kite and kite.festival != "":  # its own frame, described in full
 				return kite.assembly[0].to_upper() + kite.assembly.substr(1)
-			return "%s: %s" % [kite.display_name, kite.assembly]
+			return "%s: a straight bamboo spine down the middle" % (kite.display_name if kite else "Classic")
+		"bow":
+			return "Bent bamboo tied across the spine, the paper tight"
 		"bridle":
 			var b := flyer.kite_settings.bridle_height
 			var mark := "the middle mark" if absf(b - 0.5) < 0.04 else ("high on the spine" if b > 0.5 else "low on the spine")
 			return "Two strings knotted at %s" % mark
 		"line":
-			return "Knotted to the bridle, %d m out to start" % roundi(flyer.line_settings.start_length)
+			var name := spool.display_name if spool else "Plain Cotton"
+			var extra := ", ratchet free" if spool and spool.ratchet else (
+				" (sharp manja)" if spool and spool.sharpness_scale > 1.0 else "")
+			return "%s%s, knotted to the bridle, %d m out" % [name, extra, roundi(flyer.line_settings.start_length)]
 		"tail":
 			# The tail tied on: the kite's own (its note), one picked in the workshop (and whether
 			# it suits the wind), or the one matched to today's wind.
@@ -362,13 +391,6 @@ func _own_detail(p: Dictionary, id: String) -> String:
 				var verdict := ["suits", "is short for", "is heavy for"][flyer.tail_verdict()] as String
 				return "%s: it %s %s m/s wind" % [what, verdict, _wind_text()]
 			return "Wind %s m/s: %s, matched to it" % [_wind_text(), t.describe()]
-		"spool":
-			var name := spool.display_name if spool else "Plain Cotton"
-			if spool and spool.ratchet:
-				return "%s, wound full, ratchet free" % name
-			if spool and spool.sharpness_scale > 1.0:
-				return "%s, wound full (sharp manja)" % name
-			return "%s, wound full" % name
 	return ""
 
 
@@ -380,22 +402,29 @@ func _wind_text() -> String:
 	return "%.1f" % _wind_speed()
 
 
+## A click on a part: fit it, or take it off again if it is on (only the last one on can come
+## off). A refusal (the order) is said under the parts.
 func _toggle(i: int, id: String) -> void:
 	var p := _players[i]
 	if bool(p["ready"]) or _launching or not game.can_tick_gear(i, id):
 		return
-	_set_check(i, id, not bool(p["checks"][id]))
+	var on := not bool(p["checks"][id])
+	var why := game.fit_part(i, id) if on else game.remove_part(i, id)
+	if why != "":
+		_refuse(i, why, p["rows"][id])
+		return
+	_set_check(i, id, on)
 
 
-## Tick (or untick) an item. `by_player`: the player ticked it (the match is told); false when
-## the match gave it (Match.gear_given).
-func _set_check(i: int, id: String, on: bool, by_player := true) -> void:
+## Show a part on (or off) once the match has it so.
+func _set_check(i: int, id: String, on: bool) -> void:
 	var p := _players[i]
 	p["checks"][id] = on
+	p["refusal"] = ""
 	(p["ticks"][id] as CheckTick).checked = on
-	if on and by_player:
-		game.gear_ticked(i, id)
+	(p["icons"][id] as PartIcon).done = on
 	(p["details"][id] as Label).text = _detail(i, id)
+	_show_parts(i)
 	if on:
 		UiFx.tick()
 		var row: Control = p["rows"][id]
@@ -406,6 +435,18 @@ func _set_check(i: int, id: String, on: bool, by_player := true) -> void:
 	_refresh(i)
 
 
+## The kite in the picture with the parts that are on.
+func _show_parts(i: int) -> void:
+	var p := _players[i]
+	var bits := 0
+	for part: String in ITEMS:
+		if bool(p["checks"][part]):
+			bits |= KiteModel.PART_BITS[part]
+	var kp: KitePreview = p["preview"]
+	kp.tail = (p["flyer"] as Flyer).flight_tail()
+	kp.parts = bits
+
+
 func _all_checked(i: int) -> bool:
 	for id: String in ITEMS:
 		if not bool(_players[i]["checks"][id]):
@@ -413,8 +454,44 @@ func _all_checked(i: int) -> bool:
 	return true
 
 
+## Say why under the parts, in the warning colour, and shake what was refused.
+func _refuse(i: int, why: String, shake: Control = null) -> void:
+	var p := _players[i]
+	p["refusal"] = why
+	UiFx.click()
+	if shake:
+		var x := shake.position.x
+		var tw := create_tween()
+		for dx: float in [8.0, -7.0, 5.0, -3.0, 0.0]:
+			tw.tween_property(shake, "position:x", x + dx, 0.04)
+	_refresh(i)
+
+
+## The match refused the launch (Match.launch_blocked): say why, and the players aren't ready.
+func _on_launch_blocked(message: String) -> void:
+	_launching = false
+	for i in _players.size():
+		_players[i]["ready"] = false
+		_refuse(i, message)
+
+
 func _refresh(i: int) -> void:
 	var p := _players[i]
+	var note: Label = p.get("note")
+	if note:
+		var why := String(p["refusal"])
+		var next := ""
+		for id: String in ITEMS:
+			if not bool(p["checks"][id]):
+				next = id
+				break
+		note.theme_type_variation = &"WorseLabel" if why != "" else &"DimLabel"
+		if why != "":
+			note.text = why
+		elif next != "":
+			note.text = "Next: the %s." % KiteAssembly.NAMES[next]
+		else:
+			note.text = "Every part on, in order. Ready to launch."
 	var go: Button = p.get("ready_button")
 	if go == null:
 		return
@@ -477,10 +554,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if _launching:
 			return
-		# The next item not yet ticked that may be ticked now (the story allows one at a time).
+		# The next part not yet on that may be fitted now (the story allows one at a time).
 		for id: String in ITEMS:
 			if not bool(_players[i]["checks"][id]) and game.can_tick_gear(i, id):
-				_set_check(i, id, true)
+				_toggle(i, id)
 				return
 		if _all_checked(i):
 			_on_ready_pressed(i)
@@ -494,8 +571,8 @@ func _process(_delta: float) -> void:
 		return
 	for i in _players.size():
 		for id: String in ITEMS:
-			if not bool(_players[i]["checks"][id]) and game.gear_given(i, id):
-				_set_check(i, id, true, false)
+			if not bool(_players[i]["checks"][id]) and game.gear_given(i, id) and game.fit_part(i, id, false) == "":
+				_set_check(i, id, true)
 		var can := game.can_start_gear()
 		if can != bool(_players[i]["could_start"]):
 			_players[i]["could_start"] = can

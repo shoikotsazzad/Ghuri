@@ -30,7 +30,7 @@ The story is set on the rooftop: the boy's home is the building under it.
 | # | Chapter | The real game step | What the player must do to go on |
 |---|---|---|---|
 | 1 | **Home** | The walk to the spot (`IntroWalk`): up the stairwell, out of the stair room's door, to the player spot, then turn with the wind at your back | Hold pull to climb and walk (in the story the boy walks only while it's held). Done at the spot |
-| 2 | **Tie It Right** (assembly) | The gear check (`GearCheck`): kite assembled, bridle attached, line tied, spool loaded | Tick each item with pull after Uncle explains it, one at a time. Done when all four are ticked (the tail waits for the wind) |
+| 2 | **Tie It Right** (assembly) | The gear check (`GearCheck`): the kite's parts in order, spine, bow, bridle and flying line (since the Sprint 3C run; it was kite, bridle, line and spool) | Fit each part with pull after Uncle explains it, one at a time. Done when all four are on (the tail waits for the wind) |
 | 3 | **Read the Wind** | The wind card (dial, m/s, STEADY / GUST / LULL), the tail matched to the wind (gear check item 4; since the Sprint 3C run a real tail, `docs/tail-table.md`), and the launch wind (`min_launch_wind`, "WIND TOO WEAK") | Pick the tail for today's wind (steer to choose short, medium or long; pull to tie it on; a wrong pick is explained and tried again). Then the wind drops into a lull and rises again: press pull when the card says STEADY (a press in the lull: "not yet") |
 | 4 | **First Flight, First Fight** | The hand launch (hold pull to lift, release), the climb (let line out, pull in the power zone), the fight (cross lines, pull to saw, `CutManager`) | Launch (or a helper launch with H), get 30 m of line out, then cut the rival's kite once. The rival is the AI with gentler tuning. If your line is cut, you get a new kite and go again |
 | 5 | **Bring It Home** | Landing (hold reel with the nose up; reeling too fast nosedives, `nosedive_reel_speed`), the haul-in, the pack-up | Hold reel to land the kite without a nosedive (a nosedive: the kite goes back up and you try again). Then keep reeling until it's packed. The end |
@@ -166,7 +166,7 @@ Two sample lines per chapter:
 
 Every festival kite keeps the Classic shape (no new kite models) with its own paper colours,
 its own assembly, a tier frame, card stats and a short story. Its own assembly means the gear
-check's "kite assembled" line describes its frame, and its "tail" line names its own tail
+check's "spine" line describes its frame, and its "tail" line names its own tail
 instead of the wind advice. The handling below is a proposal for the handling table:
 
 - **Provisional, in the game since 22 December 2026:** the owner decided the festival kites fly

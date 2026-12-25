@@ -81,6 +81,7 @@ var _tail_rel := 0.0
 var _tail_drag := 0.0
 var _wobble_phase := Vector2.ZERO
 var _wobble_time := 0.0
+var _lie_flat := 0.0
 
 
 func _ready() -> void:
@@ -132,9 +133,40 @@ func set_tail(t: KiteTail) -> void:
 	look.billow = settings.billow_depth
 	look.bend = settings.bow_bend
 	look.tail_shape = tail
+	_rebuild_mesh()
+
+
+## Draw only these parts (KiteModel.Part bits): the kite being put together at the gear
+## check. Drawing only: the physics is the whole kite's.
+func show_parts(bits: int) -> void:
+	if look == null or look.parts == bits:
+		return
+	look.parts = bits
+	_rebuild_mesh()
+
+
+## Lying on the ground (1) the tail lies along the floor instead of trailing behind the
+## sail, which would put it under the floor; held up (0) it hangs. Drawing only.
+func lie_flat(amount: float) -> void:
+	if absf(amount - _lie_flat) < 0.01:
+		return
+	_lie_flat = amount
+	_apply_lie()
+
+
+func _rebuild_mesh() -> void:
 	var visual := get_node_or_null("Visual") as MeshInstance3D
 	if visual:
 		visual.mesh = KiteModel.build(look, _rng.randf() * TAU)
+		_apply_lie()
+
+
+func _apply_lie() -> void:
+	var visual := get_node_or_null("Visual") as MeshInstance3D
+	if visual and visual.mesh:
+		var m := visual.mesh.surface_get_material(0) as ShaderMaterial
+		if m:
+			m.set_shader_parameter(&"lie_flat", _lie_flat)
 
 
 ## The tail's strength (0-1, TailSettings).

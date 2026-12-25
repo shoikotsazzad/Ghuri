@@ -122,6 +122,10 @@ var kite_cut_scale := 1.0:
 var sharpness_scale := 1.0
 ## The brass ratchet is locked: the line can't slip or be let out; reeling in still works.
 var ratchet_engaged := false
+## The kite's parts, put on in order at the gear check (complete when it is skipped). The
+## launch needs every one (Match.begin_launch). The kite shows the parts that are on
+## (show_assembly).
+var assembly := KiteAssembly.new()
 
 ## Online: the friend's flyer, flown on their PC (see the class notes). Set by the match.
 var puppet := false
@@ -327,6 +331,7 @@ func ground_kite() -> void:
 	if not from_hand:
 		_spawn_kite()
 	kite.set_held(true)
+	show_assembly()  # every part on now (the launch needs them all)
 	_rest_nose = _downwind()
 	_rest_point = _ground_spot()
 	if from_hand:
@@ -371,6 +376,16 @@ func lay_kite_down() -> void:
 func keep_helper_clear_of(point: Vector3) -> void:
 	var right := _downwind().cross(Vector3.UP).normalized()
 	_helper_side = -1.0 if right.dot(point - global_position) > 0.0 else 1.0
+
+
+## The kite on the ground shows the parts that are on it (the gear check puts it together).
+func show_assembly() -> void:
+	if not is_instance_valid(kite):
+		return
+	var bits := 0
+	for part in assembly.fitted:
+		bits |= int(KiteModel.PART_BITS.get(part, 0))
+	kite.show_parts(bits)
 
 
 ## Lock or free the brass ratchet (only on a spool that has one).
@@ -476,6 +491,11 @@ func clear_debris() -> void:
 
 func _physics_process(delta: float) -> void:
 	_update_debris(delta)
+	if is_instance_valid(kite):
+		# A kite lying on the ground lays its tail along the floor; lifted, the tail hangs.
+		var lying := 1.0 if kite_state == KiteState.GROUNDED else (
+			1.0 - _lift if kite_state == KiteState.HELD else 0.0)
+		kite.lie_flat(lying)
 	if puppet:
 		_puppet_step(delta)
 		return

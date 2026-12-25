@@ -1212,14 +1212,14 @@ func test_prep() -> void:
 		_check(m.player.kite_state == Flyer.KiteState.GROUNDED and not m.player.has_line()
 			and _flat(m.player.kite_position(), spot + down * m.player.launch_settings.ground_distance) < 0.15,
 			"prep (%s): the kite is laid on the ground in front for the gear check" % id)
-		# The gear check: each press of pull ticks the next item; no launch until all five are.
+		# The gear check: each press of pull fits the next part; no launch until all five are on.
 		for i in 4:
 			Game.press_action("pull")
 			await _frames(10)
-		_check(m.phase == Match.Phase.PREP, "prep (%s): with 4 of 5 items ticked the match can't start" % id)
+		_check(m.phase == Match.Phase.PREP, "prep (%s): with 4 of 5 parts on the match can't start" % id)
 		Game.press_action("pull")
 		await _frames(10)
-		_check(m.phase == Match.Phase.PREP, "prep (%s): all five ticked, it waits for START" % id)
+		_check(m.phase == Match.Phase.PREP, "prep (%s): all five parts on, it waits for START" % id)
 		Game.press_action("pull")
 		await _frames(10)
 		_check(m.phase == Match.Phase.LAUNCH and m.player.kite_state == Flyer.KiteState.GROUNDED
@@ -1243,6 +1243,7 @@ func test_prep() -> void:
 		"prep: a restart skips the walk and the gear check")
 	r.queue_free()
 	await get_tree().physics_frame
+	await _assembly_checks()
 	# "Skip the walk" in Settings leaves just the gear check.
 	Profile.skip_walk = true
 	var g: Match = await _new_match("field", Game.Prep.FULL)
@@ -1252,6 +1253,75 @@ func test_prep() -> void:
 	Profile.skip_walk = keep_skip
 	await get_tree().physics_frame
 
+
+
+## The kite goes together in order (spine, bow, bridle, flying line, tail); the launch is
+## refused, with the reason in plain words, while the bridle is missing or the order is wrong.
+func _assembly_checks() -> void:
+	var a := KiteAssembly.new()
+	_check(a.is_complete() and a.launch_block() == "", "assembly: a new kite comes complete (restarts and the AI skip the check)")
+	a.clear()
+	var early := a.fit("bridle")
+	_check(early.begins_with("Wrong order") and not a.has("bridle") and a.launch_block() == KiteAssembly.NO_BRIDLE,
+		"assembly: the bridle before the spine is refused ('%s'); with no bridle the launch says '%s'" % [early, a.launch_block()])
+	var order_ok := a.fit("spine") == "" and a.fit("bow") == ""
+	var line_early := a.fit("line")
+	_check(order_ok and line_early.contains("tie the bridle first") and not a.has("line"),
+		"assembly: spine and bow go on; the flying line before the bridle is refused ('%s')" % line_early)
+	a.fit("bridle")
+	a.fit("line")
+	var no_tail := a.launch_block()
+	a.fit("tail")
+	var off := a.remove("bridle")
+	_check(no_tail.contains("tail isn't on yet") and a.is_complete() and off.begins_with("Take the tail off first")
+		and a.has("bridle") and a.remove("tail") == "" and not a.has("tail"),
+		"assembly: a missing tail blocks the launch ('%s'); only the last part on comes off ('%s')" % [no_tail, off])
+	var wrong := KiteAssembly.new()
+	wrong.fitted = ["spine", "bridle", "bow", "line", "tail"]
+	var skipped := KiteAssembly.new()
+	skipped.fitted = ["spine", "bow", "line", "tail"]
+	_check(wrong.launch_block() == KiteAssembly.OUT_OF_ORDER and skipped.launch_block() == KiteAssembly.NO_BRIDLE,
+		"assembly: parts on out of order block the launch ('%s'), and so does a missing bridle" % wrong.launch_block())
+	# In a match: the gear check takes the player's kite apart; the match refuses to launch it.
+	var m: Match = await _new_match("rooftop", Game.Prep.GEAR)
+	await _frames(20)
+	var gc := m.get_node("GearCheck") as GearCheck
+	var said := []
+	m.launch_blocked.connect(func(msg: String) -> void: said.append(msg))
+	m.begin_launch()
+	await _frames(2)
+	var note := gc._players[0]["note"] as Label
+	_check(m.phase == Match.Phase.PREP and said == [KiteAssembly.NO_BRIDLE] and note.text == KiteAssembly.NO_BRIDLE
+		and m.player.assembly.fitted.is_empty() and m.rival.assembly.is_complete(),
+		"assembly (match): the player's kite comes apart at the gear check; launching it bare is refused and said: '%s'" % note.text)
+	gc._toggle(0, "spine")
+	gc._toggle(0, "bridle")
+	await _frames(2)
+	_check(m.player.assembly.fitted == ["spine"] and not bool(gc._players[0]["checks"]["bridle"])
+		and note.text.begins_with("Wrong order: fit the bow first") and String(note.theme_type_variation) == "WorseLabel",
+		"assembly (gear check): a click on the bridle before the bow is refused, in the warning colour: '%s'" % note.text)
+	for i in 4:
+		Game.press_action("pull")
+		await _frames(6)
+	var icons_on := true
+	for id: String in GearCheck.ITEMS:
+		icons_on = icons_on and (gc._players[0]["icons"][id] as PartIcon).done
+	var kp := gc._players[0]["preview"] as KitePreview
+	_check(m.player.assembly.is_complete() and icons_on and kp.parts == KiteModel.ALL_PARTS
+		and note.text == "Every part on, in order. Ready to launch.",
+		"assembly (gear check): pull fits the rest in order; every icon ticked, the picture shows the whole kite")
+	# A bridle gone missing at the last moment still stops the launch.
+	m.player.assembly.fitted = ["spine", "bow", "line", "tail"]
+	m.begin_launch()
+	await _frames(2)
+	_check(m.phase == Match.Phase.PREP and said.size() == 2 and said[1] == KiteAssembly.NO_BRIDLE,
+		"assembly (match): with the bridle missing the launch is blocked")
+	m.player.assembly.fitted = ["spine", "bow", "bridle", "line", "tail"]
+	m.begin_launch()
+	await _frames(2)
+	_check(m.phase == Match.Phase.LAUNCH and m.player.has_line(), "assembly (match): put together right, it launches")
+	m.queue_free()
+	await get_tree().physics_frame
 
 
 # ---------------------------------------------------------------- local two-player
@@ -2721,7 +2791,7 @@ func test_festival() -> void:
 	Game.flags["kite"] = "winter_heavyweight"
 	var g := await _new_match("rooftop", Game.Prep.GEAR)
 	var gc := g.get_node("GearCheck")
-	_check("double spine" in String(gc._own_detail(gc._players[0], "kite")).to_lower()
+	_check("double spine" in String(gc._own_detail(gc._players[0], "spine")).to_lower()
 		and "2 m" in String(gc._own_detail(gc._players[0], "tail")), "festival: the gear check names the heavier frame and the long tail")
 	Game.flags.erase("kite")
 	g.queue_free()

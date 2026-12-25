@@ -23,6 +23,12 @@ const SHADER := preload("res://src/kite/kite_paper.gdshader")
 const TAILS: TailSettings = preload("res://tuning/tails.tres")
 const BOW_STEPS := 16
 const RINGS := 5
+## The parts the gear check fits one by one (KiteAssembly); a look draws only those it has.
+enum Part { SPINE = 1, BOW = 2, BRIDLE = 4, LINE = 8, TAIL = 16 }
+const ALL_PARTS := 31
+## The bit for each of KiteAssembly's parts.
+const PART_BITS := {"spine": Part.SPINE, "bow": Part.BOW, "bridle": Part.BRIDLE, "line": Part.LINE,
+	"tail": Part.TAIL}
 ## Where the corners and the bow's middle sit, as fractions of the height from the centre:
 ## nose, wing tips, bottom corner, bow middle. The Night Hawk has a sharper top.
 const SHAPES := {
@@ -64,6 +70,12 @@ class Look:
 	var glow := 0.7
 	## 0: full colour. Up to 1: deep in shadow (locked kites in the shop).
 	var shadow := 0.0
+	## The parts drawn (Part bits). Without the tail only the paper flap shows.
+	var parts := ALL_PARTS
+	## A length of flying line drawn from the bridle's knot when the LINE part is on, m (0: none;
+	## in flight the KiteLine is the line).
+	var line_stub := 0.0
+	var line_color := Color("ede6d6")
 
 	func set_variant(v: KiteVariant) -> void:
 		if v == null:
@@ -114,6 +126,7 @@ static func material(look: Look, phase := 0.0) -> ShaderMaterial:
 	m.set_shader_parameter(&"flutter_speed", TAILS.flutter_speed)
 	m.set_shader_parameter(&"flutter_waves", TAILS.flutter_waves)
 	m.set_shader_parameter(&"phase", phase)
+	m.set_shader_parameter(&"trail_back", TAILS.trail_back)
 	return m
 
 
@@ -153,6 +166,7 @@ func _build(phase: float) -> ArrayMesh:
 	_marks()
 	_frame()
 	_bridle()
+	_line_stub()
 	_border()
 	_tail()
 	var arrays := []
@@ -376,27 +390,45 @@ func _tube(points: Array, radius: float, col: Color, glow := 0.0, d_of := Callab
 func _frame() -> void:
 	var radius := 0.007 * _w * _look.stick_width
 	var front := radius + 0.003
-	var spine: Array = []
-	for k in 7:
-		spine.append(_on(_t.lerp(_b, k / 6.0), front))
-	_tube(spine, radius, _look.stick)
-	var bow: Array = []
-	for p in _bow:
-		bow.append(_on(p, front))
-	_tube(bow, radius * 0.85, _look.stick)
+	if _look.parts & Part.SPINE:
+		var spine: Array = []
+		for k in 7:
+			spine.append(_on(_t.lerp(_b, k / 6.0), front))
+		_tube(spine, radius, _look.stick)
+	if _look.parts & Part.BOW:
+		var bow: Array = []
+		for p in _bow:
+			bow.append(_on(p, front))
+		_tube(bow, radius * 0.85, _look.stick)
 
 
 ## The bridle's two thread legs, from the spine (at the bow and near the bottom) to the knot
 ## where the line is tied, in front of the sail (Kite.bridle_position).
 func _bridle() -> void:
-	var along := -0.06 + (_look.bridle_height - 0.5) * 0.3
-	var knot := Vector3(0.0, _h * along, 0.12)
+	if not _look.parts & Part.BRIDLE:
+		return
+	var knot := _knot()
 	var radius := 0.003
 	var front := 0.007 * _w * _look.stick_width * 2.0 + 0.004
 	var upper := _on(Vector2(0.0, _bow_mid.y), front)
 	var lower := _on(_b.lerp(_bow_mid, 0.2), front)
 	_tube([upper, knot], radius, _look.thread)
 	_tube([lower, knot], radius, _look.thread)
+
+
+## Where the bridle's legs meet and the line is tied.
+func _knot() -> Vector3:
+	return Vector3(0.0, _h * (-0.06 + (_look.bridle_height - 0.5) * 0.3), 0.12)
+
+
+## The start of the flying line, knotted to the bridle (the gear check's picture only).
+func _line_stub() -> void:
+	if _look.line_stub <= 0.0 or not _look.parts & Part.LINE:
+		return
+	var knot := _knot()
+	var dir := Vector3(0.35, -0.55, 0.75).normalized()
+	_tube([knot, knot + dir * _look.line_stub * 0.5, knot + dir * _look.line_stub + Vector3(0.0, -0.04, 0.0)],
+		0.004, _look.line_color)
 
 
 ## The dark border string round the sail, so the kite keeps its shape against bright haze.
@@ -429,7 +461,7 @@ func _hang(x: float, d: float, from: Vector2 = Vector2.INF, front := 0.001) -> V
 
 
 func _tail() -> void:
-	var tail := _look.tail_shape if _look.tail_shape else KiteTail.flap_only()
+	var tail := _look.tail_shape if _look.tail_shape and _look.parts & Part.TAIL else KiteTail.flap_only()
 	var col := tail.color if tail.color.a > 0.0 else _look.tail
 	var up := Vector3(0.0, -TAILS.trail_back, 1.0).normalized()
 	if tail.flap:

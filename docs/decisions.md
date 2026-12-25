@@ -518,3 +518,22 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     the right hand by design: the walk to the spot (the line is tied at the gear check, so the
     right hand carries the kite by its spine) and the hand launch's lift (the right hand holds
     the kite up by its spine until the release). Both keep the spool in the left fist.
+99. **The assembly checklist is the gear check's five rows**, in the brief's order: spine,
+    bow, bridle, flying line, tail. "Spool loaded" became part of the flying line row (the line
+    comes off the spool, which the row names), so there are still five, and the presses that
+    tick them (the playthrough scripts, the story, the tests) stay the same. The story's
+    chapter 2 teaches spine, bow, bridle and the flying line in that order.
+100. **The order is a rule of the kite, not of the screen** (`KiteAssembly` on each Flyer): a
+    part goes on only after the one before it, and only the last part on can come off.
+    `Match.begin_launch()` itself refuses a kite with no bridle, with its parts on out of
+    order, or with a part missing, and says why in plain words (`launch_blocked`), so no path
+    (a click, a pull, the online ready) can launch a kite that isn't put together. Pull always
+    fits the next part, so it never makes the order wrong; a click out of order is refused
+    with the reason.
+101. **The kite comes apart at the gear check**: on the ground and in the panel's picture
+    only the parts that are on are drawn, so the checklist is something you see happen. The
+    walk still carries it whole (it was put together at home); the paper and its flap stay,
+    being the kite itself.
+102. **A kite lying on the ground lays its tail along the floor** (`lie_flat` in the paper
+    shader): its tail trails behind the sail in flight, which for a kite lying face up was
+    under the floor, so the tail tied on at the gear check couldn't be seen.

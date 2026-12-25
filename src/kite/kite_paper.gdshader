@@ -14,15 +14,20 @@ uniform float flutter = 0.12;
 uniform float flutter_speed = 7.0;
 uniform float flutter_waves = 2.4;
 uniform float phase = 0.0;
+// How far a tail trails behind the sail per metre down it (TailSettings.trail_back), and how
+// much it lies flat instead (1: the kite is lying on the ground, the tail along the floor).
+uniform float trail_back = 0.25;
+uniform float lie_flat : hint_range(0.0, 1.0) = 0.0;
 
 void vertex() {
 	float d = UV.x;
 	if (d > 0.0) {
+		VERTEX.z += (trail_back * d + 0.004) * lie_flat;
 		// Tails swing more along their length (up to a metre or so) and more in a gust.
-		float reach = min(d, 1.2) * flutter * (0.75 + 0.5 * wind_sway.w);
+		float reach = min(d, 1.2) * flutter * (0.75 + 0.5 * wind_sway.w) * (1.0 - 0.8 * lie_flat);
 		float p = phase + UV.y;
 		VERTEX.x += sin(TIME * flutter_speed - d * flutter_waves + p) * reach;
-		VERTEX.z += sin(TIME * flutter_speed * 0.77 - d * flutter_waves * 0.8 + p * 1.7) * reach * 0.6;
+		VERTEX.z += sin(TIME * flutter_speed * 0.77 - d * flutter_waves * 0.8 + p * 1.7) * reach * 0.6 * (1.0 - lie_flat);
 	}
 	// Vertex colours are sRGB, as StandardMaterial3D's vertex_color_is_srgb takes them.
 	if (!OUTPUT_IS_SRGB) {

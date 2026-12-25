@@ -19,8 +19,8 @@ signal _frame
 ## all, so a missing line shows up there and not in the middle of the story).
 const NEEDS := [
 	{"call": ["lines", "task", "retry_lines"], "spot": ["lines"]},
-	{"intro": ["lines"], "kite": ["lines", "task", "done_lines"], "bridle": ["lines", "task", "done_lines"],
-		"line": ["lines", "task", "done_lines"], "spool": ["lines", "task", "done_lines"]},
+	{"intro": ["lines"], "spine": ["lines", "task", "done_lines"], "bow": ["lines", "task", "done_lines"],
+		"bridle": ["lines", "task", "done_lines"], "line": ["lines", "task", "done_lines"]},
 	{"tail": ["lines", "choices", "retry_lines", "done_lines"], "start": ["lines", "task"], "card": ["lines"],
 		"lull": ["lines", "task", "retry_lines", "done_lines"]},
 	{"launch": ["lines", "task", "done_lines"], "line_out": ["lines", "task", "retry_lines", "done_lines"],
@@ -149,7 +149,8 @@ func _home(ch: StoryChapter) -> void:
 
 # --- Chapter 2: Tie It Right -------------------------------------------------------
 
-## The gear check, one item at a time: Uncle explains it, the player ticks it.
+## The gear check, one part at a time in the order they go on: Uncle explains it, the player
+## fits it.
 func _tie_it_right(ch: StoryChapter) -> void:
 	await _until_gear_check()
 	var intro := ch.step("intro")

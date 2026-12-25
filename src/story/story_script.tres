@@ -27,39 +27,39 @@ script = ExtResource("3_step")
 id = "intro"
 lines = PackedStringArray("UNCLE: Before a kite goes up, we check everything. Every single time.", "UNCLE: One loose knot up there and your kite is gone for good.")
 
-[sub_resource type="Resource" id="step_tie_kite"]
+[sub_resource type="Resource" id="step_tie_spine"]
 script = ExtResource("3_step")
-id = "kite"
-lines = PackedStringArray("UNCLE: A fighter kite is a bamboo spine, a bent bow and thin paper.", "UNCLE: The bow must be tied in tight, and the paper must have no tears.")
-task = "Press {pull} to check the kite"
-done_lines = PackedStringArray("YOU: Spine straight, bow tight, no tears.")
+id = "spine"
+lines = PackedStringArray("UNCLE: A fighter kite goes together in order. First the spine, the bamboo down the middle.", "UNCLE: Sight along it. A bent spine flies crooked.")
+task = "Press {pull} to fit the spine"
+done_lines = PackedStringArray("YOU: Straight, and tied top and bottom.")
+
+[sub_resource type="Resource" id="step_tie_bow"]
+script = ExtResource("3_step")
+id = "bow"
+lines = PackedStringArray("UNCLE: Then the bow, the bent bamboo tied across the spine.", "UNCLE: Tie it in tight, and check the paper has no tears.")
+task = "Press {pull} to fit the bow"
+done_lines = PackedStringArray("YOU: Bow tight, no tears.")
 
 [sub_resource type="Resource" id="step_tie_bridle"]
 script = ExtResource("3_step")
 id = "bridle"
 lines = PackedStringArray("UNCLE: Now the bridle: two strings that set the kite's angle to the wind.", "UNCLE: Knot it at the middle mark. Too low and it sinks. Too high and it dives.")
-task = "Press {pull} to check the bridle"
+task = "Press {pull} to tie the bridle"
 done_lines = PackedStringArray("YOU: Right on the middle mark.")
 
 [sub_resource type="Resource" id="step_tie_line"]
 script = ExtResource("3_step")
 id = "line"
-lines = PackedStringArray("UNCLE: Tie the line to the bridle with a knot that can't slip.", "UNCLE: You start with {start_line} metres out. More goes out once it's flying.")
-task = "Press {pull} to check the line"
-done_lines = PackedStringArray("YOU: Double knot. It's not going anywhere.")
-
-[sub_resource type="Resource" id="step_tie_spool"]
-script = ExtResource("3_step")
-id = "spool"
-lines = PackedStringArray("UNCLE: Last, the spool. Wound full and even, so the line runs out smoothly.")
-task = "Press {pull} to check the spool"
-done_lines = PackedStringArray("UNCLE: Good. The tail can wait until we've read the wind.")
+lines = PackedStringArray("UNCLE: Now the flying line, from your spool to the bridle, with a knot that can't slip.", "UNCLE: The spool is wound full and even. You start with {start_line} metres out.")
+task = "Press {pull} to tie the flying line"
+done_lines = PackedStringArray("YOU: Double knot. It's not going anywhere.", "UNCLE: Good. The tail goes on last, once we've read the wind.")
 
 [sub_resource type="Resource" id="chapter_tie"]
 script = ExtResource("2_chapter")
 title = "Tie It Right"
 tagline = "A kite only flies as well as it's tied."
-steps = Array[ExtResource("3_step")]([SubResource("step_tie_intro"), SubResource("step_tie_kite"), SubResource("step_tie_bridle"), SubResource("step_tie_line"), SubResource("step_tie_spool")])
+steps = Array[ExtResource("3_step")]([SubResource("step_tie_intro"), SubResource("step_tie_spine"), SubResource("step_tie_bow"), SubResource("step_tie_bridle"), SubResource("step_tie_line")])
 
 [sub_resource type="Resource" id="step_wind_tail"]
 script = ExtResource("3_step")
@@ -72,7 +72,7 @@ retry_lines = PackedStringArray("UNCLE: Too long for this wind. The kite would b
 [sub_resource type="Resource" id="step_wind_start"]
 script = ExtResource("3_step")
 id = "start"
-lines = PackedStringArray("UNCLE: Everything's ticked. Press START and we'll lay it down, ready to go.")
+lines = PackedStringArray("UNCLE: Every part is on, in order. Press START and we'll lay it down, ready to go.")
 task = "Press {pull} or click START"
 
 [sub_resource type="Resource" id="step_wind_card"]

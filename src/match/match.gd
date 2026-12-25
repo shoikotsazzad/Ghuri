@@ -26,6 +26,8 @@ signal kite_relaunched(flyer: Flyer)
 signal packed_up
 ## PREP moved on from the walk to the gear check.
 signal prep_changed(stage: Prep)
+## The launch was refused: a kite isn't put together right (`message` says what, in plain words).
+signal launch_blocked(message: String)
 
 enum Phase { PREP, LAUNCH, COUNTDOWN, PLAYING, FINISHED }
 ## The two parts of PREP.
@@ -332,6 +334,46 @@ func can_start_gear() -> bool:
 	return true
 
 
+## Player `index` puts `part` on their kite (the gear check's items are KiteAssembly's parts).
+## Returns "" when it goes on, else why not (the order is wrong). `by_player` false: the match
+## gave it (gear_given), so it isn't reported back through gear_ticked.
+func fit_part(index: int, part: String, by_player := true) -> String:
+	var hp := human_players()
+	if index >= hp.size():
+		return ""
+	var f: Flyer = hp[index]["flyer"]
+	var why := f.assembly.fit(part)
+	if why == "":
+		f.show_assembly()
+		if by_player:
+			gear_ticked(index, part)
+	return why
+
+
+## Player `index` takes `part` off again: "" when it comes off, else why not (only the last
+## part on can come off).
+func remove_part(index: int, part: String) -> String:
+	var hp := human_players()
+	if index >= hp.size():
+		return ""
+	var f: Flyer = hp[index]["flyer"]
+	var why := f.assembly.remove(part)
+	if why == "":
+		f.show_assembly()
+	return why
+
+
+## Why the launch can't start yet ("" when it can): a player's kite is missing its bridle,
+## has its parts on in the wrong order, or still lacks a part.
+func launch_block() -> String:
+	var hp := human_players()
+	for i in hp.size():
+		var why := (hp[i]["flyer"] as Flyer).assembly.launch_block()
+		if why != "":
+			return ("Player %d: " % (i + 1) if is_two_player() else "") + why
+	return ""
+
+
 ## What gear check item `id` says under its title for player `index`: `text` is the gear
 ## check's own words for it.
 func gear_detail(_index: int, _id: String, text: String) -> String:
@@ -423,9 +465,13 @@ func _begin_prep(walk_in: bool) -> void:
 func _set_prep(stage: Prep) -> void:
 	prep = stage
 	if stage == Prep.GEAR:
-		# At the spot: kites go down on the ground for the check.
+		# At the spot: kites go down on the ground for the check, and each player's comes
+		# apart, to be put together part by part.
 		for f in flyers():
 			f.lay_kite_down()
+		for p in human_players():
+			(p["flyer"] as Flyer).assembly.clear()
+			(p["flyer"] as Flyer).show_assembly()
 	prep_changed.emit(stage)
 
 
@@ -446,7 +492,7 @@ func walk_remaining() -> float:
 ## The gear check is done: every kite goes down at its flyer's feet with the line tied on,
 ## and the launch begins. (Called by the gear check screen; only during PREP.)
 func begin_launch() -> void:
-	if phase != Phase.PREP:
+	if phase != Phase.PREP or refuse_launch():
 		return
 	if walk and not walk.done:
 		walk.skip()
@@ -457,6 +503,14 @@ func begin_launch() -> void:
 func _ground_kites() -> void:
 	for f in flyers():
 		f.ground_kite()
+
+
+## True (and launch_blocked is emitted with the reason) when a kite isn't put together right.
+func refuse_launch() -> bool:
+	var why := launch_block()
+	if why != "":
+		launch_blocked.emit(why)
+	return why != ""
 
 
 ## The flyer reads its own input actions (`prefix`: "" in single player, "p1_" / "p2_").

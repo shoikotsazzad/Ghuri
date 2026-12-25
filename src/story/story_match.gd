@@ -10,8 +10,8 @@ extends Match
 
 const SCRIPT: StoryScript = preload("res://src/story/story_script.tres")
 const STORY: StorySettings = preload("res://tuning/story.tres")
-## Chapter 2's gear check items, in the order they are taught (the tail waits for the wind).
-const GEAR_LESSONS := ["kite", "bridle", "line", "spool"]
+## Chapter 2's gear check parts, in the order they go on (the tail waits for the wind).
+const GEAR_LESSONS := ["spine", "bow", "bridle", "line"]
 ## The tails offered in chapter 3, shortest first.
 const TAILS := ["short", "medium", "long"]
 ## What each one is: the paper flap alone, one 1.0 m ribbon, one 1.5 m ribbon (the tail that

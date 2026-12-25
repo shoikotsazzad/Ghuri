@@ -521,12 +521,22 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   - The camera walks ahead of him on his left, looking back, and eases into the gear check view
     (`tuning/camera.tres`, Walk and Gear check groups). His pull key skips the walk.
 - **Gear check** (`src/ui/gear_check.tscn`, a CanvasLayer in `match.tscn`): at the spot the kite
-  goes down on the ground (no line yet). A panel lists kite assembled, bridle attached, line
-  tied, tail (the tail tied on and how it suits the wind: see Tails) and spool loaded, with the
-  kite and spool previews. Pull
-  (or a click) ticks the next item; START (teal) stays disabled until all five are ticked. Then
-  `Match.begin_launch()` ties the lines on and the launch starts. The press that hits START
-  isn't taken as a pull (PlayerInput waits for it to be let go). The HUD is hidden until then.
+  goes down on the ground (no line yet) and comes apart: each human player's
+  `Flyer.assembly` (`KiteAssembly`, `src/kite/kite_assembly.gd`) is cleared, and the kite on
+  the ground (`Kite.show_parts`) and the panel's picture show only the parts that are on.
+  - The panel lists the five parts in the order they go on: spine, bow, bridle, flying line
+    (from the spool, which it names) and tail (the tail tied on and how it suits the wind: see
+    Tails). Each row has a part icon drawn in code (`PartIcon`, teal once on) and its tick.
+  - Pull fits the next part. A click fits a part, or takes the last one off again; a part out
+    of order is refused and the reason shows under the rows in red ("Wrong order: fit the bow
+    first. It is tied across the spine."). The line under the rows otherwise says what's next.
+  - START (teal) stays disabled until all five are on. `Match.begin_launch()` refuses a kite
+    that isn't put together right (`launch_block()`: "No bridle: the kite can't fly without
+    one...", the wrong order, or a part missing) and emits `launch_blocked` with the reason,
+    which the panel shows. Otherwise it ties the lines on and the launch starts. Restarts, the
+    AI and autopilot runs skip it (a new `KiteAssembly` is complete).
+  - The press that hits START isn't taken as a pull (PlayerInput waits for it to be let go).
+    The HUD is hidden until then.
 - **Menu code stays out of the match.** The pause menu and the result screen are CanvasLayers
   in `match.tscn` that only read the Match and call `Game`. Nothing in the match calls them.
 - **Profile** (`src/core/profile.gd`, autoload): two `PlayerRecord`s (`src/core/player_record.gd`),
