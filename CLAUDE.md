@@ -585,17 +585,20 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
     thread bridle (#EDE6D6), a dark border and the tail. One mesh, one surface:
     vertex colours on `kite_paper.gdshader` (the tail flutters in the vertex shader, more in
     gusts). `KitePreview` and the kite in the match use the same builder.
-- **Spools** (`tuning/spools.tres`, a `SpoolCatalog` of `SpoolType`). Unlocks are cosmetic
-  except this one rule set:
-  - Plain Cotton: the starter.
+- **Spools** (`tuning/spools.tres`, a `SpoolCatalog` of `SpoolType`; each has its own
+  `wood_color` and `brass_bands` for the Latai). Unlocks are cosmetic except this one rule set:
+  - Plain Cotton: the starter. A wooden drum 22 cm long, discs 16 cm across, red-tipped handle.
   - Glass-Coated Manja: free. Its line cuts 25% faster (`sharpness_scale`, applied by
     CutManager), but each time your line is cut within 20 s of your kite going up (counted from
     the start of the fight) you lose 10 XP (`early_snap_seconds`, `early_snap_xp`; the Match
-    counts `player_early_snaps`). Glitter thread on the spool.
+    counts `player_early_snaps`). Darker wood, a brass band round each disc, glitter thread.
   - Brass Ratchet Spool: 3,500 XP (level 8). Glass handling plus a ratchet (`ratchet` action, E
     / gamepad X): while locked, no line pays out and none slips; reeling in still works, and
-    tension can rise to `ratchet_strain_factor` x the hand limit. The spool shows a brass wheel
-    and pawl.
+    tension can rise to `ratchet_strain_factor` x the hand limit. Dark red wood, a brass wheel
+    on one disc and a pawl. It unlocks last of the spools (`SpoolCatalog.unlocks_last`), and
+    the shop says so (`unlock_note`); a locked spool can be picked to read about it, its Use
+    button reading "UNLOCKS AT LEVEL 8". The `spools` test checks the three, the lock in
+    flight and the hands in every pose.
 - **Kite shop** (`src/ui/kite_select.tscn`): Kites, Festival, Spools and Workshop tabs, a grid of `KiteCard`s in
   tier frames (each with a `KitePreview` or `SpoolPreview`, drawn once), NEW tags on unseen
   unlocks, a large turning preview that swoops in on selection, stats and Use. Locked items are
@@ -1113,9 +1116,12 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 # and the HUD hidden for clean shots
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --kite=night_hawk --pause-at=20 --hide-hud
 # The kite workshop: the shop's Workshop tab with a build picked (not saved), and a match
-# flying a build (frame, tail, paper ids from tuning/workshop.tres and tuning/kites.tres)
-/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/kite_select.tscn -- --workshop-tab --workshop-pick=double,ribbons,four_colours --dev-xp=1200
-/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=rooftop --prep=gear --workshop=cane,bow_chain,green_corners
+# flying a build (frame and tail ids from tuning/workshop.tres; the paper is the colourway's
+# number, 1 or 2)
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/kite_select.tscn -- --workshop-tab --workshop-pick=double,ribbons,2 --dev-xp=1200
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=rooftop --prep=gear --workshop=cane,bow_chain,1
+# The shop's Spools tab with one spool shown (locked ones too)
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/kite_select.tscn -- --spools-tab=brass_ratchet --dev-xp=1200
 # The rivalry board (with a few pretend matches, nothing saved), and on another date
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/rivalry_screen.tscn -- --rivalry-demo --dev-xp=1200
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/rivalry_screen.tscn -- --date=2027-01-04
@@ -1199,6 +1205,8 @@ tests/run_tests.sh cut     # one test (weather: wind numbers per state, gusts, d
                            # a whole match in clear, cloudy and festival season; chase: the
                            # stages, landing spots, speeds, the bike, keys, two players;
                            # workshop: every build's balance, the physics, the save, the shop;
+                           # kites: the six models, colourways, handling, tails in flight;
+                           # spools: the three, the lock in flight, the hands in each pose;
                            # rivalry: the Monday reset, AI areas, rankings, the screen;
                            # faces: shape keys, each face's own lines, the outline, the grin;
                            # safety: each mission's rule, the XP once, the tab, the save;

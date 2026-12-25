@@ -503,3 +503,18 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     the tail actually tied on and says how it suits the wind.
 95. **The standard frame's bamboo is #C9A86A**, the colour the 3C notes give for the bamboo of
     every kite; the other frames keep their own colours.
+96. **Each spool type carries its own wood** (`SpoolType.wood_color`, `brass_bands`): plain
+    brown, the glass-coated spool a darker wood with a brass band round the rim of each disc
+    (the two bands of the 3C notes, where the eye reads them at a glance), the ratchet spool a
+    dark red wood with its brass wheel on one disc. The red handle tips stay on all three.
+97. **The ratchet spool says plainly that it unlocks last.** The shop adds "This spool unlocks
+    last, after every other spool: at level 8 (3,500 XP)." from the catalog (worked out, so it
+    follows the tuning), and a locked spool can now be picked to read it (before, a locked
+    spool could only shake), its Use button reading "UNLOCKS AT LEVEL 8". The XP price is
+    unchanged, so the server's numbers stay as they were.
+98. **The hands:** the left fist holds the spool and the right fist pinches the line just
+    above it whenever a line is tied: before the launch, at the release, flying, pulling and
+    reeling in (the `spools` test measures them after the IK). Two moments have no line in
+    the right hand by design: the walk to the spot (the line is tied at the gear check, so the
+    right hand carries the kite by its spine) and the hand launch's lift (the right hand holds
+    the kite up by its spine until the release). Both keep the spool in the left fist.

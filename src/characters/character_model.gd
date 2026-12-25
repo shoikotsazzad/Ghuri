@@ -106,10 +106,11 @@ const POLES := [Vector3(0.45, 0.75, 0.35), Vector3(-0.42, 0.7, 0.3)]
 ## Colour saturation of the skin textures (1: as painted). Warm sunlight and the colour
 ## grade push brown skin toward orange; a little less keeps it natural.
 @export_range(0.5, 1.2, 0.01) var skin_saturation := 0.82
-## Wood of the spool, and the red knobs at the ends of its handle.
 ## Multiplied into the clothes (tops, sleeves, bottoms): neighbours wearing the same model
 ## in other colours. White leaves them as painted.
 @export var outfit_tint := Color.WHITE
+## Wood of the spool until the flyer's spool type dresses it, and the red knobs at the ends of
+## its handle.
 @export var spool_color := Color("8a5a3c")
 @export var spool_tip_color := Color("b8322c")
 
@@ -781,7 +782,7 @@ func _flyer_step(delta: float) -> void:
 		if _spool.thread_color != f.line_color:
 			_spool.thread_color = f.line_color
 		if f.spool_type:
-			_spool.set_kind(f.spool_type.ratchet, f.spool_type.glitter)
+			_spool.set_type(f.spool_type)
 		_spool.ratchet_engaged = f.ratchet_engaged
 		_spool.pay_out(f.line_rate * delta)
 		_spool.set_line_out(f.line_length)

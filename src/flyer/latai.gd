@@ -2,7 +2,9 @@ class_name Latai
 extends Node3D
 ## The spool (latai) a flyer holds in the left hand, built in code: a drum wound with
 ## the flyer's line between two eight-sided wooden discs, on a handle that runs
-## through the middle with red tips. Local X runs along the handle toward the drum,
+## through the middle with red tips. The spool type sets the wood (plain brown, darker on the
+## glass-coated spool with a brass band on each disc, dark red on the ratchet spool with its
+## brass wheel). Local X runs along the handle toward the drum,
 ## and the origin is the grip (the middle of the fist round the handle).
 ## The drum turns as line goes out or comes in, and the thread leaves it at
 ## `thread_exit()`, sliding along the drum as it winds. Drawing only: the line's
@@ -24,6 +26,7 @@ const NEAR_STUB := 0.045
 const FAR_STUB := 0.075
 ## Turns of the drum for the thread to slide once from one end of the drum to the other.
 const TURNS_PER_PASS := 8.0
+const BRASS := Color("c9a13b")
 
 @export var wood_color := Color("8a5a3c")
 @export var tip_color := Color("b8322c")
@@ -42,6 +45,8 @@ const TURNS_PER_PASS := 8.0
 @export var ratchet := false
 ## Glass-coated manja: the wound thread glints.
 @export var glitter := false
+## A brass band round the rim of each disc (the glass-coated spool).
+@export var brass_bands := false
 ## The ratchet is engaged: the pawl drops into the teeth (looks only).
 var ratchet_engaged := false:
 	set(v):
@@ -70,13 +75,16 @@ func pay_out(metres: float) -> void:
 		_drum.rotation = Vector3(_spin, 0.0, 0.0)
 
 
-## Switch to a spool with (or without) the ratchet wheel and glass-coated thread, rebuilding
-## the drum. The thread keeps how much is wound on.
-func set_kind(with_ratchet: bool, with_glitter: bool) -> void:
-	if with_ratchet == ratchet and with_glitter == glitter:
+## Dress it as this spool type: its wood, brass bands, ratchet wheel and glass-coated thread,
+## rebuilding the drum if anything changed. The thread keeps how much is wound on.
+func set_type(s: SpoolType) -> void:
+	if s == null or (s.ratchet == ratchet and s.glitter == glitter and s.brass_bands == brass_bands
+			and s.wood_color == wood_color):
 		return
-	ratchet = with_ratchet
-	glitter = with_glitter
+	ratchet = s.ratchet
+	glitter = s.glitter
+	brass_bands = s.brass_bands
+	wood_color = s.wood_color
 	if _drum == null:
 		return
 	var keep := _radius
@@ -150,6 +158,8 @@ func _build() -> void:
 	var far := GRIP_TO_DISC + DISC_THICKNESS * 1.5 + DRUM_LENGTH
 	for x in [near, far]:
 		_drum.add_child(_cylinder(DISC_RADIUS, DISC_THICKNESS, 8, x, wood))
+		if brass_bands:
+			_drum.add_child(_cylinder(DISC_RADIUS * 1.05, DISC_THICKNESS * 0.6, 8, x, _toon(BRASS)))
 	_thread = _cylinder(FULL_RADIUS, DRUM_LENGTH, 20, _drum_x(), _toon(thread_color,
 		_glitter_texture() if glitter else _thread_texture()))
 	_drum.add_child(_thread)
@@ -186,7 +196,7 @@ func _no_shadows(n: Node) -> void:
 ## A brass toothed wheel on the near disc (it turns with the drum) and a pawl on the handle
 ## that drops into the teeth when the ratchet is engaged.
 func _build_ratchet(near_x: float) -> void:
-	var brass := _toon(Color("c9a13b"))
+	var brass := _toon(BRASS)
 	var x := near_x - DISC_THICKNESS * 0.5 - 0.005
 	_drum.add_child(_cylinder(DISC_RADIUS * 0.62, 0.01, 12, x, brass))
 	for i in 12:

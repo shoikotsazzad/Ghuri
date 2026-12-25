@@ -28,6 +28,12 @@ extends Resource
 ## Glints on the wound thread (glass powder).
 @export var glitter := false
 
+@export_group("Look")
+## The drum, discs and handle (the handle's tips stay red).
+@export var wood_color := Color("8a5a3c")
+## Two brass bands, one round the rim of each disc (the glass-coated spool).
+@export var brass_bands := false
+
 @export_group("Ratchet")
 ## A brass ratchet on the drum. Toggle it with the `ratchet` action: while it is engaged the
 ## line can't slip or be let out; reeling in still works.

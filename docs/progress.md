@@ -24,8 +24,11 @@ The brief is `tools/prompts/main.txt`. The Sprints 1-10 queue is in
   KiteModel builds the six from separate parts, three colourways each, physical tails
   (tuning/tails.tres) with the after-launch message, the workshop's five tail choices, the
   `kites` group (30 checks); all 24 groups pass; decisions 87-95
-- [ ] Q4. Spools and hands (three spools confirmed, the locked spool last, the hands in every
-  pose, the line from the spool)
+- [x] Q4. Spools and hands: plain (22 cm drum, 16 cm discs, red tips), glass (darker wood,
+  two brass bands, glitter, x1.25), ratchet (dark red wood, brass wheel; locked: nothing
+  slips or pays out, reeling still works); the ratchet unlocks last and the shop says so;
+  the hands measured after the IK in idle, walk, pull, reel in and launch (`spools` group,
+  14 checks); decisions 96-98
 - [ ] Q5. Assembly checklist on the HUD (spine, bow, bridle, flying line, tail; the launch
   blocked without the bridle or out of order; checks)
 - [ ] Q6. Two new locations (the village field, the Old Dhaka rooftop) with the whole kite

@@ -82,6 +82,8 @@ func _rebuild() -> void:
 	if s:
 		l.ratchet = s.ratchet
 		l.glitter = s.glitter
+		l.brass_bands = s.brass_bands
+		l.wood_color = s.wood_color
 	if silhouette:
 		l.wood_color = Color("141b28")
 		l.tip_color = Color("1a2130")

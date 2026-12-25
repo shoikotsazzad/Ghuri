@@ -9,7 +9,7 @@
 cd "$(dirname "$0")/.."
 export GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 TESTS=("$@")
-[ ${#TESTS[@]} -eq 0 ] && TESTS=(flight line cut ai launch match menus prep local online story festival audio weather chase workshop kites rivalry faces safety social save input storm)
+[ ${#TESTS[@]} -eq 0 ] && TESTS=(flight line cut ai launch match menus prep local online story festival audio weather chase workshop kites spools rivalry faces safety social save input storm)
 if [ -z "$JOBS" ]; then
   JOBS=$(( $(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4) - 2 ))
   [ "$JOBS" -lt 1 ] && JOBS=1

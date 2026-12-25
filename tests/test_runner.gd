@@ -72,6 +72,8 @@ func _ready() -> void:
 			await test_kites()
 		"kite_trace":
 			await test_kite_trace()
+		"spools":
+			await test_spools()
 		"rivalry":
 			await test_rivalry()
 		"faces":
@@ -3981,6 +3983,206 @@ func test_kites() -> void:
 
 ## Debug: one kite (--kite=ID, --location=PLACE, --tail=flap|matched) launched by the AI, its
 ## state printed every second for 40 s.
+# ---------------------------------------------------------------- spools and hands
+
+func test_spools() -> void:
+	var cat := PlayerRecord.SPOOLS
+	var plain := cat.find("plain")
+	var glass := cat.find("glass")
+	var lock := cat.find("brass_ratchet")
+	var lum := func(c: Color) -> float: return c.get_luminance()
+	var probe := Latai.new()
+	_check(cat.spools.size() == 3 and plain == cat.starter() and is_equal_approx(Latai.DRUM_LENGTH, 0.22)
+		and is_equal_approx(Latai.DISC_RADIUS * 2.0, 0.16) and probe.tip_color.r > 0.6 and probe.tip_color.g < 0.3
+		and not plain.glitter and not plain.brass_bands and not plain.ratchet and plain.sharpness_scale == 1.0,
+		"spools: three; the plain one is a wooden drum 22 cm long between 16 cm discs, red-tipped handle, matt thread")
+	probe.free()
+	_check(lum.call(glass.wood_color) < lum.call(plain.wood_color) * 0.75 and glass.brass_bands and glass.glitter
+		and glass.sharpness_scale > plain.sharpness_scale and not glass.ratchet,
+		"spools: glass-coated is darker wood (%.2f against %.2f) with two brass bands and glitter, and cuts harder (x%.2f)" % [
+			lum.call(glass.wood_color), lum.call(plain.wood_color), glass.sharpness_scale])
+	_check(lock.ratchet and lock.wood_color.r > lock.wood_color.g * 2.5 and lum.call(lock.wood_color) < lum.call(plain.wood_color),
+		"spools: the locked spool is dark red wood with the brass ratchet")
+	# Each one built: count the brass parts.
+	var brass_parts := {}
+	for sp in [plain, glass, lock]:
+		var l := Latai.new()
+		l.set_type(sp)
+		add_child(l)
+		var n := 0
+		var stack: Array[Node] = [l]
+		while not stack.is_empty():
+			var node: Node = stack.pop_back()
+			stack.append_array(node.get_children(true))
+			if node is MeshInstance3D:
+				var mat := (node as MeshInstance3D).material_override as ShaderMaterial
+				if mat and Color(mat.get_shader_parameter("albedo_color")).is_equal_approx(Latai.BRASS):
+					n += 1
+		brass_parts[sp.id] = n
+		l.queue_free()
+	await get_tree().process_frame
+	_check(brass_parts["plain"] == 0 and brass_parts["glass"] == 2 and brass_parts["brass_ratchet"] > 10,
+		"spools: brass on each (plain none, glass two bands, the ratchet its wheel, teeth and pawl): %s" % str(brass_parts))
+	# The locked spool unlocks last, and the shop says so plainly.
+	var others := 0
+	for sp in cat.spools:
+		if sp != lock:
+			others = maxi(others, sp.xp_required)
+	var note := cat.unlock_note(lock, PlayerRecord.PROGRESSION)
+	_check(lock.xp_required > others and cat.unlocks_last(lock) and not cat.unlocks_last(glass)
+		and not cat.unlocks_last(plain) and note.contains("unlocks last") and cat.unlock_note(glass, PlayerRecord.PROGRESSION) == "",
+		"spools: the ratchet spool unlocks last (%d XP, the others %d): '%s'" % [lock.xp_required, others, note])
+	var keep_xp := Profile.players[0].xp
+	var keep_spool := Profile.players[0].spool_id
+	Profile.players[0].xp = 0
+	var shop := (load("res://src/ui/kite_select.tscn") as PackedScene).instantiate()
+	add_child(shop)
+	await get_tree().process_frame
+	(shop.get_node("%SpoolsTab") as Button).pressed.emit()
+	await get_tree().process_frame
+	var locked_card: KiteCard = null
+	for c: KiteCard in shop._cards:
+		if c.spool == lock:
+			locked_card = c
+	shop._on_picked(locked_card)
+	await get_tree().process_frame
+	var about := (shop.get_node("%About") as Label).text
+	var use := shop.get_node("%UseButton") as Button
+	_check(not locked_card.unlocked and shop._selected == locked_card and about.contains("unlocks last, after every other spool")
+		and use.disabled and use.text == "UNLOCKS AT LEVEL %d" % PlayerRecord.PROGRESSION.level_for_xp(lock.xp_required),
+		"spools (shop): picking the locked spool shows it, says it unlocks last and when ('%s')" % use.text)
+	shop.queue_free()
+	Profile.players[0].xp = keep_xp
+	Profile.players[0].spool_id = keep_spool
+	await get_tree().process_frame
+
+	# The ratchet in flight: locked, no line slips or pays out; reeling in still works.
+	Game.autopilot = true
+	Game.flags["spool"] = "brass_ratchet"
+	var m: Match = await _new_match("rooftop", Game.Prep.NONE)
+	Game.flags.erase("spool")
+	var p := m.player
+	var waited := 0
+	while waited < 60 * 40 and not (p.kite_state == Flyer.KiteState.FLYING and p.line_length > 45.0 and m.phase == Match.Phase.PLAYING):
+		await get_tree().physics_frame
+		waited += 1
+	var ai := p.get_node("AIPilot")
+	p.remove_child(ai)
+	ai.queue_free()
+	p.pull = false
+	p.reel = false
+	p.steer = 0.0
+	# Free: with no hand on it the kite draws line out.
+	var free_from := p.line_length
+	await _frames(90)
+	var free_out := p.line_length - free_from
+	p.ratchet_engaged = true
+	var locked_from := p.line_length
+	var max_t := 0.0
+	for i in 180:
+		await get_tree().physics_frame
+		max_t = maxf(max_t, p.tension)
+	var locked_out := p.line_length - locked_from
+	# Pulling hard on a locked ratchet: nothing slips.
+	p.pull = true
+	var pull_from := p.line_length
+	await _frames(90)
+	var pull_out := p.line_length - pull_from
+	p.pull = false
+	p.reel = true
+	var reel_from := p.line_length
+	await _frames(60)
+	var reeled := reel_from - p.line_length
+	p.reel = false
+	_check(p.spool_type == lock and free_out > 0.3 and absf(locked_out) < 0.01 and pull_out < 0.01 and reeled > 0.3,
+		"spools: free, the kite takes %.1f m in 1.5 s; locked, %.3f m in 3 s (tension up to %.0f N), and pulling hard slips none (%.1f m wound in); reeling in still winds %.1f m" % [
+			free_out, locked_out, max_t, -pull_out, reeled])
+	m.queue_free()
+	await get_tree().physics_frame
+
+	# The hands, measured after the IK: the left fist round the spool's handle, the right fist on
+	# the line just above it, the line leaving from the spool.
+	Game.autopilot = false
+	var poses := {}
+	var h: Match = await _new_match("rooftop", Game.Prep.NONE)
+	var who := _model_of(h.player)
+	await _frames(40)
+	poses["idle (kite on the ground)"] = await _hands(who, h.player)
+	Input.action_press("pull")
+	await _frames(70)
+	poses["launch: lifting the kite"] = await _hands(who, h.player)
+	Input.action_release("pull")
+	await _frames(12)
+	poses["launch: the release"] = await _hands(who, h.player)
+	await _frames(240)
+	poses["idle (flying)"] = await _hands(who, h.player)
+	Input.action_press("pull")
+	await _frames(50)
+	poses["pull"] = await _hands(who, h.player)
+	Input.action_release("pull")
+	Input.action_press("reel")
+	await _frames(50)
+	poses["reel in"] = await _hands(who, h.player)
+	Input.action_release("reel")
+	h.queue_free()
+	await get_tree().physics_frame
+	var keep_skip := Profile.skip_walk
+	Profile.skip_walk = false
+	var w: Match = await _new_match("rooftop", Game.Prep.FULL)
+	await _frames(150)
+	poses["walk"] = await _hands(_model_of(w.player), w.player)
+	Profile.skip_walk = keep_skip
+	w.queue_free()
+	await get_tree().physics_frame
+	for pose: String in poses:
+		var r: Dictionary = poses[pose]
+		var on_kite: bool = pose == "walk" or pose == "launch: lifting the kite"
+		var right_ok: bool = r["right_gap"] < 0.03 and (r["kite_gap"] < 0.05 if on_kite
+			else r["above"] > 0.05 and r["near"] < 0.45 and r["line_start"] < 0.012)
+		_check(r["left_gap"] < 0.03 and right_ok,
+			"hands (%s, %s): left fist on the spool %.3f m off its grip; %s" % [pose, r["anim"], r["left_gap"],
+				"right fist on the kite's spine %.3f m off (no line in that hand yet)" % r["kite_gap"] if on_kite
+				else "right fist %.3f m off its pinch, %.2f m above the drum and %.2f m from it; the line leaves %.3f m off the wound thread" % [
+					r["right_gap"], r["above"], r["near"], r["line_start"]]])
+
+
+func _model_of(f: Flyer) -> CharacterModel:
+	for c in f.get_children():
+		if c is CharacterModel:
+			return c
+	return null
+
+
+func _hands(cm: CharacterModel, f: Flyer) -> Dictionary:
+	var sk := cm._skeleton
+	var spool := cm._spool
+	# The IK's result is only in the bone poses while the skeleton reports its update.
+	var got := {}
+	var grab := func() -> void:
+		got["right"] = sk.global_transform * sk.get_bone_global_pose(cm._hand_bones[CharacterModel.RIGHT])
+	sk.skeleton_updated.connect(grab)
+	while not got.has("right"):
+		await get_tree().process_frame
+	sk.skeleton_updated.disconnect(grab)
+	var right: Transform3D = got["right"]
+	right.basis = right.basis.orthonormalized()
+	var hole := right * CharacterModel.LINE_HOLE
+	var drum := spool.drum_center()
+	var start := INF
+	for line in f.hand_lines():
+		if line.lead_points.size() > 0:
+			# The first point is on the wound thread: its distance from the drum's axis is the thread's radius.
+			var local := spool.global_transform.affine_inverse() * line.lead_points[0]
+			start = absf(Vector2(local.y, local.z).length() - spool._radius)
+	var kite_gap := INF
+	if is_instance_valid(f.kite) and cm._on_kite > 0.5:
+		kite_gap = hole.distance_to(cm._spine_grip(f.kite).origin)
+	return {"left_gap": spool.global_position.distance_to(cm._targets[CharacterModel.LEFT].global_position),
+		"right_gap": hole.distance_to(cm._targets[CharacterModel.RIGHT].global_position),
+		"above": hole.y - drum.y, "near": hole.distance_to(drum), "line_start": start, "kite_gap": kite_gap,
+		"anim": cm._current}
+
+
 func test_kite_trace() -> void:
 	Game.autopilot = true
 	var m := await _new_match(String(Game.flags.get("location", "field")), Game.Prep.NONE)

@@ -49,7 +49,16 @@ func _ready() -> void:
 		%BackButton.text = "MAIN MENU"
 		%Hint.text = "Pick a kite, then fly at the %s." % Game.location_display_name().to_lower()
 	var festival := Game.kite_select_festival or Game.flags.has("festival-tab") or Profile.selected_kite().festival != ""
-	_show_tab(Tab.WORKSHOP if Game.flags.has("workshop-tab") else (Tab.FESTIVAL if festival else Tab.KITES))
+	var first := Tab.FESTIVAL if festival else Tab.KITES
+	if Game.flags.has("workshop-tab"):
+		first = Tab.WORKSHOP
+	elif Game.flags.has("spools-tab"):  # dev shots: --spools-tab[=id] shows that spool
+		first = Tab.SPOOLS
+	_show_tab(first)
+	var shown := String(Game.flags.get("spools-tab", ""))
+	for card in _cards:
+		if card.spool and card.spool.id == shown:
+			_select(card, false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -147,6 +156,13 @@ func _on_picked(card: KiteCard) -> void:
 				e.display_name if e else "festival", Festivals.return_date(card.kite.festival)])
 			return
 		var need: int = it.xp_required - Profile.xp
+		if card.spool:
+			# A locked spool still shows what it is, and when it opens.
+			_select(card, true)
+			if PlayerRecord.SPOOLS.unlocks_last(card.spool):
+				_show_toast("%s unlocks last of the spools, at %s XP. You need %s more." % [
+					it.display_name, _thousands(it.xp_required), _thousands(need)])
+				return
 		_show_toast("%s unlocks at %s XP. You need %s more." % [
 			it.display_name, _thousands(it.xp_required), _thousands(need)])
 		return
@@ -189,6 +205,9 @@ func _select(card: KiteCard, animate: bool) -> void:
 		big_spool.spool = s
 		%KiteName.text = s.display_name
 		%About.text = "%s  ·  %s" % [TIER_NAMES[s.tier].to_upper(), s.description]
+		var last := PlayerRecord.SPOOLS.unlock_note(s, PlayerRecord.PROGRESSION)
+		if last != "":
+			%About.text += "  " + last
 		var sharp := clampf((s.sharpness_scale - 0.75) / 0.75, 0.0, 1.0)
 		var risk := clampf(s.early_snap_xp / 20.0, 0.0, 1.0)
 		var control := 0.9 if s.ratchet else 0.5
@@ -233,7 +252,10 @@ func _refresh_use() -> void:
 		return
 	var it := _selected.item()
 	if not _selected.unlocked:
-		_use.text = "RETURNS %s" % Festivals.return_date(it.festival).to_upper()
+		if _selected.kite and _selected.kite.festival != "":
+			_use.text = "RETURNS %s" % Festivals.return_date(it.festival).to_upper()
+		else:
+			_use.text = "UNLOCKS AT LEVEL %d" % PlayerRecord.PROGRESSION.level_for_xp(it.xp_required)
 		_use.icon = UiFx.framed_icon(_use, LOCK_ICON)
 		_use.disabled = true
 		return
