@@ -250,3 +250,47 @@ Choices made without asking, with the reason for each. Newest at the bottom.
 51. **The three looks stay:** focused, happy and sad shape keys (now with their lines), checks
     and stripes with folds, the toon shading and the hand IK are unchanged. The bodies are the
     same, so the walk, launch, pull and chase poses need no new work.
+
+## Sprint 10: kite-safety missions
+
+52. **The Safety tab lives in the story panel.** The main menu's column is full (eight buttons),
+    so its Story button now reads "Story & Safety" and opens a panel with two tabs: Story (the
+    chapters) and Safety (the four missions). Missions are all open from the start and none is
+    needed for anything: a normal match never looks at them.
+53. **A mission is a match of its own (`SafetyMatch`, like the story).** One flyer on the
+    player's own kite and spool, no rival (his flyer is hidden and switched off), no clock, no
+    score, no result screen, no rivalry board, no nosedive penalty carried out, clear weather.
+    The launch is as usual; the attempt starts once the kite is up. A crash in the attempt ends
+    it ("Your kite crashed. Try again."); a crash while launching only costs a new kite.
+54. **Each mission's wind leans toward its hazard** (`SafetyMission.wind_turn_deg`, through a new
+    Match hook `_wind_for`): Power Line Warning 38 degrees toward the street, Keep Low Near Homes
+    62 degrees toward the huts. Without it the kite would never come near either. The
+    location's own wind file is not changed.
+55. **Power lines exist only in that mission.** Two wires per span hang from the ends of the
+    existing poles' cross-arms with a 0.6 m sag (`PowerLines`, one mesh). Normal matches keep
+    bare poles, so nothing changes in the fight. The "power line zone" is 4 m round any wire,
+    measured from the kite and from every point of its line: a line lying on the wires is the
+    real danger, not only the kite. The plate warns from 9 m.
+56. **"Near the homes" is within 30 m (flat) of a hut's walls**, and the height is the kite's
+    height above the ground at the flyer's spot. Only time near the homes counts toward the 30
+    seconds, so the player must bring the kite over toward them, low, rather than fly far off.
+57. **Clear Rooftop:** the uncle already up there counts as one. Once 20 m of line is out,
+    people come up the stairs (12 s, then every 12 s, three in all); the stair door swings open
+    for the first and stays open. Landing (or catching) the kite before a fourth person stands
+    within 20 m is the success. The brief's fail line ("Find a quieter roof.") is kept word for
+    word, though the mission doesn't move the player.
+58. **Safe Landing's open area is the player's roof floor in front of the clothes line**, kept
+    1 m from the parapets (`Safety/OpenAreaA` and `OpenAreaB` in the rooftop scene), outlined
+    in teal. With 25 m of line let out first, any touch off that floor (a wall, a parapet, the
+    stair room, the tank, another roof) ends it with "You touched a roof or wall. Bring it down
+    in the open."; a landing in the street is a miss; a hard landing is a crash ("Too hard.
+    Bring it down gently."); a kite caught in the hand counts as landed in the open.
+59. **XP goes through the profile.** `Profile.complete_mission()` gives `xp_reward` (25, in
+    `tuning/safety.tres`) once per mission, kept in the player's record (`missions` in the
+    profile's player1 section). On an online account it waits in the queue as a "mission"
+    entry; the server's `profile_merge` got a "mission" kind (refused if unknown, once per
+    mission) and a carry from before the account brings its missions. This is a hook only: no
+    other online code changed. The loopback copy in the tests does the same.
+60. **A "tease" animation for the rig** (point and laugh, the left hand on the belly), built by
+    `make_characters.py` for all four models, for the rooftop neighbours next. And an
+    `outfit_tint` on CharacterModel, so the same model can come up the stairs in other colours.

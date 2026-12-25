@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="SafetySettings" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/core/tuning/safety_settings.gd" id="1_settings"]
+[ext_resource type="Script" path="res://src/core/tuning/safety_mission.gd" id="2_mission"]
+
+[sub_resource type="Resource" id="Resource_power"]
+script = ExtResource("2_mission")
+id = "power_line"
+title = "Power Line Warning"
+goal = "Fly for 45 seconds and keep your kite and line well away from the wires over the street."
+kind = 0
+location = "rooftop"
+wind_turn_deg = 38.0
+success_text = "Clear of the wires all the way. Well flown."
+fail_text = "Power line hit. Keep your kite away from the wires."
+crash_text = "Your kite crashed. Try again."
+miss_text = ""
+
+[sub_resource type="Resource" id="Resource_homes"]
+script = ExtResource("2_mission")
+id = "low_near_homes"
+title = "Keep Low Near Homes"
+goal = "Fly near the homes for 30 seconds without going above 25 m."
+kind = 1
+location = "field"
+wind_turn_deg = -62.0
+success_text = "Low and steady near the homes. Good flying."
+fail_text = "Too high over the homes. Bring it lower."
+crash_text = "Your kite crashed. Try again."
+miss_text = ""
+
+[sub_resource type="Resource" id="Resource_crowd"]
+script = ExtResource("2_mission")
+id = "clear_roof"
+title = "Clear Rooftop"
+goal = "People are coming up to watch. Land your kite before more than three stand near you."
+kind = 2
+location = "rooftop"
+wind_turn_deg = 0.0
+success_text = "Landed before the roof got crowded. Good call."
+fail_text = "Too crowded up here. Find a quieter roof."
+crash_text = "Your kite crashed. Try again."
+miss_text = ""
+
+[sub_resource type="Resource" id="Resource_landing"]
+script = ExtResource("2_mission")
+id = "safe_landing"
+title = "Safe Landing"
+goal = "Let out 25 m of line, then land in the open part of your roof without touching a roof or wall."
+kind = 3
+location = "rooftop"
+wind_turn_deg = 0.0
+success_text = "Safe landing. Nice control."
+fail_text = "You touched a roof or wall. Bring it down in the open."
+crash_text = "Too hard. Bring it down gently."
+miss_text = "Landed outside the open area. Try again."
+
+[resource]
+script = ExtResource("1_settings")
+missions = Array[ExtResource("2_mission")]([SubResource("Resource_power"), SubResource("Resource_homes"), SubResource("Resource_crowd"), SubResource("Resource_landing")])
+xp_reward = 25
+landing_floor_tolerance = 1.2

@@ -21,7 +21,7 @@ enum Role { FLYER, HELPER, SPECTATOR }
 
 const TOON_SHADER := preload("res://src/characters/toon.gdshader")
 const OUTLINE_SHADER := preload("res://src/characters/outline.gdshader")
-const LOOPING := ["idle", "walk", "run", "pull", "hold_line", "hold_kite", "hold_high", "cheer", "sad"]
+const LOOPING := ["idle", "walk", "run", "pull", "hold_line", "hold_kite", "hold_high", "cheer", "sad", "tease"]
 ## Expression shape keys built by tools/blender/make_characters.py.
 const EXPRESSIONS: Array[StringName] = [&"happy", &"focused", &"sad"]
 ## Materials of bare skin (by name suffix): they get the skin shading.
@@ -52,6 +52,12 @@ const POLES := [Vector3(0.45, 0.75, 0.35), Vector3(-0.42, 0.7, 0.3)]
 		model = value
 		_rebuild()
 @export var role: Role = Role.FLYER
+## A spectator cheers the player's cuts and sulks at their losses by itself. Off when something
+## else (a neighbour's Npc) picks its reactions through react().
+@export var reacts_to_cuts := true
+## Arms and fingers follow objects (two-bone IK and finger poses). Off for people who never
+## hold anything (neighbours far off): they cost less each frame.
+@export var hands := true
 
 @export_group("Look")
 @export var outline_color := Color("3b3036")
@@ -85,6 +91,9 @@ const POLES := [Vector3(0.45, 0.75, 0.35), Vector3(-0.42, 0.7, 0.3)]
 ## grade push brown skin toward orange; a little less keeps it natural.
 @export_range(0.5, 1.2, 0.01) var skin_saturation := 0.82
 ## Wood of the spool, and the red knobs at the ends of its handle.
+## Multiplied into the clothes (tops, sleeves, bottoms): neighbours wearing the same model
+## in other colours. White leaves them as painted.
+@export var outfit_tint := Color.WHITE
 @export var spool_color := Color("8a5a3c")
 @export var spool_tip_color := Color("b8322c")
 
@@ -184,7 +193,7 @@ func _ready() -> void:
 	while n and not n is Match:
 		n = n.get_parent()
 	_match = n as Match
-	if _match:
+	if _match and reacts_to_cuts:
 		_match.scored.connect(_on_scored)
 	if role == Role.FLYER and _flyer:
 		# The Flyer readies after its children: hide its plain spool once it has.
@@ -197,6 +206,17 @@ func _ready() -> void:
 		_spool.top_level = true
 		add_child(_spool, false, Node.INTERNAL_MODE_FRONT)
 	_last_pos = global_position
+
+
+## Cheer, sulk or tease (an animation name) for `seconds`, then back to what it was doing.
+func react(mood: String, seconds: float) -> void:
+	_mood = mood
+	_mood_time = seconds
+
+
+## The cheer, sulk or tease of the moment ("" for none).
+func mood() -> String:
+	return _mood
 
 
 ## Play an animation by name (cross-faded), if the model has it.
@@ -249,7 +269,7 @@ func _rebuild() -> void:
 			if _anim.has_animation(anim_name):
 				_anim.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
 		play("idle")
-	if _skeleton == null:
+	if _skeleton == null or not hands:
 		return
 	_hand_bones = PackedInt32Array([_skeleton.find_bone("hand_R"), _skeleton.find_bone("hand_L")])
 	_chest = _skeleton.find_bone("chest")
@@ -299,7 +319,11 @@ func _apply_toon(mi: MeshInstance3D) -> void:
 			width *= hair_outline_scale
 		elif src_name.ends_with("_nail") or src_name.ends_with("_glasses"):
 			width = 0.0  # nails and glasses frames are too thin for an outline of their own
+		var cloth := outfit_tint != Color.WHITE and (src_name.ends_with("_top") or src_name.ends_with("_sleeve")
+			or src_name.ends_with("_bottom"))
 		var key := "%s|%s|%.4f|%.2f" % [src.get_instance_id() if src else 0, line_color.to_html(), width, fold_gain]
+		if cloth:
+			key += "|tint" + outfit_tint.to_html()
 		if skin:
 			key += "|skin%.2f%s%s%.2f%.2f%.2f" % [skin_band_softness, skin_shade_tint.to_html(), skin_terminator.to_html(),
 				skin_terminator_strength, skin_specular, skin_saturation]
@@ -308,7 +332,7 @@ func _apply_toon(mi: MeshInstance3D) -> void:
 			toon.shader = TOON_SHADER
 			if src is BaseMaterial3D:
 				var base := src as BaseMaterial3D
-				toon.set_shader_parameter("albedo_color", base.albedo_color)
+				toon.set_shader_parameter("albedo_color", base.albedo_color * (outfit_tint if cloth else Color.WHITE))
 				if base.albedo_texture:
 					toon.set_shader_parameter("albedo_texture", base.albedo_texture)
 					toon.set_shader_parameter("use_texture", true)
@@ -627,7 +651,7 @@ func _helper_step() -> void:
 
 
 func _spectator_step() -> void:
-	play(_rest_animation())
+	_play_moving(_rest_animation())  # a spectator on the move walks (Npc)
 	var shape := HandPose.Shape.FIST if _current == "cheer" else HandPose.Shape.RELAXED
 	_set_shapes(shape, shape)
 

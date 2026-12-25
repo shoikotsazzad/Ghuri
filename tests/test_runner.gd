@@ -69,6 +69,8 @@ func _ready() -> void:
 			await test_rivalry()
 		"faces":
 			await test_faces()
+		"safety":
+			await test_safety()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -3898,3 +3900,298 @@ func test_faces() -> void:
 	for m in models:
 		m.queue_free()
 	b.queue_free()
+
+
+# ---------------------------------------------------------------- safety missions
+
+func test_safety() -> void:
+	var safety := load("res://tuning/safety.tres") as SafetySettings
+	var me := Profile.player(0)
+	Profile.record_in_memory = true
+	Profile.account_id = ""
+	Profile.queue.clear()
+	me.reset()
+	# The missions: English titles, one-line goals and result messages, the brief's words.
+	var texts_ok := safety.missions.size() == 4
+	var ascii_ok := true
+	for m in safety.missions:
+		texts_ok = texts_ok and m.title != "" and m.goal != "" and m.success_text != "" and m.fail_text != ""
+		texts_ok = texts_ok and m.goal.length() <= 100 and not "\n" in m.goal
+		for t: String in [m.title, m.goal, m.success_text, m.fail_text, m.crash_text, m.miss_text]:
+			for i in t.length():
+				ascii_ok = ascii_ok and t.unicode_at(i) < 128
+	_check(texts_ok and ascii_ok, "safety: four missions, each with an English title, a one-line goal and result messages")
+	_check(safety.find("power_line").fail_text == "Power line hit. Keep your kite away from the wires."
+		and safety.find("low_near_homes").fail_text == "Too high over the homes. Bring it lower."
+		and safety.find("clear_roof").fail_text == "Too crowded up here. Find a quieter roof."
+		and safety.find("safe_landing").success_text == "Safe landing. Nice control.",
+		"safety: the brief's result messages, word for word")
+	_check(safety.xp_reward == 25, "safety: a mission gives 25 XP (tuning/safety.tres)")
+	await _safety_power_line(safety)
+	await _safety_homes(safety)
+	await _safety_crowd(safety)
+	await _safety_landing(safety)
+	await _safety_menu(safety)
+	_safety_save(safety)
+	# A normal match: no mission, no wires, its own rules.
+	var normal := await _new_match("rooftop", Game.Prep.NONE)
+	await _frames(3)
+	_check(not normal.is_mission() and normal.find_child("PowerLines", true, false) == null
+		and normal.rival.get_node_or_null("AIPilot") != null,
+		"safety: a normal match is untouched (no mission, no wires, the rival flies)")
+	normal.queue_free()
+	await _frames(2)
+	Profile.record_in_memory = false
+	me.reset()
+
+
+func _new_mission(id: String, autopilot := false) -> SafetyMatch:
+	Game.safety_mission = id
+	Game.autopilot = autopilot
+	var m := (load("res://src/match/safety_match.tscn") as PackedScene).instantiate() as SafetyMatch
+	add_child(m)
+	await _frames(2)
+	return m
+
+
+func _end_mission(m: SafetyMatch) -> void:
+	get_tree().paused = false
+	Game.autopilot = false
+	m.queue_free()
+	await _frames(2)
+
+
+## Puts the player's kite in the air on a full line and starts the attempt.
+func _mission_fly(m: SafetyMatch) -> void:
+	m.player.remove_kite()
+	m.player.launch_kite()
+	await _wait_for(func() -> bool: return m.phase == Match.Phase.PLAYING, 3.0)
+
+
+func _safety_power_line(safety: SafetySettings) -> void:
+	print("-- safety: Power Line Warning")
+	var m := await _new_mission("power_line", true)
+	var hud := m.get_node("HUD") as Hud
+	_check(Game.selected_location == "rooftop" and not m.rival.visible and not m.rival.has_kite()
+		and not hud.top_panel.visible and m.uses_weather() == false,
+		"safety: a mission flies alone on its location in clear weather (no rival, no scoreboard)")
+	var turned := absf(angle_difference(deg_to_rad(m.wind.settings.blow_toward_deg),
+		deg_to_rad(m.location.wind_settings.blow_toward_deg + m.mission.wind_turn_deg))) < 0.01
+	_check(turned and m.location.wind_settings.blow_toward_deg != m.wind.settings.blow_toward_deg,
+		"safety: the mission's wind leans toward the street (%.0f deg), the location's own is kept" % m.wind.settings.blow_toward_deg)
+	var pl := m.power_lines
+	_check(pl != null and pl.wires.size() == 6, "safety: six wires hang between the four poles (%d)" % (pl.wires.size() if pl else 0))
+	var mid := PowerLines.wire_point(pl.wires[2], 0.5)
+	_check(pl.distance_to(mid) < 0.05 and absf(pl.distance_to(mid + Vector3.UP * 3.0) - 3.0) < 0.1
+		and pl.distance_to(mid + Vector3.UP * 40.0) == INF and mid.y < (pl.wires[2]["a"] as Vector3).y - 0.5,
+		"safety: the wires sag in the middle and the distance to them is right")
+	await _mission_fly(m)
+	await _frames(30)
+	_check(m.outcome == 0 and m.counted > 0.3 and m.hazard > safety.wire_zone_radius,
+		"safety: flying high over the street counts toward the goal (%.1f s, wires %.0f m)" % [m.counted, m.hazard])
+	m.player.kite.global_position = mid + Vector3.UP * (safety.wire_zone_radius * 0.5)
+	await _frames(2)
+	_check(m.outcome == -1 and m.outcome_text == m.mission.fail_text and m.phase == Match.Phase.FINISHED
+		and m.report.is_empty() and Profile.player(0).xp == 0,
+		"safety: the kite in the power line zone ends the attempt: \"%s\"" % m.outcome_text)
+	var ui := m.get_node("SafetyUi") as SafetyUi
+	await _frames(int((safety.result_delay + 0.3) * 60.0))
+	var words := ui.result_words()
+	_check(ui.result_shown() and words[0] == "TRY AGAIN" and words[1] == m.mission.fail_text,
+		"safety: the result card says what happened (%s)" % " / ".join(words))
+	await _end_mission(m)
+	# Done: flown long enough clear of the wires.
+	m = await _new_mission("power_line", true)
+	var quick := safety.duplicate() as SafetySettings
+	quick.power_fly_seconds = 2.0
+	m.safety = quick
+	await _mission_fly(m)
+	var done := await _wait_for(func() -> bool: return m.outcome != 0, 6.0)
+	_check(done and m.outcome == 1 and m.outcome_text == m.mission.success_text and int(m.report.get("total", 0)) == 25
+		and Profile.player(0).xp == 25 and Profile.mission_done("power_line"),
+		"safety: done gives 25 XP through the profile (%d XP, %s)" % [Profile.player(0).xp, m.outcome_text])
+	await _end_mission(m)
+	m = await _new_mission("power_line", true)
+	m.safety = quick
+	await _mission_fly(m)
+	await _wait_for(func() -> bool: return m.outcome != 0, 6.0)
+	_check(m.outcome == 1 and bool(m.report.get("repeat", false)) and Profile.player(0).xp == 25,
+		"safety: doing it again gives no more XP (%s)" % SafetyUi.xp_line(true, m.report))
+	await _end_mission(m)
+
+
+func _safety_homes(safety: SafetySettings) -> void:
+	print("-- safety: Keep Low Near Homes")
+	var m := await _new_mission("low_near_homes", true)
+	_check(Game.selected_location == "field" and m._homes.size() == 4, "safety: the field's four homes are found (%d)" % m._homes.size())
+	await _mission_fly(m)
+	var hut := m._homes[1]
+	var near := Vector3(hut.get_center().x + 12.0, 15.0, hut.get_center().z)
+	for i in 40:
+		m.player.kite.global_position = near
+		await get_tree().physics_frame
+	_check(m.outcome == 0 and m.near_homes and m.counted > 0.4, "safety: flying low near the homes counts (%.1f s)" % m.counted)
+	m.player.kite.global_position = near + Vector3.UP * 13.0
+	await _frames(2)
+	_check(m.outcome == -1 and m.outcome_text == "Too high over the homes. Bring it lower.",
+		"safety: above 25 m within 30 m of a house ends the attempt: \"%s\"" % m.outcome_text)
+	await _end_mission(m)
+	m = await _new_mission("low_near_homes", true)
+	await _mission_fly(m)
+	var far := Vector3(hut.get_center().x + safety.homes_radius + 25.0, 40.0, hut.get_center().z)
+	for i in 20:
+		m.player.kite.global_position = far
+		await get_tree().physics_frame
+	_check(m.outcome == 0 and not m.near_homes and is_zero_approx(m.counted),
+		"safety: high but far from the homes is fine, and doesn't count toward the goal")
+	await _end_mission(m)
+
+
+func _safety_crowd(safety: SafetySettings) -> void:
+	print("-- safety: Clear Rooftop")
+	var m := await _new_mission("clear_roof", true)
+	var fast := safety.duplicate() as SafetySettings
+	fast.crowd_first_arrival = 0.5
+	fast.crowd_arrival_gap = 0.5
+	fast.visitor_walk_speed = 3.0
+	m.safety = fast
+	var door_before := m.location.walk_door.global_transform
+	_check(m.people_near() == 1, "safety: the neighbour already on the roof counts (%d)" % m.people_near())
+	await _mission_fly(m)
+	await _wait_for(func() -> bool: return m.visitors.size() >= 2, 3.0)
+	_check(m.visitors.size() >= 2,
+		"safety: people come up the stairs one after another (%d)" % m.visitors.size())
+	_check(not m.location.walk_door.global_transform.is_equal_approx(door_before), "safety: the stair door swings open for them")
+	var ended := await _wait_for(func() -> bool: return m.outcome != 0, 6.0)
+	_check(ended and m.outcome == -1 and m.outcome_text == "Too crowded up here. Find a quieter roof."
+		and m.visitors.size() == fast.crowd_visitors,
+		"safety: more than three people near the flyer ends the attempt: \"%s\"" % m.outcome_text)
+	var first: Vector3 = m.location.walk_points()[0]
+	_check(m.visitors[0].body.outfit_tint != m.visitors[2].body.outfit_tint, "safety: the same model comes up in other colours")
+	await _end_mission(m)
+	m = await _new_mission("clear_roof", true)
+	await _mission_fly(m)
+	await _frames(2)
+	_check(m.armed, "safety: once the line is out, people start coming")
+	m.player.kite_landed.emit(m.player)
+	await _frames(2)
+	_check(m.outcome == 1 and m.outcome_text == m.mission.success_text, "safety: landing in time is done: \"%s\"" % m.outcome_text)
+	await _end_mission(m)
+	_check(first.distance_to(Vector3(-3.4, 11.6, 4.2)) < 0.5, "safety: they start on the stairs")
+
+
+func _safety_landing(safety: SafetySettings) -> void:
+	print("-- safety: Safe Landing")
+	var m := await _new_mission("safe_landing", true)
+	var area := m.open_area
+	_check(area.size.x > 10.0 and area.size.z > 4.0 and area.end.z < 0.5 and m.find_child("OpenArea", true, false) != null,
+		"safety: the roof's open area (%.1f x %.1f m, in front of the clothes line) is marked" % [area.size.x, area.size.z])
+	var floor_p := Vector3(area.get_center().x, area.position.y + 0.3, area.get_center().z)
+	_check(m.in_open_area(floor_p) and not m.in_open_area(floor_p + Vector3(0, 0, 9)) and not m.in_open_area(floor_p + Vector3.UP * 4.0)
+		and not m.in_open_area(Vector3(area.position.x - 0.5, floor_p.y, floor_p.z)),
+		"safety: in the open area only over its floor, away from the walls")
+	await _mission_fly(m)
+	await _frames(2)
+	_check(m.armed, "safety: 25 m of line out arms the landing (%.0f m)" % m.player.line_length)
+	m.player.kite.touched.emit(m.player.kite, 1.0, Vector3.RIGHT)
+	await _frames(2)
+	_check(m.outcome == -1 and m.outcome_text == m.mission.fail_text, "safety: touching a wall ends it: \"%s\"" % m.outcome_text)
+	await _end_mission(m)
+	m = await _new_mission("safe_landing", true)
+	await _mission_fly(m)
+	await _frames(2)
+	m.player.kite.global_position = Vector3(11.0, 0.3, -20.0)
+	m.player.kite.touched.emit(m.player.kite, 0.5, Vector3.UP)  # a soft touch on the street
+	if m.outcome == 0:
+		m.player.kite_landed.emit(m.player)
+	await _frames(2)
+	_check(m.outcome == -1 and m.outcome_text == m.mission.miss_text,
+		"safety: a soft touch in the street isn't a wall; landing there is a miss: \"%s\"" % m.outcome_text)
+	await _end_mission(m)
+	m = await _new_mission("safe_landing", true)
+	await _mission_fly(m)
+	await _frames(2)
+	m.player.kite.global_position = floor_p
+	m.player.kite_landed.emit(m.player)
+	await _frames(2)
+	_check(m.outcome == 1 and m.outcome_text == "Safe landing. Nice control.", "safety: landing in the open area: \"%s\"" % m.outcome_text)
+	await _end_mission(m)
+	# Short of line, a landing doesn't count yet.
+	m = await _new_mission("safe_landing", true)
+	_check(not m.armed and m.phase == Match.Phase.LAUNCH, "safety: before the line is out, nothing counts")
+	m.player.kite_landed.emit(m.player)
+	await _frames(2)
+	_check(m.outcome == 0, "safety: a landing before 25 m of line isn't the mission")
+	await _end_mission(m)
+	# A crash in the attempt ends it; the pause menu offers a retry and the missions.
+	m = await _new_mission("safe_landing", true)
+	await _mission_fly(m)
+	m.player.kite_crashed.emit(m.player)
+	await _frames(2)
+	var pause := m.get_node("PauseMenu")
+	_check(m.outcome == -1 and m.outcome_text == m.mission.crash_text
+		and (pause.get_node("%RestartButton") as Button).text.to_upper() == "RETRY MISSION"
+		and (pause.get_node("%KiteButton") as Button).text.to_upper() == "MISSIONS",
+		"safety: a crash ends it (\"%s\"); the pause menu has Retry Mission and Missions" % m.outcome_text)
+	await _end_mission(m)
+
+
+func _safety_menu(safety: SafetySettings) -> void:
+	print("-- safety: the Safety tab")
+	var panel := StoryPanel.new()
+	var holder := Control.new()
+	holder.theme = load("res://src/ui/theme.tres")
+	add_child(holder)
+	holder.add_child(panel)
+	await _frames(2)
+	panel.show_tab("safety")
+	panel.refresh()
+	await _frames(2)
+	var titles: Array[String] = []
+	for row in panel.mission_rows:
+		titles.append((row.find_children("*", "Label", true, false)[0] as Label).text)
+	_check(panel.mission_rows.size() == 4 and panel.mission_rows[0].is_visible_in_tree() and not panel.rows[0].is_visible_in_tree()
+		and titles[0] == "Power Line Warning",
+		"safety: the Safety tab lists the missions (%s)" % ", ".join(titles))
+	var done_shown := (panel._mission_status[0].get_node("done") as Control).visible
+	var xp_shown := (panel._mission_status[1].get_node("xp") as Control).visible
+	_check(done_shown and xp_shown and panel.focus_target() == panel.mission_rows[1],
+		"safety: a done mission has its tick, the others their XP, and the keyboard starts on the first not done")
+	panel.show_tab("story")
+	await _frames(1)
+	_check(panel.rows[0].is_visible_in_tree() and not panel.mission_rows[0].is_visible_in_tree(), "safety: the Story tab is still the chapters")
+	holder.queue_free()
+	await _frames(1)
+
+
+func _safety_save(safety: SafetySettings) -> void:
+	print("-- safety: saving and the account")
+	var rec := PlayerRecord.new()
+	rec.complete_mission("clear_roof", safety.xp_reward)
+	var cfg := ConfigFile.new()
+	rec.save_to(cfg, "player1")
+	var back := PlayerRecord.new()
+	back.load_from(cfg, "player1")
+	_check(back.missions.has("clear_roof") and back.xp == 25, "safety: mission progress is saved in the profile and read back")
+	# Queued for the online account, and merged there once.
+	var server: RefCounted = LOOPBACK_PROFILES.new()
+	Profile.account_id = "acc-s"
+	Profile.queue.clear()
+	Profile.player(0).reset()
+	var r := Profile.complete_mission("safe_landing")
+	var entry: Dictionary = Profile.queue[0] if not Profile.queue.is_empty() else {}
+	_check(String(r["where"]) == "queued" and String(entry.get("kind", "")) == "mission" and String(entry.get("mission", "")) == "safe_landing",
+		"safety: on an account, the mission waits in the queue for the server")
+	var res: Dictionary = server.call_rpc("acc-s", "profile_merge", {"entries": [entry, entry,
+		{"id": "s-x", "kind": "mission", "mission": "fly_into_wires"}]})
+	var statuses: Array[String] = []
+	for x: Dictionary in res.get("results", []):
+		statuses.append(String(x["status"]))
+	var progress: Dictionary = res.get("profile", {})
+	_check(statuses == ["added", "repeat", "refused"] and int(progress.get("xp", 0)) == 25,
+		"safety: the server adds a mission's XP once and refuses unknown ones (%s)" % ", ".join(statuses))
+	# The account's progress taken here keeps the queued mission on top, once.
+	Profile.take_account({"xp": 0, "missions": {}})
+	_check(Profile.player(0).xp == 25 and Profile.mission_done("safe_landing"), "safety: a queued mission is played on top of the account's progress")
+	Profile.queue.clear()
+	Profile.account_id = ""

@@ -142,8 +142,11 @@ func setup(m: Match) -> void:
 	m.player.nosedive_started.connect(_on_nosedive)
 	player_score.add_theme_color_override("font_color", player_color)
 	rival_score.add_theme_color_override("font_color", rival_color)
-	# The story has no clock: one cut ends its fight.
+	# The story has no clock: one cut ends its fight. A safety mission has no score or rival.
 	clock.visible = not m.is_story()
+	if m.is_mission():
+		top_panel.visible = false
+		($Root/RivalPanel as Control).visible = false
 	# Each card's kite icon wears that flyer's paper colours (the chosen kite for you).
 	player_icon.body_color = m.player.kite_body_color
 	player_icon.top_color = m.player.kite_top_color
@@ -251,9 +254,16 @@ func _on_phase_changed(phase: Match.Phase) -> void:
 		Match.Phase.LAUNCH:
 			if game.is_story():
 				return  # the story teaches the launch in its own words
+			if game.is_mission():
+				_show_hints()  # the mission's card and plate say what to do
+				return
 			_show_banner("LAUNCH!", "Wind at your back: hold %s to lift the kite, release to let it go" % _keys("pull", 1),
 				accent_color, banner_seconds * 1.6)
 			_show_hints()
+		Match.Phase.PLAYING when game.is_mission():
+			return  # the mission's own plate takes over (SafetyUi)
+		Match.Phase.FINISHED when game.is_mission():
+			return  # the mission's result card says how it went
 		Match.Phase.PLAYING:
 			_show_banner("FIGHT!", "Cross their line, then pull to cut", accent_color, banner_seconds)
 			if not game.is_story():

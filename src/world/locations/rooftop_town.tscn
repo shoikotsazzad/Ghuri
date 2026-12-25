@@ -3547,3 +3547,25 @@ disc_radius = 0.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.5, 8.432, -58.0)
 script = ExtResource("flag_prop")
 pole_height = 3.2
+
+[node name="Safety" type="Node3D" parent="."]
+
+[node name="OpenAreaA" type="Marker3D" parent="Safety"]
+position = Vector3(-6.75, 12.0, -6.75)
+
+[node name="OpenAreaB" type="Marker3D" parent="Safety"]
+position = Vector3(6.75, 12.0, -0.2)
+
+[node name="CrowdSpots" type="Node3D" parent="Safety"]
+
+[node name="Spot1" type="Marker3D" parent="Safety/CrowdSpots"]
+position = Vector3(2.8, 12.0, -2.4)
+
+[node name="Spot2" type="Marker3D" parent="Safety/CrowdSpots"]
+position = Vector3(-2.4, 12.0, -1.8)
+
+[node name="Spot3" type="Marker3D" parent="Safety/CrowdSpots"]
+position = Vector3(4.6, 12.0, -4.2)
+
+[node name="Spot4" type="Marker3D" parent="Safety/CrowdSpots"]
+position = Vector3(1.0, 12.0, -1.0)

@@ -79,8 +79,10 @@ src/
                        HUD, the theme, the UiFx autoload (button motion, sounds, screen wipes) and widgets drawn
                        in code (title, level ring, tier frame, segment bar, status chip...)
   story/               StoryMatch, StoryDirector (the five chapters), the story's text
+  safety/              SafetyMatch (the kite-safety missions), PowerLines (the mission's wires)
   ui/story/            Dialogue box, task plate, chapter card, the menu's chapter list
   ui/online/           The online screen: login, friends, invites, the waiting screen
+  ui/safety/           SafetyUi: the mission card, task plate, warning and result card
 tests/                 Headless simulation tests (run_tests.sh); the online loopback (a stand-in
                        server: the referee, the progress store, two net ends) and online_view.tscn
                        (online play with no server)
@@ -229,6 +231,11 @@ final art, music.
 - **F, UI push (done):** the selection sweep and settle-in (see UiFx under Menus and progression).
 - **G, faces (done):** oval heads, almond eyes, lips, skin zones, expression lines and a grin,
   hair clumps, a thinner warm face outline (see Characters; decisions 44-51).
+
+## Sprint 10
+
+- Brief: `tools/prompts/main.txt`; queue in `docs/progress.md`; decisions 52 on.
+- **Kite-safety missions (done):** see Safety missions below.
 
 ## Look (art direction)
 
@@ -415,7 +422,8 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
     spine and the flyer steps toward it (`held_step`), because the arms are short.
 - **Models:**
   - `tools/blender/make_characters.py` builds, rigs, animates and exports all four (main boy,
-    helper boy, rival kid, uncle) in Blender 5.
+    helper boy, rival kid, uncle) in Blender 5. Animations: idle, walk, run, pull, hold_line,
+    hold_kite, hold_high, launch, cheer, sad and tease (point and laugh).
   - `tools/blender/face_layout.py` (plain Python, read by both scripts) says where the eyes,
     brows, nose, mouth, chin, jaw, ears and hairlines sit, as azimuth and elevation round the
     head's centre, and how each expression moves the face. The head's UVs are those same
@@ -759,6 +767,42 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   the one before is done, and finished ones can be replayed.
 - Numbers: `tuning/story.tres` (`StorySettings`).
 
+## Safety missions
+
+- **SafetyMatch** (`src/safety/safety_match.gd`; `src/match/safety_match.tscn` inherits
+  `match.tscn`): one flyer (the player's kite and spool), the rival hidden and off, no clock,
+  score, result screen, rivalry or nosedive penalty, clear weather. `Match.is_mission()` is true;
+  the HUD hides the scoreboard and the rival card, the pause menu says Retry Mission and Missions.
+  The launch as usual; the attempt starts when the kite is up and ends on the mission's rule or
+  a crash (`end_attempt`, `attempt_ended`).
+- **The missions** (`tuning/safety.tres`, `SafetySettings` of `SafetyMission`: id, title, goal,
+  kind, location, `wind_turn_deg`, success, fail, crash and miss lines; every number in the
+  settings):
+  - Power Line Warning (rooftop): fly 45 s; the kite or any point of its line within 4 m of a
+    wire ends it. `PowerLines` hangs two sagging wires per span from the poles' "PoleArm*"
+    blocks, in this mission only.
+  - Keep Low Near Homes (field): fly 30 s within 30 m of the huts ("Hut1"-"Hut4") without going
+    above 25 m.
+  - Clear Rooftop (rooftop): once 20 m of line is out, three people (`Npc`, tinted) come up the
+    stairs and stand at `Safety/CrowdSpots`; land before more than three (the uncle counts)
+    stand within 20 m.
+  - Safe Landing (rooftop): let out 25 m, then land in the open area (`Safety/OpenAreaA`/`B`,
+    outlined) without touching a roof or wall.
+  - Each mission's wind is turned toward its hazard (`Match._wind_for`).
+- **SafetyUi** (`src/ui/safety/safety_ui.gd`): the mission card at the start (the tree paused;
+  pull or a click starts), the task plate and progress, a warning plate when the hazard is close,
+  the result card (what happened, the XP line, Retry, Missions, Main Menu).
+- **XP:** `Profile.complete_mission(id)` gives 25 XP once per mission (`PlayerRecord.missions`,
+  saved in the profile), queued as a "mission" entry for the online account (the server's
+  `profile_merge` and the tests' loopback take that kind). `Profile.mission_done(id)`.
+- **Menu:** the main menu's "Story & Safety" opens the story panel with Story and Safety tabs
+  (`StoryPanel.show_tab`). `Game.start_safety(id)`, `Game.open_safety()`,
+  `--safety-mission=ID` for scene runs, `--menu-panel=safety`.
+- **Npc** (`src/characters/npc.gd`): a person who isn't flying (a CharacterModel SPECTATOR with a
+  foot shadow): walks a path, faces a point, reacts (`react("cheer"|"sad"|"tease", s)`).
+  CharacterModel: `reacts_to_cuts`, `hands` (no IK for far people), `outfit_tint`, `react()`;
+  a spectator on the move walks.
+
 ## Festivals
 
 - **Festivals** (`src/core/festivals.gd`, autoload): reads the date on this PC and checks it
@@ -983,6 +1027,10 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 /Applications/Godot.app/Contents/MacOS/Godot --path . -- --menu-panel=mode
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/local_setup.tscn -- --location=field --dev-press=p1_pull@2.2,p2_pull@2.6,p1_pull@7.5,p1_pull@7.9,p2_pull@8.1,p1_pull@8.3,p2_pull@8.5,p1_pull@8.7,p2_pull@8.9,p1_pull@9.1
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/local_match.tscn -- --location=rooftop --autopilot --match-seconds=30
+# Safety missions: one on its own (power_line, low_near_homes, clear_roof, safe_landing), and
+# the menu's Safety tab
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/safety_match.tscn -- --safety-mission=power_line
+/Applications/Godot.app/Contents/MacOS/Godot --path . -- --menu-panel=safety --dev-xp=100
 # Story: a chapter on its own (1-5), and the menu's chapter list
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/story_match.tscn -- --story-chapter=3
 /Applications/Godot.app/Contents/MacOS/Godot --path . -- --menu-panel=story
@@ -1039,7 +1087,8 @@ tests/run_tests.sh cut     # one test (weather: wind numbers per state, gusts, d
                            # stages, landing spots, speeds, the bike, keys, two players;
                            # workshop: every build's balance, the physics, the save, the shop;
                            # rivalry: the Monday reset, AI areas, rankings, the screen;
-                           # faces: shape keys, each face's own lines, the outline, the grin)
+                           # faces: shape keys, each face's own lines, the outline, the grin;
+                           # safety: each mission's rule, the XP once, the tab, the save)
 # One test with options (--verbose, --seed=N, --ai-debug):
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . res://tests/test_runner.tscn --fixed-fps 60 -- --test=ai --verbose
 ```

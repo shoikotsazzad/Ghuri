@@ -261,7 +261,7 @@ func link_account(account: String, carry: bool) -> void:
 		return
 	if account_id == "" and carry and not carried:
 		carried = true
-		if players[0].matches > 0:
+		if players[0].matches > 0 or not players[0].missions.is_empty():
 			var c := players[0].carry_totals()
 			c["id"] = _new_id("carry")
 			c["account"] = account
@@ -345,6 +345,11 @@ func _save_queue() -> void:
 func _replay(p: PlayerRecord, e: Dictionary) -> void:
 	if String(e.get("kind", "")) == "carry":
 		p.add_totals(e)
+		return
+	if String(e.get("kind", "")) == "mission":
+		var safety := load("res://tuning/safety.tres") as SafetySettings
+		if safety.find(String(e.get("mission", ""))) != null:
+			p.complete_mission(String(e["mission"]), safety.xp_reward)
 		return
 	var outcome := PlayerRecord.OUTCOME_NAMES.find(String(e.get("outcome", "none")))
 	if outcome < 0:
@@ -432,6 +437,36 @@ func record_rivalry(index: int, my_cuts: int, won: bool, longest_flight: float, 
 	save_profile()
 	changed.emit()
 	return true
+
+
+## True once Player 1 has done this safety mission.
+func mission_done(mission_id: String) -> bool:
+	return players[0].missions.has(mission_id)
+
+
+## Player 1 did safety mission `mission_id`: its XP (tuning/safety.tres) the first time, saved
+## like a match's and queued for the online account. Returns the XP report (PlayerRecord.
+## complete_mission) with "saved", "where", "why" and "entry", as record_for's.
+func complete_mission(mission_id: String) -> Dictionary:
+	var p := players[0]
+	var saved := records_change()
+	var reward: int = (load("res://tuning/safety.tres") as SafetySettings).xp_reward
+	var report := p.complete_mission(mission_id, reward, saved)
+	report["saved"] = saved
+	report["where"] = "pc" if saved else "none"
+	report["why"] = "" if saved else ("autopilot" if Game.autopilot else "test")
+	report["entry"] = ""
+	if not saved or bool(report["repeat"]):
+		return report
+	if account_id != "":
+		var entry := {"id": _new_id("s"), "account": account_id, "kind": "mission", "mission": mission_id}
+		queue.append(entry)
+		_save_queue()
+		report["where"] = "queued"
+		report["entry"] = entry["id"]
+	save_profile()
+	changed.emit()
+	return report
 
 
 ## Story chapter `n` was finished: the next one opens in the chapter list.

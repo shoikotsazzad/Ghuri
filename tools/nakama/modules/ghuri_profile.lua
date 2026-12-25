@@ -71,7 +71,7 @@ local function new_progress()
     xp = 0, matches = 0, wins = 0, losses = 0, draws = 0, cuts = 0,
     best_survival = 0, total_survival = 0,
     kite = T.kites[1].id, spool = T.spools[1].id,
-    history = {}, badges = {}, merged = {},
+    history = {}, badges = {}, missions = {}, merged = {},
   }
 end
 
@@ -229,7 +229,18 @@ local function add_carry(p, raw)
   local cuts = math.floor(clamp(raw.cuts, 0, n * top))
   local total_survival = clamp(raw.total_survival, 0, n * T.match.duration)
   local best = clamp(raw.best_survival, 0, math.min(T.match.duration, total_survival))
-  local xp = math.floor(clamp(raw.xp, 0, n * most_xp))
+  local claimed_missions = {}
+  if type(raw.missions) == "table" then
+    for _, m in ipairs(T.safety.missions) do
+      if has(raw.missions, m) and not has(p.missions, m) then
+        table.insert(claimed_missions, m)
+      end
+    end
+  end
+  local xp = math.floor(clamp(raw.xp, 0, n * most_xp + #claimed_missions * T.safety.xp_reward))
+  for _, m in ipairs(claimed_missions) do
+    table.insert(p.missions, m)
+  end
   p.xp = p.xp + xp
   p.matches = p.matches + n
   p.wins = p.wins + wins
@@ -244,6 +255,25 @@ local function add_carry(p, raw)
     survivor = has(claimed, "survivor") and best >= P.survivor_seconds,
   })
   return xp
+end
+
+-- A kite-safety mission done (kind "mission"): its XP the first time. Returns the status
+-- ("added", "repeat" or "refused") and the XP it gave.
+local function add_mission(p, raw)
+  local id = tostring(raw.mission or "")
+  local known = false
+  for _, m in ipairs(T.safety.missions) do
+    known = known or m == id
+  end
+  if not known then
+    return "refused", 0
+  end
+  if has(p.missions, id) then
+    return "repeat", 0
+  end
+  table.insert(p.missions, id)
+  p.xp = p.xp + T.safety.xp_reward
+  return "added", T.safety.xp_reward
 end
 
 -- Records an online match on a player's account, once per id (the match id). `e` as in
@@ -271,8 +301,9 @@ end
 nk.register_rpc(profile_get, "profile_get")
 
 -- Payload: {entries = [...], kite, spool}; an entry is a match {id, outcome ("win", "draw",
--- "loss", "none"), cuts, against, survival, early_snaps, spool} or a carry {id, kind = "carry",
--- xp, matches, wins, losses, draws, cuts, best_survival, total_survival, badges}. Returns
+-- "loss", "none"), cuts, against, survival, early_snaps, spool}, a carry {id, kind = "carry",
+-- xp, matches, wins, losses, draws, cuts, best_survival, total_survival, badges, missions} or a
+-- safety mission {id, kind = "mission", mission}. Returns
 -- {profile, results = [{id, status, xp}]}, status "added", "carried", "repeat" or "refused".
 local function profile_merge(context, payload)
   local ok, args = pcall(nk.json_decode, payload ~= "" and payload or "{}")
@@ -293,6 +324,9 @@ local function profile_merge(context, payload)
       elseif raw.kind == "carry" then
         r.status = "carried"
         r.xp = add_carry(p, raw)
+        remember(p, id)
+      elseif raw.kind == "mission" then
+        r.status, r.xp = add_mission(p, raw)
         remember(p, id)
       else
         local e = checked(raw)

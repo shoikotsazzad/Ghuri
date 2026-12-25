@@ -50,13 +50,16 @@ func _process(_delta: float) -> void:
 	_band.pivot_offset = Vector2(0.0, _band.size.y * 0.5)
 
 
-## Show a card: `kind` "title" (a chapter starts), "complete" (it's done) or "end".
+## Show a card: `kind` "title" (a chapter starts), "complete" (it's done), "end" or "mission"
+## (a safety mission starts).
 func show_card(kind: String, number: int, title: String, text: String) -> void:
 	match kind:
 		"title":
 			_number.text = "CHAPTER %d" % number
 		"complete":
 			_number.text = "CHAPTER %d COMPLETE" % number
+		"mission":
+			_number.text = "SAFETY MISSION"
 		_:
 			_number.text = "THE END"
 	_title.text = title

@@ -112,7 +112,7 @@ func _ready() -> void:
 	Festivals.dress(location, Game.selected_location)
 	add_child(Ambience.new())
 	if location.wind_settings:
-		wind.apply_settings(location.wind_settings)
+		wind.apply_settings(_wind_for(location.wind_settings))
 	weather = Weather.new()
 	add_child(weather)
 	weather.setup(location, Game.selected_location, wind, Weather.pick(not uses_weather()), uses_weather())
@@ -158,6 +158,12 @@ func _ready() -> void:
 ## only, or neither.
 func _take_prep() -> Game.Prep:
 	return Game.take_prep()
+
+
+## The wind this match flies on, from the location's own (a safety mission turns it toward
+## its hazard).
+func _wind_for(base: WindSettings) -> WindSettings:
+	return base
 
 
 ## Where the flyers stand: the player at the location's player spot, the rival at its rival
@@ -231,7 +237,7 @@ func waiting_text() -> String:
 ## matches always fly in clear weather on the location's own wind (online, both PCs must share
 ## one wind).
 func uses_weather() -> bool:
-	return not is_story() and not is_online()
+	return not is_story() and not is_online() and not is_mission()
 
 
 ## Whether this flyer chases their kite when it is cut (instead of a new kite after the
@@ -263,6 +269,12 @@ func best_recovery(flyer: Flyer) -> float:
 ## True for the story (StoryMatch): its director runs the steps, there is no clock and no
 ## score to win.
 func is_story() -> bool:
+	return false
+
+
+## True for a kite-safety mission (SafetyMatch): one flyer, no rival, no clock or score; the
+## mission's rule ends it.
+func is_mission() -> bool:
 	return false
 
 

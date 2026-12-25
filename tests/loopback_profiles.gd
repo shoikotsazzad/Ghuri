@@ -10,6 +10,7 @@ const MERGED_KEEP := 200
 const KITES: KiteCatalog = preload("res://tuning/kites.tres")
 const SPOOLS: SpoolCatalog = preload("res://tuning/spools.tres")
 const PROG: ProgressionSettings = preload("res://tuning/progression.tres")
+const SAFETY: SafetySettings = preload("res://tuning/safety.tres")
 const BADGE_IDS := ["first_win", "first_cut", "hat_trick", "survivor", "regular", "collector"]
 
 var match_settings: MatchSettings = preload("res://tuning/match.tres")
@@ -51,7 +52,7 @@ func call_rpc(user_id: String, rpc_name: String, payload: Dictionary) -> Diction
 func new_progress() -> Dictionary:
 	return {"xp": 0, "matches": 0, "wins": 0, "losses": 0, "draws": 0, "cuts": 0,
 		"best_survival": 0.0, "total_survival": 0.0, "kite": KITES.kites[0].id, "spool": SPOOLS.spools[0].id,
-		"history": [], "badges": [], "merged": []}
+		"history": [], "badges": [], "missions": [], "merged": []}
 
 
 func read(user_id: String) -> Dictionary:
@@ -184,7 +185,14 @@ func _add_carry(p: Dictionary, raw: Dictionary) -> int:
 	var cuts := floori(clampf(_num(raw.get("cuts")), 0, n * top))
 	var total_survival := clampf(_num(raw.get("total_survival")), 0.0, n * match_settings.duration)
 	var best := clampf(_num(raw.get("best_survival")), 0.0, minf(match_settings.duration, total_survival))
-	var xp := floori(clampf(_num(raw.get("xp")), 0, n * most_xp))
+	var claimed_missions: Array[String] = []
+	var raw_missions: Array = raw["missions"] if raw.get("missions") is Array else []
+	for m in SAFETY.missions:
+		if raw_missions.has(m.id) and not (p["missions"] as Array).has(m.id):
+			claimed_missions.append(m.id)
+	var xp := floori(clampf(_num(raw.get("xp")), 0, n * most_xp + claimed_missions.size() * SAFETY.xp_reward))
+	for m in claimed_missions:
+		(p["missions"] as Array).append(m)
 	p["xp"] = int(p["xp"]) + xp
 	p["matches"] = int(p["matches"]) + n
 	p["wins"] = int(p["wins"]) + wins
@@ -223,6 +231,18 @@ func merge(user_id: String, args: Dictionary) -> Dictionary:
 		elif String(raw.get("kind", "")) == "carry":
 			r["status"] = "carried"
 			r["xp"] = _add_carry(p, raw)
+			_remember(p, id)
+		elif String(raw.get("kind", "")) == "mission":
+			var mission := String(raw.get("mission", ""))
+			if SAFETY.find(mission) == null:
+				r["status"] = "refused"
+			elif (p["missions"] as Array).has(mission):
+				r["status"] = "repeat"
+			else:
+				(p["missions"] as Array).append(mission)
+				p["xp"] = int(p["xp"]) + SAFETY.xp_reward
+				r["status"] = "added"
+				r["xp"] = SAFETY.xp_reward
 			_remember(p, id)
 		else:
 			var e := _checked(raw)

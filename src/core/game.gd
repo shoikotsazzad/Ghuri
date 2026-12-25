@@ -19,7 +19,7 @@ extends Node
 ##                              (--spool2=ID: player 2's spool)
 ##   --hide-hud                 dev: no HUD (clean screenshots)
 ##   --face=happy|focused|sad|none  dev: every character wears this expression (close-ups)
-##   --menu-panel=start|mode|two|profile|settings|story  dev: open this main-menu panel at once
+##   --menu-panel=start|mode|two|profile|settings|story|safety  dev: open this main-menu panel at once
 ##                              (mode: single or two players; two: where two players fly)
 ##   --pause-at=SECONDS         dev: open the pause menu at this time (screenshots)
 ##   --dev-xp=N                 dev: pretend the profile has N XP (nothing is saved)
@@ -37,6 +37,8 @@ extends Node
 ##                              it on the local server the first time). Nothing is saved
 ##   --online-demo              dev: the online screen with sample friends and an invite, no server
 ##   --online-view=login|waiting  dev: open the online screen on this view (screenshots)
+##   --safety-mission=ID        the safety mission flown by src/match/safety_match.tscn run from
+##                              the editor or a test (an id from tuning/safety.tres)
 ##   --story-chapter=N          the story match (src/match/story_match.tscn run from the editor
 ##                              or a test) starts at chapter N
 
@@ -51,6 +53,8 @@ const ONLINE_MENU_SCENE := "res://src/ui/online/online_menu.tscn"
 const ONLINE_MATCH_SCENE := "res://src/match/online_match.tscn"
 ## The story: five chapters on the rooftop, one real step each.
 const STORY_MATCH_SCENE := "res://src/match/story_match.tscn"
+## A kite-safety mission (the Safety tab next to the story).
+const SAFETY_MATCH_SCENE := "res://src/match/safety_match.tscn"
 const KITES: KiteCatalog = preload("res://tuning/kites.tres")
 const LOCATIONS := {
 	"rooftop": {"name": "Rooftop", "title": "Town Rooftop", "scene": "res://src/world/locations/rooftop_town.tscn"},
@@ -73,8 +77,10 @@ var kite_select_festival := false
 ## The story chapter to play (1 = the first). The story match starts here and moves it on as
 ## chapters finish, so a restart replays the chapter you're on.
 var story_chapter := 1
-## The panel the main menu opens with when it loads ("story": the chapter list); taken by the
-## menu.
+## The safety mission to fly (an id from tuning/safety.tres).
+var safety_mission := ""
+## The panel the main menu opens with when it loads ("story": the chapter list, "safety": the
+## safety missions); taken by the menu.
 var menu_panel := ""
 var flags: Dictionary = {}
 ## Handling lost in the next match after a nosedive crash, by flyer node name (fraction).
@@ -141,6 +147,8 @@ func _parse_args() -> void:
 	if flags.has("location") and LOCATIONS.has(flags["location"]):
 		selected_location = flags["location"]
 	autopilot = flags.has("autopilot")
+	if flags.has("safety-mission"):
+		safety_mission = String(flags["safety-mission"])
 	if flags.has("story-chapter"):
 		story_chapter = maxi(String(flags["story-chapter"]).to_int(), 1)
 	if flags.has("screenshot"):
@@ -324,6 +332,19 @@ func start_story(chapter: int) -> void:
 ## The main menu with the story's chapter list open.
 func open_story() -> void:
 	menu_panel = "story"
+	_change_scene(MENU_SCENE)
+
+
+## A kite-safety mission (its location comes from the mission).
+func start_safety(mission_id: String) -> void:
+	safety_mission = mission_id
+	next_prep = Prep.NONE
+	_change_scene(SAFETY_MATCH_SCENE)
+
+
+## The main menu with the safety missions open (the Safety tab of the story panel).
+func open_safety() -> void:
+	menu_panel = "safety"
 	_change_scene(MENU_SCENE)
 
 

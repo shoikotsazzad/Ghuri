@@ -53,6 +53,8 @@ var nosedive_penalty := 0.0
 ## The kite workshop build ({"frame", "paper", "tail"}; see WorkshopCatalog), put on whichever
 ## kite this player flies. Kept on this PC only, under the "workshop" key.
 var workshop: Dictionary = WorkshopCatalog.STANDARD.duplicate()
+## Kite-safety missions done (by id): each gives its XP once.
+var missions: Dictionary = {}
 
 
 func _init(player_label := "Player 1") -> void:
@@ -214,11 +216,29 @@ func record(outcome: Outcome, my_cuts: int, against: int, survival: float, early
 	return report
 
 
+## A safety mission done: `reward` XP the first time (none again). Returns {"total", "old_xp",
+## "new_xp", "old_level", "new_level", "unlocked", "badges", "repeat"}. `apply` false only
+## works it out.
+func complete_mission(mission_id: String, reward: int, apply := true) -> Dictionary:
+	var repeat := missions.has(mission_id)
+	var gain := 0 if repeat else maxi(reward, 0)
+	var old_xp := xp
+	var no_badges: Array[Dictionary] = []
+	var report := {"total": gain, "old_xp": old_xp, "new_xp": old_xp + gain, "old_level": level(),
+		"new_level": PROGRESSION.level_for_xp(old_xp + gain), "unlocked": unlocks_between(old_xp, old_xp + gain),
+		"badges": no_badges, "repeat": repeat}
+	if apply and not repeat:
+		xp += gain
+		missions[mission_id] = true
+	return report
+
+
 ## This player's totals, for an online account that takes over the matches played on this
 ## PC before there was one (a "carry" entry, sent once).
 func carry_totals() -> Dictionary:
 	return {"xp": xp, "matches": matches, "wins": wins, "losses": losses, "draws": draws, "cuts": cuts,
-		"best_survival": best_survival, "total_survival": total_survival, "badges": badges.keys()}
+		"best_survival": best_survival, "total_survival": total_survival, "badges": badges.keys(),
+		"missions": missions.keys()}
 
 
 ## Adds totals carried from another record (carry_totals()) as the server does: the counts add
@@ -236,6 +256,10 @@ func add_totals(c: Dictionary) -> void:
 	if b is Array:
 		for id in b:
 			badges[String(id)] = true
+	var m: Variant = c.get("missions", [])
+	if m is Array:
+		for id in m:
+			missions[String(id)] = true
 
 
 ## Takes over the progress kept on the online account (the server's profile/progress): XP,
@@ -267,6 +291,11 @@ func apply_account(d: Dictionary) -> void:
 	if b is Array:
 		for id: Variant in b:
 			badges[String(id)] = true
+	missions.clear()
+	var m: Variant = d.get("missions", [])
+	if m is Array:
+		for id: Variant in m:
+			missions[String(id)] = true
 	_mark_unlocked_seen(false)
 
 
@@ -286,6 +315,7 @@ func reset() -> void:
 	seen.clear()
 	nosedive_penalty = 0.0
 	workshop = WorkshopCatalog.STANDARD.duplicate()
+	missions.clear()
 	_mark_unlocked_seen()
 
 
@@ -305,6 +335,7 @@ func save_to(cfg: ConfigFile, section: String) -> void:
 	cfg.set_value(section, "seen", seen.keys())
 	cfg.set_value(section, "nosedive_penalty", nosedive_penalty)
 	cfg.set_value(section, "workshop", workshop)
+	cfg.set_value(section, "missions", missions.keys())
 
 
 func load_from(cfg: ConfigFile, section: String) -> void:
@@ -334,6 +365,11 @@ func load_from(cfg: ConfigFile, section: String) -> void:
 	workshop = w.duplicate() if w is Dictionary else WorkshopCatalog.STANDARD.duplicate()
 	for key in WorkshopCatalog.STANDARD:
 		workshop[key] = String(workshop.get(key, ""))
+	missions.clear()
+	var m: Variant = cfg.get_value(section, "missions", [])
+	if m is Array:
+		for id: Variant in m:
+			missions[String(id)] = true
 
 
 ## Everything free from the start counts as seen (only real unlocks get a "NEW" tag). With

@@ -32,7 +32,8 @@ decision 11).
 
 ## Sprint 10
 
-- [ ] Kite-safety missions (Safety tab, four missions, 25 XP in tuning, saved progress)
+- [x] Kite-safety missions (Safety tab, four missions, 25 XP in tuning, saved progress): safety
+  test 41/41
 - [ ] Rooftop social features (six neighbours, two field spectators, cheer/tease/loss pools of 12+,
   no repeats, 8 s gap)
 - [ ] Final pass: English-only scan

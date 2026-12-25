@@ -1891,6 +1891,14 @@ def anims():
              neck=[("F", 8)], head=[("F", 26)], loc=(0, 0, -0.01))
     sad1 = P(upper_arm=[("F", 6), ("A", -40)], forearm=[("F", 10)], spine=[("F", 9), ("A", 2)], chest=[("F", 11)],
              neck=[("F", 8)], head=[("F", 30), ("T", 6)], loc=(0, 0, -0.014))
+    # Teasing: points up at the kite with the right hand, the left on the belly, laughing.
+    tease0 = P(upper_arm_R=[("F", 92), ("A", -66)], forearm_R=[("F", 8)],
+               upper_arm_L=[("F", 22), ("A", -32)], forearm_L=[("F", 96)], hand_L=[("F", -8)],
+               spine=[("F", -9)], head=[("F", -16)], thigh_R=[("F", 5)], loc=(0, 0, 0))
+    tease1 = P(upper_arm_R=[("F", 98), ("A", -64)], forearm_R=[("F", 12)],
+               upper_arm_L=[("F", 24), ("A", -32)], forearm_L=[("F", 100)], hand_L=[("F", -8)],
+               spine=[("F", 5)], chest=[("F", 7)], head=[("F", 6)], thigh_R=[("F", 5)], shin=[("F", -8)],
+               loc=(0, 0, -0.025))
     return {
         # name: (keys [(frame, pose)], loop)
         "idle": ([(0, idle0), (30, idle1), (60, idle0)], True),
@@ -1903,6 +1911,7 @@ def anims():
         "launch": ([(0, kite0), (6, launch1), (12, launch2), (24, launch3)], False),
         "cheer": ([(0, cheer0), (8, cheer1), (15, cheer0), (22, cheer2), (30, cheer0)], True),
         "sad": ([(0, sad0), (45, sad1), (90, sad0)], True),
+        "tease": ([(0, tease0), (7, tease1), (14, tease0), (21, tease1), (28, tease0)], True),
     }
 
 
@@ -1965,7 +1974,7 @@ def preview(name, arm, body, out_dir):
     h = max(v.co.z for v in body.data.vertices)
     os.makedirs(out_dir, exist_ok=True)
     poses = [("rest", None, 0), ("idle", "idle", 0), ("walk", "walk", 0), ("hold_line", "hold_line", 0),
-             ("pull", "pull", 12), ("cheer", "cheer", 8), ("sad", "sad", 45), ("hold_high", "hold_high", 0)]
+             ("pull", "pull", 12), ("cheer", "cheer", 8), ("sad", "sad", 45), ("hold_high", "hold_high", 0), ("tease", "tease", 7)]
     for label, act, frame in poses:
         arm.animation_data.action = bpy.data.actions[act] if act else None
         if not act:

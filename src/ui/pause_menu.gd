@@ -5,7 +5,8 @@ extends CanvasLayer
 ## Online the world can't stop (the friend flies on): the menu opens over the live match with
 ## Resume, Leave Match and Quit, and your hands come off the line while it is open.
 ## In the story it offers Restart Chapter and Chapters (the chapter list), and closing it over
-## a story line leaves the world paused until the line is read.
+## a story line leaves the world paused until the line is read. In a safety mission: Retry
+## Mission and Missions.
 ## Menu code only: it finds the match it belongs to, only reads it (and tells it the menu is
 ## open or shut), and pauses the tree.
 ## After the result it stays shut (the result screen has its own buttons).
@@ -34,6 +35,9 @@ func _ready() -> void:
 	if game and game.is_story():
 		(%RestartButton as Button).text = "Restart Chapter"
 		(%KiteButton as Button).text = "Chapters"
+	if game and game.is_mission():
+		(%RestartButton as Button).text = "Retry Mission"
+		(%KiteButton as Button).text = "Missions"
 	if game and game.is_online():
 		%RestartButton.visible = false
 		%KiteButton.visible = false
@@ -62,6 +66,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _change_kite() -> void:
 	if game and game.is_story():
 		Game.open_story()
+	elif game and game.is_mission():
+		Game.open_safety()
 	elif game and game.is_two_player():
 		Game.open_local_setup()
 	else:

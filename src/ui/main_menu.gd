@@ -17,7 +17,7 @@ var _from_mode := false
 
 func _ready() -> void:
 	_start.pressed.connect(_open_mode)
-	%StoryButton.pressed.connect(_open_story)
+	%StoryButton.pressed.connect(_open_story.bind("story"))
 	(%StoryPanel as StoryPanel).back_pressed.connect(_back)
 	%TwoPlayerButton.pressed.connect(_open_locations.bind(true, false))
 	%SingleCard.pressed.connect(_open_locations.bind(false, true))
@@ -66,6 +66,8 @@ func _ready() -> void:
 	match panel:
 		"story":
 			_open_story()
+		"safety":
+			_open_story("safety")
 		"start":
 			_open_locations(false, false)
 		"mode":
@@ -99,9 +101,10 @@ func _refresh() -> void:
 	%OnlinePreviewTwo.kite = kites[(kites.find(k) + 1) % kites.size()] if not kites.is_empty() else k
 
 
-## The story's chapter list (focus on the next chapter to play).
-func _open_story() -> void:
+## The story's chapter list (focus on the next chapter to play), or its Safety tab.
+func _open_story(tab := "story") -> void:
 	var panel := %StoryPanel as StoryPanel
+	panel.show_tab(tab)
 	panel.refresh()
 	_open(%StoryCenter, panel.focus_target())
 
