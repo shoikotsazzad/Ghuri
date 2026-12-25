@@ -16,6 +16,9 @@ const MODELS := {
 	"uncle": "res://assets/characters/uncle.gltf",
 }
 
+## People far off step their animation this many times a second (CharacterModel.anim_rate).
+const FAR_ANIM_RATE := 20.0
+
 ## Walking speed, m/s.
 var walk_speed := 1.1
 ## How quickly it turns to face its way, per second.
@@ -39,6 +42,10 @@ static func make(who: String, far := false) -> Npc:
 	model.role = CharacterModel.Role.SPECTATOR
 	model.hands = not far
 	model.reacts_to_cuts = not far
+	if far:
+		model.casts_shadow = false
+		model.anim_rate = FAR_ANIM_RATE
+		model.still_when_idle = true
 	model.model = load(MODELS.get(who, MODELS["helper_boy"])) as PackedScene
 	npc.body = model
 	npc.add_child(model)
@@ -49,6 +56,14 @@ static func make(who: String, far := false) -> Npc:
 	shadow.spread = 0.55
 	shadow.position.y = 0.035
 	npc.add_child(shadow)
+	if far:
+		# Off screen, a far person stands still (no animation or face to step).
+		var seen := VisibleOnScreenNotifier3D.new()
+		seen.name = "OnScreen"
+		seen.aabb = AABB(Vector3(-0.6, 0.0, -0.6), Vector3(1.2, 2.0, 1.2))
+		seen.screen_entered.connect(func() -> void: model.process_mode = Node.PROCESS_MODE_INHERIT)
+		seen.screen_exited.connect(func() -> void: model.process_mode = Node.PROCESS_MODE_DISABLED)
+		npc.add_child(seen)
 	return npc
 
 

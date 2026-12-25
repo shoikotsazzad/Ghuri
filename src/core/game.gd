@@ -29,7 +29,9 @@ extends Node
 ##                              the spot and the gear check (=gear: the gear check only)
 ##   --dev-press=pull@12,p2_pull@12.5  dev: press (and let go of) input actions at these times
 ##   --frame-stats=T0-T1        dev: vsync off, and print the frame times between T0 and T1 s
+##   --frame-log=MS             dev: with --frame-stats, also print each frame slower than MS
 ##                              (mean, 95th and 99th percentile, worst)
+##   --no-neighbours            dev: nobody on the other roofs (frame time without them)
 ##   --weather=clear|cloudy     dev: this weather (otherwise drawn per match, tuning/weather.tres)
 ##                              (seconds since start), as real input events: drives menus and
 ##                              the gear check for screenshots and tests
@@ -192,6 +194,8 @@ func _frame_stats() -> void:
 	var now := Time.get_ticks_usec()
 	if _clock >= _stats_from and _last_frame_usec > 0:
 		_frame_ms.append((now - _last_frame_usec) / 1000.0)
+		if flags.has("frame-log") and _frame_ms[-1] > String(flags["frame-log"]).to_float():
+			print("[Game] slow frame %.1f ms at %.2f s" % [_frame_ms[-1], _clock])
 		_stats_sums[0] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		_stats_sums[1] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 		_stats_sums[2] += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)

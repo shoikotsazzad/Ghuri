@@ -71,6 +71,8 @@ func _ready() -> void:
 			await test_faces()
 		"safety":
 			await test_safety()
+		"social":
+			await test_social()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -4195,3 +4197,157 @@ func _safety_save(safety: SafetySettings) -> void:
 	_check(Profile.player(0).xp == 25 and Profile.mission_done("safe_landing"), "safety: a queued mission is played on top of the account's progress")
 	Profile.queue.clear()
 	Profile.account_id = ""
+
+
+# ---------------------------------------------------------------- rooftop social
+
+func test_social() -> void:
+	var social := load("res://tuning/social.tres") as SocialSettings
+	# The pools: 12 or more short English lines each, none twice, the brief's examples in.
+	var pools_ok := true
+	var sizes: Array[String] = []
+	for pool: PackedStringArray in [social.cheer_lines, social.tease_lines, social.loss_lines]:
+		var seen := {}
+		pools_ok = pools_ok and pool.size() >= 12
+		for line in pool:
+			pools_ok = pools_ok and line.length() <= 40 and not seen.has(line)
+			seen[line] = true
+			for i in line.length():
+				pools_ok = pools_ok and line.unicode_at(i) < 128
+		sizes.append(str(pool.size()))
+	_check(pools_ok, "social: cheer, tease and loss pools of 12+ short English lines each (%s)" % ", ".join(sizes))
+	var all := social.cheer_lines + social.tease_lines + social.loss_lines
+	_check("Clean cut!" in all and "Gone with the wind!" in all and "Oho, that was close!" in all
+		and "Your kite is in trouble now." in all, "social: the brief's example lines are in the pools")
+	# No line again until the whole pool has been said, and never twice in a row.
+	var bag := LineBag.new(social.cheer_lines, 7)
+	var said: Array[String] = []
+	for i in social.cheer_lines.size() * 3:
+		said.append(bag.next())
+	var rounds_ok := true
+	var n := social.cheer_lines.size()
+	for r in 3:
+		var one := {}
+		for i in n:
+			one[said[r * n + i]] = true
+		rounds_ok = rounds_ok and one.size() == n
+	for i in said.size() - 1:
+		rounds_ok = rounds_ok and said[i] != said[i + 1]
+	_check(rounds_ok, "social: no line repeats until its pool is used up (three rounds of %d)" % n)
+	await _social_rooftop(social)
+	await _social_field(social)
+	# Not in the story or a safety mission (they bring their own people).
+	Game.story_chapter = 4
+	var story := (load("res://src/match/story_match.tscn") as PackedScene).instantiate() as StoryMatch
+	add_child(story)
+	await _frames(2)
+	var story_none := story.neighbourhood == null
+	get_tree().paused = false
+	story.queue_free()
+	await _frames(2)
+	var mission := await _new_mission("clear_roof", true)
+	_check(story_none and mission.neighbourhood == null, "social: no neighbours in the story or the safety missions")
+	await _end_mission(mission)
+
+
+## A social match, seen from the match's own camera (the neighbours stand where it looks).
+func _social_match(location: String) -> Match:
+	var m := await _new_match(location, Game.Prep.NONE)
+	await _frames(30)
+	return m
+
+
+func _social_rooftop(social: SocialSettings) -> void:
+	print("-- social: the rooftop neighbours")
+	var m := await _social_match("rooftop")
+	var hood := m.neighbourhood
+	if hood == null:
+		_fail("social: the rooftop match has neighbours")
+		return
+	var people: Array[Npc] = hood.people
+	var off_roof := true
+	var standing := true
+	var space := m.get_world_3d().direct_space_state
+	for p: Npc in people:
+		var pos := p.global_position
+		off_roof = off_roof and not (absf(pos.x) < 7.5 and absf(pos.z) < 7.5)
+		var ray := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.5, pos + Vector3.DOWN * 0.5)
+		var hit := space.intersect_ray(ray)
+		standing = standing and not hit.is_empty() and absf((hit["position"] as Vector3).y - pos.y) < 0.1
+	_check(people.size() == social.max_people and off_roof and standing,
+		"social: %d neighbours stand on the roofs round the player's" % people.size())
+	_check(hood.teasers.size() > 0 and hood.teasers.size() < people.size(), "social: some neighbours tease (%d of %d)" % [hood.teasers.size(), people.size()])
+	var shown := 0
+	for p: Npc in people:
+		shown += 1 if hood.bubbles.on_screen(p) else 0
+		if Game.flags.has("verbose"):
+			print("    %s at %s: %s" % [p.name, p.global_position, "in sight" if hood.bubbles.on_screen(p) else "hidden"])
+	_check(shown >= 4, "social: neighbours are in sight of the match camera, not behind walls (%d of %d)" % [shown, people.size()])
+	await _frames(60)
+	var still := 0
+	for p: Npc in people:
+		still += 1 if p.body.is_still() else 0
+	var headless := DisplayServer.get_name() == "headless"
+	_check(still == people.size() or (headless and still == 0),
+		"social: idle neighbours stand as baked poses (cheap to draw): %d of %d%s" % [still, people.size(),
+		" (headless: no renderer to bake with, they stay skinned)" if headless else ""])
+	# The player cuts: everyone cheers, one says a cheer line.
+	m.scored.emit(m.player, m.rival)
+	await _frames(int((social.reaction_stagger + 0.1) * 60.0))
+	var cheering := 0
+	for p: Npc in people:
+		cheering += 1 if p.body.mood() == "cheer" else 0
+	var texts := hood.bubbles.texts()
+	var showing := 0
+	for p: Npc in people:
+		var pose := p.body.still_pose()
+		showing += 1 if p.body.current_animation() == "cheer" and (pose == "" or pose.begins_with("cheer")) else 0
+	_check(showing == people.size(), "social: they show the cheer (baked poses, or skinned when headless): %d" % showing)
+	_check(cheering == people.size() and texts.size() == 1 and texts[0] in social.cheer_lines,
+		"social: the player's cut: everyone cheers and one says \"%s\"" % (texts[0] if texts.size() > 0 else ""))
+	# Another moment straight away: they react, but no second bubble within the gap.
+	m.scored.emit(m.rival, m.player)
+	await _frames(int((social.reaction_stagger + 0.1) * 60.0))
+	var teasing := 0
+	var sulking := 0
+	for p: Npc in people:
+		teasing += 1 if p.body.mood() == "tease" else 0
+		sulking += 1 if p.body.mood() == "sad" else 0
+	_check(teasing == hood.teasers.size() and sulking == people.size() - teasing and hood.since_bubble < social.bubble_gap
+		and hood.bubbles.texts().size() <= 1 and (hood.bubbles.texts().is_empty() or hood.bubbles.texts()[0] in social.cheer_lines),
+		"social: the player loses a kite: %d tease, %d sulk; no new bubble inside %.0f s" % [teasing, sulking, social.bubble_gap])
+	# After the gap, a loss brings a tease or a kind line.
+	await _frames(int(social.bubble_gap * 60.0) + 5)
+	m.scored.emit(m.rival, m.player)
+	await _frames(3)
+	texts = hood.bubbles.texts()
+	_check(texts.size() == 1 and (texts[0] in social.tease_lines or texts[0] in social.loss_lines),
+		"social: %.0f s later a loss gets its line: \"%s\"" % [social.bubble_gap, texts[0] if texts.size() > 0 else ""])
+	m.queue_free()
+	await _frames(2)
+
+
+func _social_field(social: SocialSettings) -> void:
+	print("-- social: the field's spectators")
+	var m := await _social_match("field")
+	var hood := m.neighbourhood
+	_check(hood != null and hood.people.size() == 2 and hood.teasers.is_empty(), "social: two spectators in the field, and they never tease")
+	var lines_ok := true
+	var moods_ok := true
+	var said := 0
+	for i in 3:
+		hood.since_bubble = INF
+		m.scored.emit(m.rival, m.player)
+		await _frames(int((social.reaction_stagger + 0.1) * 60.0))
+		for t in hood.bubbles.texts():
+			lines_ok = lines_ok and t in social.loss_lines
+			said += 1
+		for p in hood.people:
+			moods_ok = moods_ok and p.body.mood() == "sad"
+	m.scored.emit(m.player, m.rival)
+	await _frames(int((social.reaction_stagger + 0.1) * 60.0))
+	for p in hood.people:
+		moods_ok = moods_ok and p.body.mood() == "cheer"
+	_check(lines_ok and moods_ok and said > 0, "social: field spectators sulk with kind lines at a loss and cheer a win")
+	m.queue_free()
+	await _frames(2)

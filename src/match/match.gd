@@ -97,6 +97,8 @@ var recoveries: Dictionary = {}
 var longest_flight: Dictionary = {}
 ## Flyer -> how long their kite has been up without a break in the fight, s.
 var _flight_run: Dictionary = {}
+## The neighbours on the roofs round (or the field's spectators), or null (Neighbourhood).
+var neighbourhood: Neighbourhood
 
 
 func _ready() -> void:
@@ -116,6 +118,10 @@ func _ready() -> void:
 	weather = Weather.new()
 	add_child(weather)
 	weather.setup(location, Game.selected_location, wind, Weather.pick(not uses_weather()), uses_weather())
+	if has_neighbours():
+		neighbourhood = Neighbourhood.new()
+		neighbourhood.name = "Neighbourhood"
+		add_child(neighbourhood)
 	_place_flyers()
 	for f: Flyer in [player, rival]:
 		f.face_downwind()
@@ -131,6 +137,8 @@ func _ready() -> void:
 	player.keep_helper_clear_of(rival.global_position)
 	rival.keep_helper_clear_of(player.global_position)
 	_setup_pilots()
+	if neighbourhood:
+		neighbourhood.setup(self, location)
 	if Game.flags.has("dev-input"):
 		player.add_child(DevInput.new())  # dev: hold actions at set times (screenshots)
 	player.kite_crashed.connect(_on_kite_crashed)
@@ -270,6 +278,13 @@ func best_recovery(flyer: Flyer) -> float:
 ## score to win.
 func is_story() -> bool:
 	return false
+
+
+## Whether people stand round the fight and react to it (the neighbours on the roofs, the
+## field's spectators): not in the story (it has its own uncle) or a safety mission (it brings
+## its own people).
+func has_neighbours() -> bool:
+	return not is_story() and not is_mission() and not Game.flags.has("no-neighbours")
 
 
 ## True for a kite-safety mission (SafetyMatch): one flyer, no rival, no clock or score; the

@@ -34,8 +34,8 @@ decision 11).
 
 - [x] Kite-safety missions (Safety tab, four missions, 25 XP in tuning, saved progress): safety
   test 41/41
-- [ ] Rooftop social features (six neighbours, two field spectators, cheer/tease/loss pools of 12+,
-  no repeats, 8 s gap)
+- [x] Rooftop social features (six neighbours, two field spectators, cheer/tease/loss pools of 12+,
+  no repeats, 8 s gap): social test 14/14, full suite passing, seen in game on both locations
 - [ ] Final pass: English-only scan
 - [ ] Final pass: fonts (display font for titles, Roboto for body and HUD, unused fonts removed)
 - [ ] Final pass: docs/credits.md complete and tools/check_credits script

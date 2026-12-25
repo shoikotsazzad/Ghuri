@@ -294,3 +294,51 @@ Choices made without asking, with the reason for each. Newest at the bottom.
 60. **A "tease" animation for the rig** (point and laugh, the left hand on the belly), built by
     `make_characters.py` for all four models, for the rooftop neighbours next. And an
     `outfit_tint` on CharacterModel, so the same model can come up the stairs in other colours.
+
+## Sprint 10: rooftop social features
+
+61. **Six neighbours stand where the fight camera looks.** They are on four roofs downwind of the
+    player's, 30-55 m away (`Social/People` markers in `rooftop_town.tscn`): two on the low
+    block straight ahead, two on the block to the left, one on the tall block behind them and
+    one on the block to the right. The first placement (round the player's roof, some lower and
+    some behind) was checked from the real camera: five of six were hidden by parapets or behind
+    the camera, so they were moved to roofs a probe found in sight. Each marker says the model
+    (the four existing rigs), an outfit tint and whether that person teases. No new models or
+    props.
+62. **The field has two spectators** (the uncle and the helper boy, tinted) on the grass ahead of
+    the flyers, off the landing spots. They never tease: the field crowd is the player's
+    village. They cheer a cut or a win and look sad at a loss, with kind lines.
+63. **Who teases:** two of the six rooftop neighbours (the rival kid's rig, in other colours) are
+    the rival's friends. When the player loses a kite (a cut, or a crash during the fight) or the
+    match, they point and laugh and the others sulk; the bubble is a tease line half the time
+    (from a teaser) and a loss line otherwise. A teaser also taunts once per hook ("Your kite is
+    in trouble now.") when the lines are crossed and the player's line health is under 45%
+    (`trouble_health`).
+64. **The line pools** (`tuning/social.tres`): 16 cheer, 14 tease, 14 loss lines, all short
+    English, with the brief's examples word for word. Each pool is a shuffle bag (`LineBag`):
+    no line comes again until the whole pool has been used, and a new round never starts with
+    the line that ended the last one. One bubble at a time across the whole crowd, and at least
+    8 s (`bubble_gap`) between bubbles; a reaction inside the gap is shown by the bodies only.
+65. **Bubbles are 2D, drawn over the 3D view** (a CanvasLayer under the HUD, the SpeechBubble
+    and SpeechLabel theme types: a cream panel with a tail, Roboto). A world-space label would
+    be unreadable at 30-55 m. The speaker is picked among people on screen and in sight: a ray
+    from the camera against the world, plus a segment test against the blocks that have no
+    collision (139 on the rooftop, which the ray can't see), so a bubble never points at a wall.
+    It stays inside the screen with its tail sliding to keep pointing at the speaker.
+    `--hide-hud` hides them.
+66. **Far people are cheap: a flipbook of baked poses.** Each neighbour has no hand IK, no cast
+    shadow (only the soft foot blob), an animation stepped at 20 Hz and no processing off
+    screen. Standing, it shows baked still poses instead of the skinned body: idle, the cheer's
+    crouch, jump and wide jump, the sulk, and the tease's point and laugh, flipped in the
+    animation's own order and timing. They are baked once per model file at the start (over
+    about 14 frames, the first person of each model hidden meanwhile) and shared by everyone
+    with that model. Only a walk brings the skinned body back. Measured on the rooftop (clear,
+    autopilot, 25-50 s, macOS OpenGL, 1600x900 at scale 2): without neighbours 16.6-16.9 ms
+    (p95 19.4 ms); six skinned ones 21.1 ms; still copies with skinned reactions 18.2-18.3 ms
+    (p95 25-30 ms, as everyone reacts at once after a cut); the flipbook 17.6 ms (p95 21.9 ms),
+    112 more draw calls. Headless runs have no renderer to bake with, so there they stay
+    skinned. The 140 ms worst frame shows up with and without neighbours (for the audit).
+67. **Where the neighbours are:** single player, local two-player and online matches (they side
+    with the player's roof: Player 1 in two-player, "you" online). Not in the story (its own
+    cast) or the safety missions (the crowd mission brings its own people). `--no-neighbours`
+    turns them off for frame-time comparisons.

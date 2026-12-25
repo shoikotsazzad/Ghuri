@@ -80,6 +80,7 @@ src/
                        in code (title, level ring, tier frame, segment bar, status chip...)
   story/               StoryMatch, StoryDirector (the five chapters), the story's text
   safety/              SafetyMatch (the kite-safety missions), PowerLines (the mission's wires)
+  social/              Neighbourhood (the neighbours and spectators), SpeechBubbles, LineBag
   ui/story/            Dialogue box, task plate, chapter card, the menu's chapter list
   ui/online/           The online screen: login, friends, invites, the waiting screen
   ui/safety/           SafetyUi: the mission card, task plate, warning and result card
@@ -236,6 +237,7 @@ final art, music.
 
 - Brief: `tools/prompts/main.txt`; queue in `docs/progress.md`; decisions 52 on.
 - **Kite-safety missions (done):** see Safety missions below.
+- **Rooftop social features (done):** see Neighbours below.
 
 ## Look (art direction)
 
@@ -803,6 +805,31 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   CharacterModel: `reacts_to_cuts`, `hands` (no IK for far people), `outfit_tint`, `react()`;
   a spectator on the move walks.
 
+## Neighbours
+
+- **Neighbourhood** (`src/social/neighbourhood.gd`, added by the Match when
+  `Match.has_neighbours()`: single player, local two-player and online; not the story or the
+  missions; `--no-neighbours` turns them off). Numbers and lines: `tuning/social.tres`
+  (`SocialSettings`).
+  - One far `Npc` per `Social/People` marker in the location (up to `max_people`); the marker's
+    metadata says `model`, `tint` and `teases`. Rooftop: six on the roofs downwind, where the
+    fight camera looks (two of them tease). Field: two spectators on the grass ahead, who never
+    tease.
+  - They turn to the player's kite (`face_every`). They cheer the player's cut and win; at the
+    player's lost kite (a cut, or a crash in the fight) or loss, teasers tease and the rest look
+    sad. A teaser taunts once a hook when the player's line is under `trouble_health`.
+  - **Lines:** cheer, tease and loss pools (12+ each), each a `LineBag` (no repeat until the pool
+    is used up). One bubble at a time, at least `bubble_gap` (8 s) apart, said by someone on
+    screen and in sight.
+- **SpeechBubbles** (`src/social/speech_bubbles.gd`): a CanvasLayer under the HUD; a cream bubble
+  (`SpeechBubble`, `SpeechLabel` theme types) over the speaker's head with its tail on them, kept
+  inside the screen; hidden when the speaker is off screen or out of sight (a ray against the
+  world, and the location's blocks with no collision), and with `--hide-hud`.
+- **Cost:** far people have no hand IK, no cast shadow, animation at 20 Hz and no processing off
+  screen. Standing, they show baked poses instead of the skinned body, a flipbook of each
+  reaction's key poses (`CharacterModel` `still_when_idle`, `STILL_POSES`: baked once per model
+  file at the start and shared; not headless). Six cost about 0.7 ms on the rooftop.
+
 ## Festivals
 
 - **Festivals** (`src/core/festivals.gd`, autoload): reads the date on this PC and checks it
@@ -1000,6 +1027,9 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=rooftop --autopilot --chase=bike --debug-cut-player=26
 # Helper launches for both flyers, and a short match (seconds) to reach the pack-up quickly
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --helper-launch --match-seconds=20
+# Frame times: --frame-stats=T0-T1 (vsync off), --frame-log=MS prints each slower frame,
+# --no-neighbours for a comparison
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=rooftop --autopilot --weather=clear --frame-stats=25-50 --frame-log=40
 # Dev screenshots: --screenshot=t1,t2 (seconds) --screenshot-dir=DIR --quit-at=T, and a fixed
 # camera in the player's frame: --camera=px,py,pz,tx,ty,tz[,fov] (x right, y up, -z downwind)
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=field --autopilot --camera=1.5,1.45,-2.3,0,1.0,0,42 --screenshot=14 --screenshot-dir=/tmp/shots --quit-at=14.5
@@ -1088,7 +1118,8 @@ tests/run_tests.sh cut     # one test (weather: wind numbers per state, gusts, d
                            # workshop: every build's balance, the physics, the save, the shop;
                            # rivalry: the Monday reset, AI areas, rankings, the screen;
                            # faces: shape keys, each face's own lines, the outline, the grin;
-                           # safety: each mission's rule, the XP once, the tab, the save)
+                           # safety: each mission's rule, the XP once, the tab, the save;
+                           # social: the pools, no repeats, the gap, who teases, in sight)
 # One test with options (--verbose, --seed=N, --ai-debug):
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . res://tests/test_runner.tscn --fixed-fps 60 -- --test=ai --verbose
 ```

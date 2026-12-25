@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="SocialSettings" format=3]
+
+[ext_resource type="Script" path="res://src/core/tuning/social_settings.gd" id="1_settings"]
+
+[resource]
+script = ExtResource("1_settings")
+cheer_lines = PackedStringArray("Clean cut!", "Gone with the wind!", "Oho, that was close!", "What a cut!", "That's our roof!", "Beautiful pull!", "Ha! Got him!", "Sharp string, sharp hands!", "That's how it's done!", "Look at it drift away!", "Nobody beats this roof!", "Straight through his line!", "Lovely, lovely!", "Kite fighter of the year!", "Again! Do it again!", "Bravo, champion!")
+tease_lines = PackedStringArray("Your kite is in trouble now.", "Ha! Go and buy a new kite!", "Was that your best kite?", "My little sister flies better!", "Bye-bye, kite!", "Better luck next time, hero!", "Need more glass on that string?", "Run, run! Go and chase it!", "That kite went home without you!", "Ooh, that must hurt!", "Who taught you to fly?", "Is your string made of cotton?", "The sky says no!", "Wave goodbye to it!")
+loss_lines = PackedStringArray("Oh no! So close!", "Bad luck. The next one is yours.", "Don't worry, launch again!", "That rival is sharp today.", "Head up! Keep flying!", "Ah, what a shame.", "Keep going, you'll get him.", "So unlucky!", "It happens to the best of us.", "Pull harder next time!", "Never mind, another kite!", "We're still with you!", "Ouch. Shake it off.", "Get it back up there!")

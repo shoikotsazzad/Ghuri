@@ -101,6 +101,7 @@ func _initialize() -> void:
 	_controls(t)
 	_hud(t)
 	_story(t)
+	_social(t)
 	_festival(t)
 	_widgets(t)
 	var err := ResourceSaver.save(t, OUT)
@@ -711,6 +712,23 @@ func _story(t: Theme) -> void:
 	_label(t, "ChapterNumber", bebas, SIZE.heading, GOLD_LIGHT, Color(SHADOW, 0.7), 3)
 	_label(t, "ChapterTitle", shrikhand, SIZE.display, CREAM, Color(SHADOW, 0.6), 5, 12)
 	_label(t, "ChapterLine", roboto_medium, SIZE.lead, Color(CREAM, 0.92), Color(SHADOW, 0.6), 2)
+
+
+## The neighbours' speech bubbles over the rooftops (SpeechBubbles): a cream bubble with a dark
+## edge and dark words, so it reads against the sky and the haze. The tail is drawn in code
+## in the same colours (SpeechBubble's fill_color and edge_color).
+func _social(t: Theme) -> void:
+	t.set_type_variation(&"SpeechBubble", &"PanelContainer")
+	var bubble := _flat(Color(CREAM, 0.96), 14, Vector4(16, 8, 16, 9))
+	bubble.border_color = SLATE_DARK
+	bubble.set_border_width_all(2)
+	bubble.shadow_color = Color(SHADOW, 0.3)
+	bubble.shadow_size = 6
+	bubble.shadow_offset = Vector2(0, 3)
+	t.set_stylebox(&"panel", &"SpeechBubble", bubble)
+	t.set_color(&"fill_color", &"SpeechBubble", Color(CREAM, 0.96))
+	t.set_color(&"edge_color", &"SpeechBubble", SLATE_DARK)
+	_label(t, "SpeechLabel", roboto_medium, SIZE.body, SLATE_DARK)
 
 
 ## The main menu's festival banner: a wide slanted button, its accent bar and edge in the

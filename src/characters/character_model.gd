@@ -58,6 +58,17 @@ const POLES := [Vector3(0.45, 0.75, 0.35), Vector3(-0.42, 0.7, 0.3)]
 ## Arms and fingers follow objects (two-bone IK and finger poses). Off for people who never
 ## hold anything (neighbours far off): they cost less each frame.
 @export var hands := true
+## Casts a shadow (off for people far off: each casts one per cascade).
+@export var casts_shadow := true
+## Steps the animation this many times a second (0: every frame). People far off move fine
+## at a lower rate and cost less.
+@export_range(0.0, 60.0, 1.0) var anim_rate := 0.0
+## While standing (not walking), show baked still poses instead of the skinned body: the idle
+## pose, and two poses of each cheer, sulk and tease flipped in time with it. No skinning to
+## draw, and the poses are shared by everyone with the same model. For people far off.
+@export var still_when_idle := false
+## How long it must stand before it turns still, s (after a walk).
+@export_range(0.0, 5.0, 0.05) var still_after := 0.6
 
 @export_group("Look")
 @export var outline_color := Color("3b3036")
@@ -177,6 +188,34 @@ var _expr_weight := {}
 ## This model's own face material (the expression lines follow its own weights), or null.
 var _face_material: ShaderMaterial
 var _focus_time := 0.0
+## Time since the animation last stepped (anim_rate).
+var _anim_wait := 0.0
+## still_when_idle: the skinned meshes, their still copies, and whether the copies show.
+var _skinned: Array[MeshInstance3D] = []
+var _still: Array[MeshInstance3D] = []
+var _is_still := false
+var _still_failed := false
+var _idle_for := 0.0
+## The baked pose on show ("idle", "cheer0", "cheer1"...) and how long its animation has run.
+var _still_pose := ""
+var _pose_anim := ""
+var _pose_time := 0.0
+
+## The animations baked for still_when_idle: the key poses to bake ("at", a share of the loop,
+## from the keys in tools/blender/make_characters.py) and the order they show in, spread evenly
+## over the loop. Cheer: crouch, jump, crouch, jump wide. Tease: point, laugh.
+const STILL_POSES := {
+	"idle": {"at": [0.0], "order": [0]},
+	"cheer": {"at": [0.0, 8.0 / 30.0, 22.0 / 30.0], "order": [0, 1, 0, 2]},
+	"sad": {"at": [0.0], "order": [0]},
+	"tease": {"at": [0.0, 7.0 / 28.0], "order": [0, 1]},
+}
+## Baked poses per model file: {path: {"cheer0": Array[ArrayMesh] (one per skinned mesh)...}}.
+static var _baked := {}
+## The person baking each model's poses now: {path: CharacterModel}.
+static var _baking := {}
+## True while this one bakes (its animation is held).
+var _baking_now := false
 
 
 func _ready() -> void:
@@ -244,6 +283,10 @@ func _rebuild() -> void:
 	_poles.clear()
 	_pose = null
 	_current = ""
+	_skinned.clear()
+	_still.clear()
+	_is_still = false
+	_still_pose = ""
 	if model == null:
 		return
 	_model = model.instantiate() as Node3D
@@ -268,6 +311,8 @@ func _rebuild() -> void:
 		for anim_name in LOOPING:
 			if _anim.has_animation(anim_name):
 				_anim.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
+		if anim_rate > 0.0 and not Engine.is_editor_hint():
+			_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		play("idle")
 	if _skeleton == null or not hands:
 		return
@@ -302,7 +347,7 @@ func _rebuild() -> void:
 func _apply_toon(mi: MeshInstance3D) -> void:
 	if mi.mesh == null:
 		return
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in mi.mesh.get_surface_count():
 		var src := mi.mesh.surface_get_material(i)
 		var src_name := src.resource_name if src else ""
@@ -392,6 +437,13 @@ static func _fold_texture(material_name: String) -> Texture2D:
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint() or _skeleton == null:
 		return
+	if still_when_idle:
+		_update_still(delta)
+	if anim_rate > 0.0 and _anim and not _is_still and not _baking_now:
+		_anim_wait += delta
+		if _anim_wait >= 1.0 / anim_rate:
+			_anim.advance(_anim_wait)
+			_anim_wait = 0.0
 	_mood_time = maxf(_mood_time - delta, 0.0)
 	if _mood_time <= 0.0:
 		_mood = ""
@@ -411,6 +463,149 @@ func _process(delta: float) -> void:
 		_ik[i].influence = move_toward(_ik[i].influence, _weights[i], delta * hand_blend_rate)
 		_poles[i].global_position = global_transform * (POLES[i] as Vector3)
 	_update_face(delta)
+
+
+## still_when_idle: baked poses while standing long enough, the skinned body while it walks.
+func _update_still(delta: float) -> void:
+	var standing := _speed < 0.05 and role == Role.SPECTATOR and STILL_POSES.has(_current)
+	_idle_for = _idle_for + delta if standing else 0.0
+	_set_still(_idle_for >= still_after)
+	if not _is_still:
+		return
+	if _current != _pose_anim:
+		_pose_anim = _current
+		_pose_time = 0.0
+	_pose_time += delta
+	var order: Array = STILL_POSES[_pose_anim]["order"]
+	var length := _anim.get_animation(_pose_anim).length if _anim.has_animation(_pose_anim) else 1.0
+	var step := int(_pose_time / maxf(length / order.size(), 0.05)) % order.size()
+	_show_pose("%s%d" % [_pose_anim, order[step]])
+
+
+func _set_still(on: bool) -> void:
+	if on == _is_still or _model == null:
+		return
+	if on and _still.is_empty() and not _make_still():
+		return
+	for mi in _skinned:
+		mi.visible = not on
+	for copy in _still:
+		copy.visible = on
+	_is_still = on
+	_still_pose = ""
+	if on:
+		_pose_anim = ""
+
+
+## Makes the still copies once this model's poses are baked (once per model file, for everyone;
+## the first person of a model bakes them over a few frames). False until then, and when there
+## is no renderer to bake with (headless): it stays skinned.
+func _make_still() -> bool:
+	if _still_failed or DisplayServer.get_name() == "headless" or _anim == null:
+		_still_failed = true
+		return false
+	var key := model.resource_path
+	if not _baked.has(key):
+		var baker: Object = _baking.get(key)
+		if baker == null or not is_instance_valid(baker):
+			_baking[key] = self
+			_bake_poses(key)
+		return false
+	var meshes := _skinned_meshes()
+	var first: Array = (_baked[key] as Dictionary).get("idle0", [])
+	if first.size() != meshes.size():
+		_still_failed = true
+		return false
+	_skinned.clear()
+	for k in meshes.size():
+		var mi := meshes[k]
+		var copy := MeshInstance3D.new()
+		copy.mesh = first[k]  # a mesh first: it sizes the material overrides
+		copy.cast_shadow = mi.cast_shadow
+		for i in mi.get_surface_override_material_count():
+			copy.set_surface_override_material(i, mi.get_surface_override_material(i))
+		mi.get_parent().add_child(copy, false, Node.INTERNAL_MODE_BACK)
+		copy.transform = mi.transform
+		_skinned.append(mi)
+		_still.append(copy)
+	return true
+
+
+func _skinned_meshes() -> Array[MeshInstance3D]:
+	var meshes: Array[MeshInstance3D] = []
+	for n in _find_all(_model, "MeshInstance3D"):
+		var mi := n as MeshInstance3D
+		if mi.mesh != null and mi.skin != null:
+			meshes.append(mi)
+	return meshes
+
+
+## Poses the skeleton in each of STILL_POSES and bakes it. The pose has to reach the renderer's
+## skeleton before it can be baked, so each takes a frame (the body is hidden meanwhile).
+func _bake_poses(key: String) -> void:
+	_baking_now = true
+	var meshes := _skinned_meshes()
+	for mi in meshes:
+		mi.visible = false
+	var poses := {}
+	var ok := true
+	for anim_name: String in STILL_POSES:
+		if not _anim.has_animation(anim_name):
+			continue
+		var at: Array = STILL_POSES[anim_name]["at"]
+		var length := _anim.get_animation(anim_name).length
+		for k in at.size():
+			_anim.play(anim_name, 0.0)
+			_anim.seek(length * float(at[k]), true)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var pose_meshes: Array[ArrayMesh] = []
+			for mi in meshes:
+				var baked := mi.bake_mesh_from_current_skeleton_pose()
+				if baked == null:
+					ok = false
+					break
+				pose_meshes.append(baked)
+			if not ok:
+				break
+			poses["%s%d" % [anim_name, k]] = pose_meshes
+		if not ok:
+			break
+	_baking.erase(key)
+	_baking_now = false
+	if ok:
+		_baked[key] = poses
+	else:
+		_still_failed = true  # no renderer to bake with
+	if _current != "":
+		_anim.play(_current, 0.0)
+	for mi in meshes:
+		mi.visible = not _is_still
+
+
+## Puts baked pose `pose_name` ("cheer1"...) on the still copies.
+func _show_pose(pose_name: String) -> void:
+	if pose_name == _still_pose:
+		return
+	var poses: Dictionary = _baked.get(model.resource_path, {})
+	if not poses.has(pose_name):
+		pose_name = "idle0"
+		if not poses.has(pose_name):
+			return
+	_still_pose = pose_name
+	var pose_meshes: Array = poses[pose_name]
+	for k in _still.size():
+		_still[k].mesh = pose_meshes[k]
+
+
+## True while it stands as a still copy (still_when_idle).
+func is_still() -> bool:
+	return _is_still
+
+
+## The baked pose on show ("idle0", "cheer1"...), or "" while skinned.
+func still_pose() -> String:
+	return _still_pose if _is_still else ""
 
 
 ## Eases the face toward the expression of the moment (one shape key at a time).
