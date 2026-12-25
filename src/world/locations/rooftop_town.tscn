@@ -12,7 +12,7 @@
 [ext_resource type="PackedScene" path="res://assets/characters/uncle.gltf" id="11_uncle"]
 [ext_resource type="Script" path="res://src/world/props/flag_prop.gd" id="flag_prop"]
 
-[node name="RooftopTown" type="Node3D" node_paths=PackedStringArray("player_spot", "rival_spot", "walk_path", "walk_door")]
+[node name="RooftopTown" type="Node3D" node_paths=PackedStringArray("player_spot", "rival_spot", "walk_path", "walk_door", "landing_spots", "player_chase_route", "rival_chase_route")]
 script = ExtResource("1_loc")
 display_name = "Rooftop"
 wind_settings = ExtResource("4_wind")
@@ -20,6 +20,9 @@ player_spot = NodePath("PlayerSpot")
 rival_spot = NodePath("RivalSpot")
 walk_path = NodePath("WalkPath")
 walk_door = NodePath("Props/StairDoor1")
+landing_spots = NodePath("Chase/LandingSpots")
+player_chase_route = NodePath("Chase/PlayerRoute")
+rival_chase_route = NodePath("Chase/RivalRoute")
 
 [node name="Atmosphere" type="Node3D" parent="."]
 script = ExtResource("5_atmo")
@@ -235,6 +238,24 @@ kind = 4
 size = Vector3(0.700, 0.600, 0.700)
 color = Color(0.366, 0.442, 0.180, 1)
 has_collision = false
+
+[node name="StreetDoor1" type="StaticBody3D" parent="Props"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7.03, 0, 2)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(1.100, 2.100, 0.060)
+color = Color(0.399, 0.256, 0.224, 1)
+has_collision = false
+contact_shadow = false
+
+[node name="StreetDoor2" type="StaticBody3D" parent="Props"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 19.97, 0, -1)
+script = ExtResource("2_block")
+kind = 0
+size = Vector3(1.100, 2.100, 0.060)
+color = Color(0.340, 0.300, 0.270, 1)
+has_collision = false
+contact_shadow = false
 
 [node name="PlayerSpot" type="Marker3D" parent="."]
 position = Vector3(0.000, 12.000, -4.600)
@@ -3425,6 +3446,64 @@ script = ExtResource("6_contact")
 size = Vector2(0.55, 0.55)
 circle = true
 spread = 0.55
+
+[node name="Chase" type="Node3D" parent="."]
+
+[node name="LandingSpots" type="Node3D" parent="Chase"]
+
+[node name="Street1" type="Marker3D" parent="Chase/LandingSpots"]
+position = Vector3(10.6, 0, -16)
+
+[node name="Street2" type="Marker3D" parent="Chase/LandingSpots"]
+position = Vector3(11.4, 0, -23)
+
+[node name="Street3" type="Marker3D" parent="Chase/LandingSpots"]
+position = Vector3(10.6, 0, -30)
+
+[node name="Street4" type="Marker3D" parent="Chase/LandingSpots"]
+position = Vector3(11.4, 0, -37)
+
+[node name="Street5" type="Marker3D" parent="Chase/LandingSpots"]
+position = Vector3(10.6, 0, -44)
+
+[node name="Street6" type="Marker3D" parent="Chase/LandingSpots"]
+position = Vector3(11.4, 0, -51)
+
+[node name="Street7" type="Marker3D" parent="Chase/LandingSpots"]
+position = Vector3(10.6, 0, -58)
+
+[node name="PlayerRoute" type="Node3D" parent="Chase"]
+
+[node name="WayOut" type="Node3D" parent="Chase/PlayerRoute"]
+
+[node name="PastLine" type="Marker3D" parent="Chase/PlayerRoute/WayOut"]
+position = Vector3(0.2, 12, 1.4)
+
+[node name="AtStairDoor" type="Marker3D" parent="Chase/PlayerRoute/WayOut"]
+position = Vector3(-1.75, 12, 4.05)
+
+[node name="StreetDoor" type="Marker3D" parent="Chase/PlayerRoute"]
+position = Vector3(7.55, 0, 2)
+
+[node name="Street" type="Node3D" parent="Chase/PlayerRoute"]
+
+[node name="Kerb" type="Marker3D" parent="Chase/PlayerRoute/Street"]
+position = Vector3(10.6, 0, 0.6)
+
+[node name="RivalRoute" type="Node3D" parent="Chase"]
+
+[node name="WayOut" type="Node3D" parent="Chase/RivalRoute"]
+
+[node name="AtStairRoom" type="Marker3D" parent="Chase/RivalRoute/WayOut"]
+position = Vector3(22.4, 15, -0.55)
+
+[node name="StreetDoor" type="Marker3D" parent="Chase/RivalRoute"]
+position = Vector3(19.45, 0, -1)
+
+[node name="Street" type="Node3D" parent="Chase/RivalRoute"]
+
+[node name="Kerb" type="Marker3D" parent="Chase/RivalRoute/Street"]
+position = Vector3(11.4, 0, -0.8)
 
 [node name="Flags" type="Node3D" parent="."]
 

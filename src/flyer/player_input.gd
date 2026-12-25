@@ -1,7 +1,7 @@
 class_name PlayerInput
 extends Node
 ## Reads the Input Map and drives the parent Flyer: pull, steer, reel, the helper launch
-## toggle and the ratchet. Single player reads the plain actions ("pull"...); in a local
+## toggle, the ratchet and the bike (in a chase). Single player reads the plain actions ("pull"...); in a local
 ## two-player match each player reads their own ("p1_pull", "p2_pull"...).
 
 ## Put before every action name: "" for single player, "p1_" or "p2_" for two players.
@@ -36,6 +36,7 @@ func _physics_process(_delta: float) -> void:
 		_hold_off = false
 	flyer.pull = held and not _hold_off
 	flyer.reel = Input.is_action_pressed(prefix + "reel")
+	flyer.want_bike = Input.is_action_pressed(prefix + "bike")
 	flyer.steer = Input.get_axis(prefix + "steer_left", prefix + "steer_right")
 	if Input.is_action_just_pressed(prefix + "helper_launch") and flyer.controls_enabled:
 		flyer.toggle_helper()

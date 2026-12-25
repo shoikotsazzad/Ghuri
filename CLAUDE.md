@@ -64,6 +64,8 @@ src/
   flyer/               Flyer: person + spool + kite + line + helper; launch, landing,
                        pack-up; player input; the latai (spool) the person holds
   ai/                  AIPilot: drives a Flyer's pull/steer like a player would
+  chase/               KiteChase (a cut kite's glide to a landing spot and its flyer's run,
+                       ride and recovery), ChaseBike (the placeholder bike)
   combat/              CutManager: line contact, hooking, sawing damage, cuts, sparks
   match/               Match scene: timer, score, respawns, camera rig, the walk to the spot;
                        LocalMatch (two players on one PC); online_match.tscn (script in online/)
@@ -219,8 +221,8 @@ final art, music.
 - **Audit (done):** `docs/sprint8-9-audit.md`. Decisions: `docs/decisions.md`. Report (wind values,
   frame times): `docs/sprint8-9-report.md`.
 - **B, wind and weather (done):** see Weather below.
-- Still to build: C chase, D workshop, E rivalry board, F UI push, G faces (queue in
-  `docs/progress.md`).
+- **C, chase mode (done):** see Chase below.
+- Still to build: D workshop, E rivalry board, F UI push, G faces (queue in `docs/progress.md`).
 
 ## Look (art direction)
 
@@ -315,6 +317,43 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   per surface per 256 m chunk at run time (`StaticMerge`; colour and wall heights go in the
   vertices, `surface.gdshader` `merged`). The sun uses 2 shadow cascades (`shadow_splits`).
 - **Frame time:** `--frame-stats=T0-T1` (vsync off; mean, p95, p99, worst, draw calls).
+
+## Chase
+
+- **Who:** someone playing whose line is cut, while the fight goes on (`Match.can_chase()`:
+  single player and both players in a local match; not the story or online). The AI keeps its
+  respawn. `--chase` makes autopilot runs chase too (`--chase=bike` rides).
+- **KiteChase** (`src/chase/kite_chase.gd`, added by the Match; `tuning/chase.tres`,
+  `ChaseSettings`). Stages: WATCH, RUN, DOOR, WAIT, RECOVER, RETURN, DONE (`stage_changed`).
+  - **The kite:** `Flyer.take_cut_kite()` takes it (and its string) out of the debris, so it is
+    never freed while chased. It tumbles free for `drift_free_time`, then glides kinematically
+    on a Bezier to its landing spot at `drift_speed`, swinging and rocking like a falling leaf;
+    the glide is ray-checked and lifted until nothing is in the way. It takes the location's
+    landing spot nearest its ground point plus `spot_lead` downwind (not one another chase
+    took).
+  - **The run:** the location's chase route (`Location.player_chase_route` /
+    `rival_chase_route`: `WayOut` markers to a door, `StreetDoor`, `Street` markers), else
+    straight there. At the stair door a wipe (`UiFx.wipe`) takes them out of the street door;
+    in two-player the runner is just hidden for `door_time`. Holding `bike` rides
+    (`bike_speed`) once on the road (the street, or anywhere with no route); `Flyer.travel` is
+    RUN, RIDE or GATHER for the CharacterModel, which stands the boy on the pedals with both
+    fists on `ChaseBike.grip_point()`.
+  - **Catch and recovery:** a runner already waiting catches it under `catch_height` (the
+    reel-in is skipped). Holding pull works through reel in, pack (`Flyer.receive_kite()`: in
+    the hand, CARRIED) and ready (`recovery_time`). Then a wipe home and `finished`; the Match
+    puts the same kite down (`_relaunch` -> `ground_kite()`) and keeps the recovery time
+    (`Match.best_recovery()`). The end of the match cancels a chase (home at once).
+    `give_up_time` is a safety net.
+- **Landing spots** are Marker3Ds: `Chase/LandingSpots` on the rooftop (the street, x 10.6-11.4,
+  z -16 to -58), `LandingSpots` in the field (open ground downwind). Both houses on the rooftop
+  have a street door on the street side.
+- **Camera:** single player follows behind the runner (`chase_*` in `tuning/camera.tres`), cuts
+  instead of swooping when the runner is moved in one go, and at the kite looks from in front
+  (`chase_recover_*`). The shared two-player camera frames a player who is away at their spot.
+- **HUD** (`src/ui/chase_hud.gd`, `ChaseHud`, under the HUD root): a pin marker in team colour
+  over each chased kite with the distance from the runner (at the screen edge with an arrow
+  when off screen; "P1"/"P2" in two-player), the recovery prompt (three steps, a bar, the pull
+  key; "CAUGHT IT!" after a catch), and chase lines in the status toast.
 
 ## Characters
 
@@ -832,6 +871,7 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 | `reel` (wind in to land; with pull = too fast) | S, down arrow, gamepad left trigger |
 | `helper_launch` (toggle helper) | H, gamepad Y |
 | `ratchet` (lock the brass ratchet spool) | E, gamepad X |
+| `bike` (hold to ride in a chase) | Shift, gamepad B |
 | `restart` | R, gamepad Back (any pad) |
 | `menu` (pause in a match, back in menus) | Esc, gamepad Start (any pad) |
 
@@ -844,6 +884,7 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 | reel | S, gamepad 1 left trigger | Down, keypad 2, gamepad 2 left trigger |
 | helper_launch | H, gamepad 1 Y | Right Shift, gamepad 2 Y |
 | ratchet | E, gamepad 1 X | Right Ctrl, Right Alt / Option, keypad 0, gamepad 2 X |
+| bike | Left Shift, gamepad 1 B | Slash, keypad . , gamepad 2 B |
 
 ## Running
 
@@ -856,6 +897,9 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=field
 # Dev: cut the rival's line after N seconds (to check cut effects)
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --debug-cut=4
+# Chase: cut the player's line once the fight is on and watch the chase (--chase lets the
+# autopilot chase; =bike rides; in local_match.tscn --debug-cut cuts player 2)
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=rooftop --autopilot --chase=bike --debug-cut-player=26
 # Helper launches for both flyers, and a short match (seconds) to reach the pack-up quickly
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --helper-launch --match-seconds=20
 # Dev screenshots: --screenshot=t1,t2 (seconds) --screenshot-dir=DIR --quit-at=T, and a fixed
@@ -930,7 +974,8 @@ python3 tools/blender/paint_outfits.py [faces]
 # The groups run in parallel (JOBS=n sets how many)
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test (weather: wind numbers per state, gusts, drift, warnings, HUD,
-                           # a whole match in clear, cloudy and festival season)
+                           # a whole match in clear, cloudy and festival season; chase: the
+                           # stages, landing spots, speeds, the bike, keys, two players)
 # One test with options (--verbose, --seed=N, --ai-debug):
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . res://tests/test_runner.tscn --fixed-fps 60 -- --test=ai --verbose
 ```

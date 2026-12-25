@@ -161,6 +161,7 @@ func setup(m: Match) -> void:
 	status_toast.modulate.a = 0.0
 	hint_toast.modulate.a = 0.0
 	_build_weather()
+	_build_chase()
 	if m.is_two_player():
 		_setup_two_players()
 	elif m.is_online():
@@ -678,6 +679,9 @@ func _status_text(p: Flyer, prefix := "") -> String:
 		return "Winding the line onto the spool..."
 	if not p.controls_enabled:
 		return ""  # the story holds the controls while Uncle talks
+	var chase := game.chase_of(p)
+	if chase:
+		return _chase_text(chase, prefix)
 	var wait := game.respawn_in(p)
 	if wait > 0.0:
 		return "New kite in %d..." % ceili(wait)
@@ -954,6 +958,34 @@ func _build_weather() -> void:
 	root.add_child(_light_toast)
 	if weather:
 		weather.light_hint.connect(_show_light_hint)
+
+
+## The chase markers and recovery prompts (ChaseHud), one per player in their team colour.
+func _build_chase() -> void:
+	var chase := ChaseHud.new()
+	chase.name = "ChaseHud"
+	($Root as Control).add_child(chase)
+	var two := game.is_two_player()
+	var colors := {game.player: player_color, game.rival: rival_color}
+	var prefixes := {game.player: "p1_" if two else "", game.rival: "p2_" if two else ""}
+	var names := {game.player: "P1" if two else "", game.rival: "P2" if two else ""}
+	chase.setup(game, colors, prefixes, names)
+
+
+## What to do in a chase, for the status toast (`prefix`: the player's own keys).
+func _chase_text(chase: KiteChase, prefix: String) -> String:
+	match chase.stage:
+		KiteChase.Stage.WATCH:
+			return "Line cut! Your kite is coming down - get after it"
+		KiteChase.Stage.RUN:
+			if chase.can_ride():
+				return "Run to your kite - hold %s to ride the bike" % _keys(prefix + "bike", 1)
+			return "Run to your kite - down the stairs to the street"
+		KiteChase.Stage.WAIT:
+			return "Wait for it to come down..."
+		KiteChase.Stage.RETURN:
+			return "Back to your spot"
+	return ""
 
 
 ## A plate with an icon, an optional title (PlateLabel) and a line of text (HudLabel), hidden.

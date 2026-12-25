@@ -20,6 +20,9 @@ var _prep_started := false
 var _shared_started := false
 var _shake := 0.0
 var _rng := RandomNumberGenerator.new()
+## The player was moved in one go (a chase's door or the way back): cut, don't swoop.
+var _snap := false
+var _last_feet := Vector3.ZERO
 
 
 func setup(player_flyer: Flyer, rival_flyer: Flyer, match_node: Match = null) -> void:
@@ -48,8 +51,14 @@ func _process(delta: float) -> void:
 	if _preparing():
 		_prep_view(delta)
 		return
-	var pos_t := 1.0 - exp(-settings.position_smoothing * delta)
-	var look_t := 1.0 - exp(-settings.look_smoothing * delta)
+	_snap = player.global_position.distance_to(_last_feet) > 4.0
+	_last_feet = player.global_position
+	var chase := game.chase_of(player) if game else null
+	if chase and chase.is_away():
+		_chase_view(delta, chase)
+		return
+	var pos_t := 1.0 - exp(-settings.position_smoothing * delta) if not _snap else 1.0
+	var look_t := 1.0 - exp(-settings.look_smoothing * delta) if not _snap else 1.0
 	global_position = global_position.lerp(_desired_position(), pos_t)
 	_look_target = _look_target.lerp(_desired_look_target(), look_t)
 	look_at(_look_target, Vector3.UP)
@@ -102,6 +111,38 @@ func _prep_target() -> Array:
 
 
 
+## Chasing a cut kite (single player): behind the runner looking ahead, out of walls; at the
+## kite, a view from in front of them, to their right (they face the kite).
+func _chase_view(delta: float, chase: KiteChase) -> void:
+	var s := settings
+	var frame := player.global_transform.orthonormalized()
+	var feet := player.global_position
+	var pos: Vector3
+	var look: Vector3
+	var want_fov := s.chase_fov
+	if chase.stage == KiteChase.Stage.WAIT or chase.stage == KiteChase.Stage.RECOVER:
+		pos = frame * s.chase_recover_offset
+		look = frame * s.chase_recover_target
+		want_fov = s.chase_recover_fov
+	else:
+		var fwd := -frame.basis.z
+		fwd.y = 0.0
+		fwd = fwd.normalized() if fwd.length() > 1e-3 else _downwind()
+		pos = feet - fwd * s.chase_back + Vector3.UP * s.chase_height
+		look = feet + fwd * s.chase_look_ahead + Vector3.UP * s.chase_look_height
+	var head := feet + Vector3.UP * 1.4
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	if space:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(head, pos, 1))
+		if not hit.is_empty():
+			pos = (hit["position"] as Vector3) + (head - pos).normalized() * s.chase_wall_margin
+	var t := 1.0 - exp(-s.chase_smoothing * delta) if not _snap else 1.0
+	global_position = global_position.lerp(pos, t)
+	_look_target = _look_target.lerp(look, t)
+	look_at(_look_target, Vector3.UP)
+	fov = lerpf(fov, want_fov, t)
+
+
 ## Local two-player: one camera for both players (also during the gear check, so the launch
 ## starts from the same view).
 func _shared_view(delta: float) -> void:
@@ -127,12 +168,13 @@ func _shared_target() -> Array:
 	var fwd := _downwind()
 	fwd.y = 0.0
 	fwd = fwd.normalized()
-	var hands := (player.hand_position() + rival.hand_position()) * 0.5
+	var hands := (_framed_hand(player) + _framed_hand(rival)) * 0.5
 	# The flyers' feet come first (they keep clear of the line cards), then heads and kites.
-	var points: Array[Vector3] = [player.global_position, rival.global_position,
-		player.hand_position() + Vector3.UP * 0.4, rival.hand_position() + Vector3.UP * 0.4]
+	# A player off chasing their kite is framed at their spot: the HUD's marker follows them.
+	var points: Array[Vector3] = [_framed_feet(player), _framed_feet(rival),
+		_framed_hand(player) + Vector3.UP * 0.4, _framed_hand(rival) + Vector3.UP * 0.4]
 	for f: Flyer in [player, rival]:
-		if f.has_kite():
+		if f.has_kite() and not _away(f):
 			points.append(f.kite_position())
 	var base := hands - fwd * s.shared_back_distance + Vector3.UP * s.shared_height
 	var frame := _frame_from(base, fwd, points)
@@ -173,6 +215,21 @@ func _shared_target() -> Array:
 	var right := fwd.cross(Vector3.UP).normalized()
 	var dir := (fwd.rotated(Vector3.UP, -frame.x)).rotated(right.rotated(Vector3.UP, -frame.x), pitch)
 	return [cam, cam + dir * 10.0, rad_to_deg(v)]
+
+
+## True while this flyer is off their spot chasing their kite.
+func _away(f: Flyer) -> bool:
+	var c := game.chase_of(f) if game else null
+	return c != null and c.is_away()
+
+
+## Where the shared camera frames a flyer's feet: their spot while they are off chasing.
+func _framed_feet(f: Flyer) -> Vector3:
+	return game.chase_of(f).home.origin if _away(f) else f.global_position
+
+
+func _framed_hand(f: Flyer) -> Vector3:
+	return game.chase_of(f).home * f.hand.position if _away(f) else f.hand_position()
 
 
 ## True when a wall stands within shared_clear_distance of `c` along either edge of a view
@@ -286,8 +343,11 @@ func _desired_look_target() -> Vector3:
 ## Point between the kites the camera cares about (own kite, leaning to the rival's).
 func _kite_focus() -> Vector3:
 	var base := _idle_target()
+	var chase := game.chase_of(player) if game else null
 	if player.has_kite():
 		base = player.kite_position()
+	elif chase:
+		base = chase.kite_point()  # watching the cut kite fall
 	if rival and rival.has_kite_in_air():
 		return base.lerp(rival.kite_position(), settings.rival_bias * 0.5)
 	return base

@@ -20,6 +20,16 @@ extends Node3D
 ## None: the camera follows behind the player.
 @export var walk_camera: Marker3D
 
+@export_group("Chase")
+## Where a cut kite can come down: Marker3D children on the floor (the street, open ground).
+@export var landing_spots: Node3D
+## The way from player_spot to the street for a chase: a node with "WayOut" (Marker3D children
+## from the spot to a door), "StreetDoor" (a Marker3D where they come out, its -Z the way out)
+## and "Street" (Marker3D children from that door into the street). None: straight there.
+@export var player_chase_route: Node3D
+## The same from rival_spot (player 2 in a local match).
+@export var rival_chase_route: Node3D
+
 @export_group("Drawing")
 ## At run time, bake the blocks (all but walk_door) into a few meshes per material, for far
 ## fewer draw calls (StaticMerge). Off: every block draws on its own.
@@ -44,4 +54,39 @@ func walk_points() -> PackedVector3Array:
 			out.append((c as Node3D).global_position)
 	if not out.is_empty():
 		out.append(player_spot.global_position)
+	return out
+
+
+## The landing spots for cut kites in world space (empty: none).
+func landing_points() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if landing_spots:
+		for c in landing_spots.get_children():
+			if c is Node3D:
+				out.append((c as Node3D).global_position)
+	return out
+
+
+## The way to the street from the player's spot (or the rival's): {"way_out": points from the
+## spot to the door, "street": points from the street door on, "door": the street door's
+## transform (when "has_door")}. Empty lists and no door: run straight there.
+func chase_route(for_rival: bool) -> Dictionary:
+	var route := rival_chase_route if for_rival else player_chase_route
+	var out := {"way_out": PackedVector3Array(), "street": PackedVector3Array(), "has_door": false,
+		"door": Transform3D.IDENTITY}
+	if route == null:
+		return out
+	for key: String in ["way_out", "street"]:
+		var holder := route.get_node_or_null("WayOut" if key == "way_out" else "Street")
+		if holder == null:
+			continue
+		var pts := PackedVector3Array()
+		for c in holder.get_children():
+			if c is Node3D:
+				pts.append((c as Node3D).global_position)
+		out[key] = pts
+	var door := route.get_node_or_null("StreetDoor") as Node3D
+	if door:
+		out["has_door"] = true
+		out["door"] = door.global_transform
 	return out

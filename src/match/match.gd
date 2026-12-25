@@ -33,10 +33,13 @@ enum Prep { WALK, GEAR }
 enum Result { NONE, PLAYER_WIN, RIVAL_WIN, DRAW }
 
 const AI_RIVAL := preload("res://tuning/ai_rival.tres")
+const CHASE := preload("res://tuning/chase.tres")
 
 @export var settings: MatchSettings
 ## The walk to the spot and the gear check.
 @export var prep_settings: PrepSettings
+## Chasing a cut kite (people playing; the AI keeps its respawn). Empty: tuning/chase.tres.
+@export var chase_settings: ChaseSettings
 
 @onready var wind: Wind = $Wind
 @onready var camera: CameraRig = $CameraRig
@@ -86,12 +89,18 @@ var _up_since: Dictionary = {}
 var _fight_start := 0.0
 ## The weather and kite season (clear or cloudy; the HUD reads its warnings).
 var weather: Weather
+## Flyer -> the KiteChase of their cut kite, while it runs.
+var chases: Dictionary = {}
+## Flyer -> recovery times this match (seconds from the cut to the kite back in hand).
+var recoveries: Dictionary = {}
 
 
 func _ready() -> void:
 	if Game.flags.has("match-seconds"):  # dev: a shorter match (to watch the pack-up)
 		settings = settings.duplicate()
 		settings.duration = float(Game.flags["match-seconds"])
+	if chase_settings == null:
+		chase_settings = CHASE
 	var scene := load(Game.location_scene_path()) as PackedScene
 	location = scene.instantiate() as Location
 	add_child(location)
@@ -136,6 +145,9 @@ func _ready() -> void:
 	if Game.flags.has("debug-cut"):
 		get_tree().create_timer(float(Game.flags["debug-cut"])).timeout.connect(
 			func() -> void: cuts.debug_cut(rival, player))
+	if Game.flags.has("debug-cut-player"):  # dev: the player's line (to watch a chase)
+		get_tree().create_timer(float(Game.flags["debug-cut-player"])).timeout.connect(
+			func() -> void: cuts.debug_cut(player, rival))
 
 
 ## What comes before the match (Game's choice): the walk and the gear check, the gear check
@@ -216,6 +228,32 @@ func waiting_text() -> String:
 ## one wind).
 func uses_weather() -> bool:
 	return not is_story() and not is_online()
+
+
+## Whether this flyer chases their kite when it is cut (instead of a new kite after the
+## respawn delay): people playing, outside the story and online play. The AI keeps its
+## respawn. --chase makes autopilot runs chase too (screenshots, tests).
+func can_chase(flyer: Flyer) -> bool:
+	if chase_settings == null or not chase_settings.enabled or is_story() or is_online():
+		return false
+	if Game.flags.has("chase") and (flyer == player or is_two_player()):
+		return true
+	return flyer.get_node_or_null("PlayerInput") != null
+
+
+## The chase this flyer is on, or null.
+func chase_of(flyer: Flyer) -> KiteChase:
+	var c: KiteChase = chases.get(flyer)
+	return c if is_instance_valid(c) and c.stage != KiteChase.Stage.DONE else null
+
+
+## This flyer's fastest recovery this match, s (-1: none).
+func best_recovery(flyer: Flyer) -> float:
+	var best := -1.0
+	for t: float in recoveries.get(flyer, []):
+		if best < 0.0 or t < best:
+			best = t
+	return best
 
 
 ## True for the story (StoryMatch): its director runs the steps, there is no clock and no
@@ -461,8 +499,47 @@ func _on_line_cut(victim: Flyer, attacker: Flyer, _point: Vector3) -> void:
 	scored.emit(attacker, victim)
 	if settings.cuts_to_win > 0 and maxi(player_cuts, rival_cuts) >= settings.cuts_to_win:
 		_finish()
-	else:
+	elif not (can_chase(victim) and _start_chase(victim)):
 		respawn_at[victim] = _clock + settings.respawn_delay
+
+
+## The victim runs after their cut kite (KiteChase); false when there is no kite to chase.
+func _start_chase(victim: Flyer) -> bool:
+	var cut := victim.take_cut_kite()
+	if cut.is_empty():
+		return false
+	var taken := PackedVector3Array()
+	for f: Flyer in chases:
+		var other := chase_of(f)
+		if other:
+			taken.append(other.spot)
+	var chase := KiteChase.new()
+	chase.name = "Chase" + String(victim.name)
+	chase.flyer = victim
+	chase.settings = chase_settings
+	chase.location = location
+	chase.from_rival_spot = victim == rival
+	chase.wipes = not is_two_player()
+	chase.auto = victim.get_node_or_null("PlayerInput") == null
+	chase.auto_bike = chase.auto and Game.flags.get("chase", "") == "bike"
+	add_child(chase)
+	chase.begin(cut, taken)
+	chases[victim] = chase
+	chase.finished.connect(_on_chase_finished)
+	return true
+
+
+## Back at the spot with the recovered kite: it goes down for the launch, as a new kite would.
+func _on_chase_finished(chase: KiteChase) -> void:
+	var f := chase.flyer
+	chases.erase(f)
+	if chase.recovered_in >= 0.0:
+		var list: Array = recoveries.get(f, [])
+		list.append(chase.recovered_in)
+		recoveries[f] = list
+	chase.queue_free()
+	if phase != Phase.FINISHED:
+		_relaunch(f)
 
 
 func _on_kite_launched(flyer: Flyer) -> void:
@@ -520,6 +597,12 @@ func _finish() -> void:
 func _end(r: Result) -> void:
 	result = r
 	respawn_at.clear()
+	for f: Flyer in chases:
+		var c: KiteChase = chases[f]
+		if is_instance_valid(c):
+			c.cancel()
+			c.queue_free()
+	chases.clear()
 	_set_phase(Phase.FINISHED)
 	player.start_pack_up()
 	rival.start_pack_up()

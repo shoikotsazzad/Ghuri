@@ -60,6 +60,8 @@ func _ready() -> void:
 			await test_audio()
 		"weather":
 			await test_weather()
+		"chase":
+			await test_chase()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -1351,6 +1353,14 @@ func _human_keys(f: Flyer, prefix: String, t: float, state: Dictionary, want_lin
 			var d := aim - face * aim.dot(face)
 			if d.length_squared() > 1e-6:
 				steer = clampf(-f.kite.nose_direction().signed_angle_to(d.normalized(), face) * AI_SETTINGS.steer_gain, -1.0, 1.0)
+	# Chasing a cut kite: ride the bike there, then hold pull through the recovery.
+	var game := f.get_parent() as Match
+	var chase := game.chase_of(f) if game else null
+	if chase:
+		pull = chase.stage == KiteChase.Stage.RECOVER
+		_hold(prefix + "bike", 1.0 if chase.can_ride() else 0.0)
+	else:
+		_hold(prefix + "bike", 0.0)
 	_hold(prefix + "pull", 1.0 if pull else 0.0)
 	_hold(prefix + "reel", 1.0 if reel else 0.0)
 	_hold(prefix + "steer_left", maxf(-steer, 0.0))
@@ -1531,7 +1541,8 @@ func test_local() -> void:
 			m.queue_free()
 			await get_tree().physics_frame
 			continue
-		# The fight: a cut scores for player 1; player 2 gets a new kite and launches it again.
+		# The fight: a cut scores for player 1; player 2 chases the kite (on the bike), recovers
+		# it and launches it again.
 		while m.phase != Match.Phase.PLAYING and t < launch_limit + 10.0:
 			_human_keys(p1, "p1_", t, states[0])
 			_human_keys(p2, "p2_", t, states[1])
@@ -1544,16 +1555,22 @@ func test_local() -> void:
 				relaunched[0] += 1)
 		m.cuts.debug_cut(p2, p1)
 		var t_cut := t
-		while t - t_cut < 25.0 and not (relaunched[0] > 0 and p2.is_kite_up(10.0, 4.0)):
+		var chase2 := m.chase_of(p2)
+		var chased := chase2 != null
+		var rode := [false]
+		while t - t_cut < 45.0 and not (relaunched[0] > 0 and p2.is_kite_up(10.0, 4.0)):
+			if is_instance_valid(chase2) and chase2.riding:
+				rode[0] = true
 			_human_keys(p1, "p1_", t, states[0])
 			_human_keys(p2, "p2_", t, states[1])
 			await get_tree().physics_frame
 			t += dt
-		_check(m.player_cuts == 1 and m.rival_cuts == 0 and relaunched[0] == 1 and p2.has_kite_in_air(),
-			"local (%s): player 1 cuts player 2 (1-0); player 2 gets a new kite and flies it again (%.1f s)" % [id, t - t_cut])
+		_check(m.player_cuts == 1 and m.rival_cuts == 0 and chased and rode[0] and relaunched[0] == 1
+			and p2.has_kite_in_air(),
+			"local (%s): player 1 cuts player 2 (1-0); player 2 rides after the kite on their own bike key, recovers it with their pull and flies it again (%.1f s)" % [id, t - t_cut])
 		# Time up: the result, then both pack up.
 		m.time_left = 0.3
-		while m.phase != Match.Phase.FINISHED and t - t_cut < 40.0:
+		while m.phase != Match.Phase.FINISHED and t - t_cut < 60.0:
 			_human_keys(p1, "p1_", t, states[0])
 			_human_keys(p2, "p2_", t, states[1])
 			await get_tree().physics_frame
@@ -3122,3 +3139,243 @@ func _weather_cycle(weather_id: String, date: String) -> void:
 	m.queue_free()
 	await _frames(2)
 
+
+
+# ---------------------------------------------------------------- chase
+
+## Follows one chase to its end: the stages it went through, the runner's top speed, where
+## the kite came down, whether it was still there past the debris lifetime, and the timings.
+func _follow_chase(m: Match, f: Flyer, limit := 80.0) -> Dictionary:
+	var chase := m.chase_of(f)
+	var out := {"stages": [], "top_speed": 0.0, "street_speed": 0.0, "kite_alive_late": false,
+		"time": 0.0, "landed_at": Vector3.INF, "riding": false, "recovered": -1.0, "jumps": 0,
+		"kite": chase.kite if chase else null, "spot": chase.spot if chase else Vector3.ZERO,
+		"kite_lived": true}
+	if chase == null:
+		return out
+	(out["stages"] as Array).append(chase.stage)
+	var on_stage := func(c: KiteChase, st: KiteChase.Stage) -> void:
+		(out["stages"] as Array).append(st)
+		out["recovered"] = c.recovered_in
+		out["jumps"] = c.jumps
+		out["caught"] = c.caught
+	chase.stage_changed.connect(on_stage)
+	var dt := 1.0 / 60.0
+	var t := 0.0
+	var last := f.global_position
+	var lifetime := f.kite_settings.free_lifetime
+	var kite: Kite = out["kite"]
+	while is_instance_valid(chase) and chase.stage != KiteChase.Stage.DONE and t < limit:
+		await get_tree().physics_frame
+		t += dt
+		if not is_instance_valid(chase) or chase.stage == KiteChase.Stage.DONE:
+			break
+		if chase.stage == KiteChase.Stage.RUN:
+			var v := Vector2(f.global_position.x - last.x, f.global_position.z - last.z).length() / dt
+			if v < 30.0:  # not a jump through a door
+				out["top_speed"] = maxf(out["top_speed"], v)
+				if chase.can_ride():
+					out["street_speed"] = maxf(out["street_speed"], v)
+		out["riding"] = out["riding"] or chase.riding
+		if chase.landed and out["landed_at"] == Vector3.INF and is_instance_valid(kite):
+			out["landed_at"] = kite.global_position
+		if not is_instance_valid(kite) or kite.is_queued_for_deletion():
+			out["kite_lived"] = false
+		elif t > lifetime + 0.5:
+			out["kite_alive_late"] = true
+		last = f.global_position
+	out["time"] = t
+	return out
+
+
+func _stage_names(stages: Array) -> String:
+	var names: Array[String] = []
+	for st: int in stages:
+		names.append(KiteChase.Stage.keys()[st])
+	return " > ".join(names)
+
+
+func test_chase() -> void:
+	var cs: ChaseSettings = load("res://tuning/chase.tres")
+	Game.autopilot = true
+	print("-- chase: single player, rooftop and field (the AI flies; --chase lets the player's flyer chase)")
+	var run_times := {}
+	for id in ["rooftop", "field"]:
+		Game.flags["chase"] = "true"
+		var m: Match = await _new_match(id, Game.Prep.NONE)
+		var home := m.player.global_position
+		await _wait_for(func() -> bool: return m.phase == Match.Phase.PLAYING, 60.0)
+		await _frames(120)
+		_check(m.player.has_kite_in_air(), "chase (%s): the player's kite is up in the fight" % id)
+		m.cuts.debug_cut(m.player, m.rival)
+		var chase := m.chase_of(m.player)
+		_check(chase != null and not m.respawn_at.has(m.player),
+			"chase (%s): a cut line starts a chase instead of the respawn" % id)
+		if chase == null:
+			m.queue_free()
+			await _frames(2)
+			continue
+		var spots := m.location.landing_points()
+		_check(spots.has(chase.spot), "chase (%s): the kite heads for one of the location's landing spots %s" % [id, chase.spot])
+		var r := await _follow_chase(m, m.player)
+		run_times[id] = r["recovered"]
+		var stages: Array = r["stages"]
+		print("  %s: %s in %.1f s, recovered at %.1f s, top speed %.1f m/s, landed at %s" % [id,
+			_stage_names(stages), r["time"], r["recovered"], r["top_speed"], r["landed_at"]])
+		var want: Array = [KiteChase.Stage.WATCH, KiteChase.Stage.RUN]
+		if id == "rooftop":
+			want.append_array([KiteChase.Stage.DOOR, KiteChase.Stage.RUN])
+		want.append_array([KiteChase.Stage.RECOVER, KiteChase.Stage.RETURN, KiteChase.Stage.DONE])
+		var seen := stages.filter(func(st: int) -> bool: return st != KiteChase.Stage.WAIT)
+		_check(seen == want,
+			"chase (%s): watch, run%s, recover, back (%s)" % [id, ", door, run" if id == "rooftop" else "", _stage_names(stages)])
+		var landed: Vector3 = r["landed_at"]
+		_check(landed.is_finite() and landed.distance_to(r["spot"] + Vector3.UP * KiteChase.LIE_HEIGHT) < 0.05,
+			"chase (%s): the kite comes down on its spot" % id)
+		if id == "rooftop":
+			_check(landed.x > 10.0 and landed.x < 14.0 and landed.z < -15.0 and landed.z > -60.0 and absf(landed.y) < 0.2,
+				"chase (rooftop): it lands in the street (x 10-14, z -15 to -60)")
+		_check(r["kite_lived"] and is_instance_valid(r["kite"]), "chase (%s): the chased kite stays (it is not debris)" % id)
+		_check(r["top_speed"] <= cs.run_speed + 0.05 and r["top_speed"] > cs.run_speed * 0.9 and not r["riding"],
+			"chase (%s): runs at the chase speed, %.2f m/s (no bike held)" % [id, r["top_speed"]])
+		_check(m.chase_of(m.player) == null and m.player.global_position.distance_to(home) < 0.05,
+			"chase (%s): back at the spot afterwards" % id)
+		_check(m.player.kite_state == Flyer.KiteState.GROUNDED and m.player.kite == r["kite"] and m.player.has_line(),
+			"chase (%s): the recovered kite is down at the feet with the line tied, for the launch again" % id)
+		_check(absf(m.best_recovery(m.player) - float(r["recovered"])) < 0.001 and m.best_recovery(m.player) > 0.0,
+			"chase (%s): the recovery time is kept for the match (%.1f s)" % [id, m.best_recovery(m.player)])
+		var up := await _wait_for(func() -> bool: return m.player.has_kite_in_air(), 25.0)
+		_check(up, "chase (%s): the recovered kite goes up again" % id)
+		# The AI keeps its respawn.
+		await _wait_for(func() -> bool: return m.rival.has_kite_in_air(), 20.0)
+		m.cuts.debug_cut(m.rival, m.player)
+		_check(m.chase_of(m.rival) == null and m.respawn_at.has(m.rival), "chase (%s): the AI rival gets its respawn, no chase" % id)
+		m.queue_free()
+		await _frames(2)
+
+	print("-- chase: a slow chase outlasts the debris lifetime")
+	Game.flags["chase"] = "true"
+	var ms: Match = await _new_match("rooftop", Game.Prep.NONE)
+	var slow := cs.duplicate() as ChaseSettings
+	slow.run_speed = 2.4
+	ms.chase_settings = slow
+	await _wait_for(func() -> bool: return ms.phase == Match.Phase.PLAYING, 60.0)
+	await _frames(120)
+	ms.cuts.debug_cut(ms.player, ms.rival)
+	var rs := await _follow_chase(ms, ms.player)
+	print("  slow run: %s in %.1f s" % [_stage_names(rs["stages"]), rs["time"]])
+	_check(rs["time"] > ms.player.kite_settings.free_lifetime + 1.0 and rs["kite_alive_late"] and rs["kite_lived"],
+		"chase: the chased kite is still there after the debris lifetime (%.0f s), and comes back" % ms.player.kite_settings.free_lifetime)
+	_check(rs["jumps"] >= 2, "chase: through the street door and back to the spot (two cuts of the view)")
+	ms.queue_free()
+	await _frames(2)
+
+	print("-- chase: the bike")
+	Game.flags["chase"] = "bike"
+	var mb: Match = await _new_match("rooftop", Game.Prep.NONE)
+	await _wait_for(func() -> bool: return mb.phase == Match.Phase.PLAYING, 60.0)
+	await _frames(120)
+	mb.cuts.debug_cut(mb.player, mb.rival)
+	var rb := await _follow_chase(mb, mb.player)
+	print("  rooftop on the bike: %s in %.1f s, recovered at %.1f s, street speed %.1f m/s, caught %s" % [
+		_stage_names(rb["stages"]), rb["time"], rb["recovered"], rb["street_speed"], rb.get("caught", false)])
+	_check(rb["riding"] and absf(float(rb["street_speed"]) - cs.bike_speed) < 0.1,
+		"chase: holding bike rides it in the street at the bike speed (%.2f m/s)" % rb["street_speed"])
+	_check(float(rb["recovered"]) > 0.0 and float(rb["recovered"]) < float(run_times.get("rooftop", 0.0)) - 1.0,
+		"chase: the bike gets the kite back sooner than running (%.1f s against %.1f s)" % [rb["recovered"], run_times.get("rooftop", 0.0)])
+	mb.queue_free()
+	await _frames(2)
+
+	print("-- chase: the match ends while the player is away")
+	Game.flags["chase"] = "true"
+	var me: Match = await _new_match("rooftop", Game.Prep.NONE)
+	var home_e := me.player.global_position
+	await _wait_for(func() -> bool: return me.phase == Match.Phase.PLAYING, 60.0)
+	await _frames(120)
+	me.cuts.debug_cut(me.player, me.rival)
+	var ce := me.chase_of(me.player)
+	await _wait_for(func() -> bool: return is_instance_valid(ce) and ce.stage == KiteChase.Stage.RUN and ce.can_ride(), 20.0)
+	me._finish()
+	_check(me.chase_of(me.player) == null and me.player.global_position.distance_to(home_e) < 0.05,
+		"chase: the end of the match brings the runner back to the spot")
+	var packed := await _wait_for(func() -> bool: return me.all_packed, 60.0)
+	_check(packed, "chase: and both flyers still pack up")
+	me.queue_free()
+	await _frames(2)
+
+	print("-- chase: the keys (bike and pull) with nobody else flying the player's kite")
+	Game.autopilot = false
+	var mk: Match = await _new_match("field", Game.Prep.NONE)
+	_check(mk.can_chase(mk.player) and not mk.can_chase(mk.rival), "chase: the player chases, the AI doesn't")
+	Game.flags.erase("chase")
+	_check(mk.can_chase(mk.player), "chase: a player at the keys chases without the dev flag")
+	mk.player.get_node("PlayerInput").queue_free()
+	mk._add_ai(mk.player, mk.rival)
+	await _wait_for(func() -> bool: return mk.phase == Match.Phase.PLAYING, 60.0)
+	await _frames(120)
+	mk.player.get_node("AIPilot").queue_free()
+	var keys := mk._add_input(mk.player, "")
+	await _frames(1)
+	mk.cuts.debug_cut(mk.player, mk.rival)
+	var ck := mk.chase_of(mk.player)
+	_check(ck != null and not ck.auto, "chase: the player at the keys gets a chase they drive")
+	await _wait_for(func() -> bool: return ck.stage == KiteChase.Stage.RUN, 5.0)
+	_hold("bike", 1.0)
+	await _frames(40)
+	_check(mk.player.want_bike and ck.riding and mk.player.travel == Flyer.Travel.RIDE and mk.player.bike != null,
+		"chase: holding the bike key rides the bike on open ground")
+	_hold("bike", 0.0)
+	await _frames(30)
+	_check(not ck.riding and mk.player.travel == Flyer.Travel.RUN and mk.player.bike == null, "chase: letting go runs again")
+	await _wait_for(func() -> bool: return ck.stage == KiteChase.Stage.RECOVER, 30.0)
+	await _frames(60)
+	_check(ck.stage == KiteChase.Stage.RECOVER and ck.progress == 0.0, "chase: the recovery waits for pull")
+	_hold("pull", 1.0)
+	await _frames(int(cs.recovery_time * 60.0 * 0.5))
+	var half := ck.progress
+	_hold("pull", 0.0)
+	await _frames(20)
+	_check(half > 0.4 and half < 0.6 and absf(ck.progress - half) < 0.02,
+		"chase: holding pull works through the recovery (%.2f after half the time) and letting go pauses it" % half)
+	_check(ck.recovery_step() == 1 and mk.player.kite_state == Flyer.KiteState.CARRIED,
+		"chase: past the reel-in the kite is in the hand, being packed")
+	_hold("pull", 1.0)
+	var back := await _wait_for(func() -> bool: return mk.chase_of(mk.player) == null, 10.0)
+	_hold("pull", 0.0)
+	_check(back and mk.player.kite_state == Flyer.KiteState.GROUNDED, "chase: finishing the recovery takes the player back for the launch")
+	keys.queue_free()
+	mk.queue_free()
+	await _frames(2)
+
+	print("-- chase: two players, each with their own marker")
+	Game.autopilot = true
+	Game.flags["chase"] = "true"
+	var ml: LocalMatch = await _new_local_match("rooftop", Game.Prep.NONE)
+	await _wait_for(func() -> bool: return ml.phase == Match.Phase.PLAYING, 60.0)
+	await _frames(120)
+	ml.cuts.debug_cut(ml.player, ml.rival)
+	await _wait_for(func() -> bool: return ml.rival.has_kite_in_air() and not ml.cuts.is_engaged(ml.rival), 5.0)
+	await _frames(30)
+	if ml.phase == Match.Phase.PLAYING and ml.rival.has_kite_in_air():
+		ml.cuts.debug_cut(ml.rival, ml.player)
+	var c1 := ml.chase_of(ml.player)
+	var c2 := ml.chase_of(ml.rival)
+	_check(c1 != null and c2 != null and c1 != c2, "chase (two players): both players chase their own kite")
+	if c1 and c2:
+		_check(c1.spot.distance_to(c2.spot) > 1.0, "chase (two players): the kites come down on different spots")
+		_check(not c1.wipes and not c2.wipes, "chase (two players): no screen wipes (the screen is shared)")
+		var hud := ml.get_node("HUD/Root/ChaseHud") as ChaseHud
+		await _wait_for(func() -> bool: return c1.stage == KiteChase.Stage.RUN and c2.stage == KiteChase.Stage.RUN, 5.0)
+		await _frames(2)
+		_check(hud != null and hud._marks.size() == 2 and hud._marks[0]["color"] != hud._marks[1]["color"]
+			and hud._marks[0]["name"] == "P1" and hud._marks[1]["name"] == "P2",
+			"chase (two players): two markers, one per player in their own colour")
+		var r1 := await _follow_chase(ml, ml.player)
+		_check(r1["stages"].has(KiteChase.Stage.RECOVER) and ml.chase_of(ml.player) == null,
+			"chase (two players): player 1's chase ends back at the spot (%s)" % _stage_names(r1["stages"]))
+		var both := await _wait_for(func() -> bool: return ml.chase_of(ml.rival) == null, 30.0)
+		_check(both and ml.rival.global_position.distance_to(ml.location.rival_spot.global_position) < 0.05,
+			"chase (two players): so does player 2's, from their own roof")
+	ml.queue_free()
+	await _frames(2)
+	Game.flags.erase("chase")

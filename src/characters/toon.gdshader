@@ -11,6 +11,9 @@ shader_type spatial;
 
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool use_texture = false;
+// Multiply in the vertex colours (meshes built in code with a colour per part, like the
+// chase bike). Used raw: the Compatibility renderer doesn't convert them.
+uniform bool use_vertex_color = false;
 uniform vec4 albedo_color : source_color = vec4(1.0);
 // Painted cloth folds on the second UV set (a grey multiplier, see
 // tools/blender/paint_outfits.py): fold_gain brings its neutral grey back to 1.
@@ -43,6 +46,9 @@ void fragment() {
 	vec4 c = albedo_color;
 	if (use_texture) {
 		c *= texture(albedo_texture, UV);
+	}
+	if (use_vertex_color) {
+		c.rgb *= COLOR.rgb;
 	}
 	c.rgb *= texture(fold_texture, UV2).rgb * fold_gain;
 	float luma = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));

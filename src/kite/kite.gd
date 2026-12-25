@@ -165,6 +165,17 @@ func release_tether() -> void:
 	_spin_sign = 1.0 if _rng.randf() < 0.5 else -1.0
 
 
+## A cut kite picked up again (a chase): it can be tied on and flown once more.
+func recover() -> void:
+	is_free = false
+	free_time = 0.0
+	nosedive = false
+	lift_scale = 1.0
+	trim_boost_deg = 0.0
+	visual_boost = 0.0
+	_crash_reported = false
+
+
 ## Where the line attaches: the bridle knot, slightly in front of the sail. It
 ## slides along the spine with bridle_height.
 func bridle_position() -> Vector3:

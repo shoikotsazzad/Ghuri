@@ -18,8 +18,8 @@ decision 11).
 - [x] A. Audit (docs/sprint8-9-audit.md)
 - [x] B. Wind and weather: gusts, drift, clear and cloudy, kite season, HUD warnings, weather
   card, flags, gust lean, tree LOD, frame time, tests (commit f333c79)
-- [ ] C. Chase mode: landing spots, guided drift, marker with distance arrow, run and bike (Shift),
-  recovery prompt and re-launch, two-player markers, tuning/chase.tres, tests
+- [x] C. Chase mode: landing spots, guided drift, marker with distance arrow, run and bike (Shift),
+  recovery prompt and re-launch, two-player markers, tuning/chase.tres, tests (chase 46/46)
 - [ ] D. Kite workshop: Workshop tab, frames, colours, tails, modifiers with the English effect
   line (green and red arrows), "workshop" save key, docs/workshop-balance.md, no-dominant-build test
 - [ ] E. Neighbourhood rivalry: weekly board (cuts, longest flight, wins, best recovery), areas at

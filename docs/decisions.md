@@ -58,3 +58,50 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     `docs/progress.md` lists the rest of Sprints 8 and 9 first, then Sprint 10, and
     `tools/autorun.sh` works through it in order. It also waits while another session is still
     changing files.
+
+## Part C: chase mode
+
+12. **The chase is how a player gets a cut kite back.** Someone playing (single player, and
+    both players in a local match) runs after their own cut kite instead of waiting out the
+    respawn. The match clock keeps running, so a cut costs fight time as before, but now the
+    player can win some of it back: running takes about 10-12 s from the cut to the kite in
+    hand, the bike about 9 s. The AI keeps its respawn, as the brief says. Story and online
+    matches keep the respawn too: the story's chapters teach other things, and online the
+    friend's PC would need the runner's position (online code changes only for hooks).
+13. **A guided glide, not a steered physics drift.** The cut kite tumbles free on the wind for
+    1.3 s, then follows a smooth curve (a cubic Bezier that starts along its drift and comes
+    down from above the spot) with a falling-leaf swing and rock. Steering the free rigid body
+    toward a spot left it stuck on roofs and parapets now and then; the curve always lands,
+    and every glide is checked against the world with rays and lifted until nothing is in the
+    way. The kite stays out of the debris list, so it is never faded or freed while chased.
+14. **Landing spots are markers in the location scenes** (`Chase/LandingSpots` on the rooftop:
+    seven in the street at x 10.6-11.4, z -16 to -58, clear of the lamp posts; `LandingSpots`
+    in the field: ten on the open playground downwind). The kite takes the spot nearest its
+    ground point plus 8 m downwind; a second chase never takes the first one's spot.
+15. **Routes.** Rooftop: back past the clothesline to the stair door, a wipe, out of a street
+    door on the ground floor of the same house, along the street. The two street doors (both
+    houses, on the street side) are new: a door is part of the building, not one of the banned
+    props. Player 2 in a local match uses their own roof's stair room and their own street
+    door. Field: straight there.
+16. **The bike.** Holding `bike` rides it in the street (rooftop) and anywhere on open ground
+    (the field has no road on the way). It is a placeholder from simple shapes (frame, swept
+    bar, saddle, rear carrier, spoked wheels: three meshes). The characters have no sitting
+    animation, so the boy stands on the pedals with both fists on the grips, as boys often
+    ride. Keys: Shift and pad B in single player; player 1 left Shift and pad 1 B; player 2
+    Slash and keypad period and pad 2 B (right Shift is already player 2's helper).
+17. **Catching.** A runner already waiting catches the kite out of the air once it is within
+    2.2 m of the spot, and the loose line comes in with it (the reel-in step is skipped). This
+    is what makes the bike worth holding: the glide is tuned so a runner on foot arrives a
+    couple of seconds after the kite lands, and a rider is there first.
+18. **Recovery.** Holding pull for 2.4 s works through reel in the loose line, pack the kite
+    (it goes into the hand, carried as on the walk) and ready to launch; letting go pauses it.
+    Then a wipe back to the spot, where the same kite goes down at the feet with the line tied
+    on and the launch starts again (`ground_kite()`). The recovery time (cut to ready) is kept
+    per match for the rivalry board's best recovery.
+19. **Two players share one screen,** so there are no full-screen wipes: a runner going
+    through a door is out of sight for 0.45 s. The shared camera keeps framing both spots
+    while a player is away (following a runner down into the street would pull it far back
+    and lose the other player's fight); each player follows their own chase by their marker
+    and their status line.
+20. **A safety net.** A chase still going after 45 s ends as if the kite were picked up, so a
+    bug can never leave a player without a kite for the rest of the match.

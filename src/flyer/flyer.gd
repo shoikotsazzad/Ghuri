@@ -40,6 +40,9 @@ signal kite_packed(flyer: Flyer)
 
 enum KiteState { NONE, GROUNDED, HELD, HELPER, FLYING, PACKED, CARRIED }
 enum Warning { NONE, SINKING, DIVING, WEAK_WIND, REEL_TOO_FAST }
+## What the flyer is doing in a chase (KiteChase sets it; the CharacterModel reads it):
+## running, riding the bike, or gathering in a cut kite's loose line.
+enum Travel { NONE, RUN, RIDE, GATHER }
 
 const KITE_SCENE := preload("res://src/kite/kite.tscn")
 ## Height of a lying kite's centre above the floor, m (geometry, not tuning).
@@ -77,6 +80,12 @@ var steer := 0.0
 var reel := false
 ## False after the match: pull, steer and reel are ignored.
 var controls_enabled := true
+## Held to ride the bike in a chase (written by PlayerInput).
+var want_bike := false
+## In a chase: running, riding (on `bike`) or neither. Set by KiteChase.
+var travel := Travel.NONE
+## The bike ridden in a chase (its grips are read by the CharacterModel), or null.
+var bike: ChaseBike
 ## Steering and reel speed multiplier. Below 1 after a nosedive crash last match.
 var handling := 1.0
 ## Use a helper for launches. Starts from launch_settings.helper_launch; toggle_helper() flips it.
@@ -405,6 +414,39 @@ func cut_line(seg: int) -> void:
 	kite_state = KiteState.NONE
 	_reset_flight()
 	line_cut.emit(self)
+
+
+## A chase takes the cut kite and the string still tied to it out of the debris, so they are
+## not faded and freed: {"kite": Kite, "line": KiteLine or null}. Empty when there is none.
+func take_cut_kite() -> Dictionary:
+	for i in _debris.size():
+		var d := _debris[i]
+		if is_instance_valid(d["kite"]):
+			_debris.remove_at(i)
+			return {"kite": d["kite"], "line": d["line"] if is_instance_valid(d["line"]) else null}
+	return {}
+
+
+## The loose end of a cut line falls from the hand (the flyer runs off to chase the kite).
+func drop_hand_piece() -> void:
+	for d in _debris:
+		var piece: KiteLine = d["line"] if is_instance_valid(d["line"]) else null
+		if piece and piece.pin_start and not is_instance_valid(d["kite"]):
+			piece.pin_start = false
+
+
+## A recovered kite back in the hand (a chase): carried at the side with no line, like the
+## kite on the walk, until ground_kite() puts it down for the launch.
+func receive_kite(k: Kite) -> void:
+	if puppet or not is_instance_valid(k):
+		return
+	remove_kite()
+	kite = k
+	k.recover()
+	k.set_held(true)
+	kite_state = KiteState.CARRIED
+	line_length = 0.0
+	_begin_blend()
 
 
 ## Remove all cut-away debris at once (used on restart).

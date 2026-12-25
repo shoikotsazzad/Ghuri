@@ -425,12 +425,19 @@ func _flyer_step(delta: float) -> void:
 		play("hold_kite")
 	elif busy and state != Flyer.KiteState.NONE:
 		play("pull" if (f.pull or f.reel) and flying else "hold_line")
+	elif f.travel == Flyer.Travel.RUN:
+		_play_moving("idle")  # chasing a cut kite
+	elif f.travel == Flyer.Travel.RIDE:
+		play("idle")  # standing on the bike's pedals
+	elif f.travel == Flyer.Travel.GATHER:
+		play("pull")  # gathering in a cut kite's loose line
 	else:
 		play(_rest_animation())
 	# Step in toward a kite held up for a hand launch (the arms can't reach it otherwise).
 	var reach := smoothstep(0.15, 0.9, f.lift_amount()) if held else 0.0
 	_step = move_toward(_step, held_step * reach, delta * 0.8)
-	position = _rest_position + Vector3(0.0, 0.0, -_step)
+	var riding := f.travel == Flyer.Travel.RIDE and is_instance_valid(f.bike)
+	position = _rest_position + Vector3(0.0, ChaseBike.STAND_HEIGHT if riding else 0.0, -_step)
 	_on_kite = 1.0 if carried else reach
 	# Small moves of the right fist that follow the action (drawing only).
 	var want := Vector3.ZERO
@@ -452,6 +459,18 @@ func _flyer_step(delta: float) -> void:
 		_spool.ratchet_engaged = f.ratchet_engaged
 		_spool.pay_out(f.line_rate * delta)
 		_spool.set_line_out(f.line_length)
+	if _spool:
+		_spool.visible = not riding
+	if riding:
+		# Both fists on the bike's grips, the bar running through them (the spool tucked away).
+		_weights = [1.0, 1.0]
+		for i in 2:
+			_ik[i].grip_hole = LINE_HOLE if i == RIGHT else FIST_HOLE_LEFT
+			_ik[i].grip_axis = f.bike.bar_axis()
+			_ik[i].grip_twist = 1.0
+			_targets[i].global_position = f.bike.grip_point(1.0 if i == RIGHT else -1.0)
+		_set_shapes(HandPose.Shape.GRIP, HandPose.Shape.GRIP)
+		return
 	if not busy:
 		# Hands free (between kites, after the match): the spool rides in the left fist.
 		_set_shapes(HandPose.Shape.FIST if _current == "cheer" else HandPose.Shape.RELAXED, HandPose.Shape.SPOOL)

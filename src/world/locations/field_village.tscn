@@ -10,13 +10,14 @@
 [ext_resource type="Script" path="res://src/world/props/scatter_prop.gd" id="9_scatter"]
 [ext_resource type="Script" path="res://src/world/props/flag_prop.gd" id="flag_prop"]
 
-[node name="FieldVillage" type="Node3D" node_paths=PackedStringArray("player_spot", "rival_spot", "walk_path")]
+[node name="FieldVillage" type="Node3D" node_paths=PackedStringArray("player_spot", "rival_spot", "walk_path", "landing_spots")]
 script = ExtResource("1_loc")
 display_name = "Field"
 wind_settings = ExtResource("4_wind")
 player_spot = NodePath("PlayerSpot")
 rival_spot = NodePath("RivalSpot")
 walk_path = NodePath("WalkPath")
+landing_spots = NodePath("LandingSpots")
 
 [node name="Atmosphere" type="Node3D" parent="."]
 script = ExtResource("5_atmo")
@@ -2837,6 +2838,38 @@ scale_range = Vector2(0.6, 1.2)
 clumping = 0.7
 color = Color(0.45, 0.52, 0.26, 1)
 shape_seed = 13
+
+[node name="LandingSpots" type="Node3D" parent="."]
+
+[node name="Ground1" type="Marker3D" parent="LandingSpots"]
+position = Vector3(-25, 0, -30)
+
+[node name="Ground2" type="Marker3D" parent="LandingSpots"]
+position = Vector3(-16, 0, -33)
+
+[node name="Ground3" type="Marker3D" parent="LandingSpots"]
+position = Vector3(-8, 0, -27)
+
+[node name="Ground4" type="Marker3D" parent="LandingSpots"]
+position = Vector3(0, 0, -24)
+
+[node name="Ground5" type="Marker3D" parent="LandingSpots"]
+position = Vector3(8, 0, -29)
+
+[node name="Ground6" type="Marker3D" parent="LandingSpots"]
+position = Vector3(16, 0, -33)
+
+[node name="Ground7" type="Marker3D" parent="LandingSpots"]
+position = Vector3(25, 0, -29)
+
+[node name="Ground8" type="Marker3D" parent="LandingSpots"]
+position = Vector3(-18, 0, -18)
+
+[node name="Ground9" type="Marker3D" parent="LandingSpots"]
+position = Vector3(12, 0, -17)
+
+[node name="Ground10" type="Marker3D" parent="LandingSpots"]
+position = Vector3(-2, 0, -12)
 
 [node name="Flags" type="Node3D" parent="."]
 

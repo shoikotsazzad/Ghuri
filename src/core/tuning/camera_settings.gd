@@ -63,6 +63,25 @@ extends Resource
 ## Vertical field of view for the gear check, degrees.
 @export_range(20.0, 90.0, 1.0) var gear_fov := 46.0
 
+@export_group("Chase")
+## Chasing a cut kite (single player): the camera follows this far behind the runner, m, and
+## this high above their feet, m.
+@export_range(0.5, 15.0, 0.1) var chase_back := 4.6
+@export_range(0.0, 10.0, 0.05) var chase_height := 2.3
+## It looks this far ahead of the runner, at this height, m.
+@export_range(0.0, 20.0, 0.1) var chase_look_ahead := 6.0
+@export_range(0.0, 5.0, 0.05) var chase_look_height := 1.1
+@export_range(20.0, 90.0, 1.0) var chase_fov := 58.0
+## How quickly it follows, 1/s.
+@export_range(0.1, 20.0, 0.1) var chase_smoothing := 4.0
+## It keeps this far in front of a wall between it and the runner, m.
+@export_range(0.0, 2.0, 0.05) var chase_wall_margin := 0.35
+## At the kite (the recovery): placed and aimed in the runner's frame (x right, y up, -z the
+## way they face, toward the kite), m, with this field of view.
+@export var chase_recover_offset := Vector3(2.6, 2.1, -3.9)
+@export var chase_recover_target := Vector3(-0.15, 0.75, -0.7)
+@export_range(20.0, 90.0, 1.0) var chase_recover_fov := 42.0
+
 @export_group("Two players")
 ## Local two-player: one camera for both. Distance upwind of the point between the two
 ## flyers' hands, m (it pulls further back when the kites spread wider than max_fov).

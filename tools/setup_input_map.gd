@@ -29,6 +29,8 @@ func _initialize() -> void:
 	_set_action("menu", [_key(KEY_ESCAPE), _joy_button(JOY_BUTTON_START, ALL_PADS)])
 	# The brass ratchet spool: lock or free the drum.
 	_set_action("ratchet", [_key(KEY_E), _joy_button(JOY_BUTTON_X)])
+	# Chasing a cut kite: hold to ride the bike on the road.
+	_set_action("bike", [_key(KEY_SHIFT), _joy_button(JOY_BUTTON_B)])
 	# Local two-player: each player has their own actions. Player 1 is on the left of the
 	# keyboard and the first gamepad, player 2 on the right of the keyboard and the second
 	# gamepad. Single player keeps the actions above (which also take the arrow keys).
@@ -38,6 +40,7 @@ func _initialize() -> void:
 	_set_action("p1_reel", [_key(KEY_S), _joy_axis(JOY_AXIS_TRIGGER_LEFT, 1.0, 0)])
 	_set_action("p1_helper_launch", [_key(KEY_H), _joy_button(JOY_BUTTON_Y, 0)])
 	_set_action("p1_ratchet", [_key(KEY_E), _joy_button(JOY_BUTTON_X, 0)])
+	_set_action("p1_bike", [_key(KEY_SHIFT, KEY_LOCATION_LEFT), _joy_button(JOY_BUTTON_B, 0)])
 	_set_action("p2_pull", [_key(KEY_ENTER), _key(KEY_KP_ENTER), _joy_button(JOY_BUTTON_A, 1),
 		_joy_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, 1)])
 	# Player 2 also has keypad keys, for keyboards that drop chords on the arrows.
@@ -48,6 +51,8 @@ func _initialize() -> void:
 	# Mac keyboards have no right Ctrl: right Alt (Option) works too.
 	_set_action("p2_ratchet", [_key(KEY_CTRL, KEY_LOCATION_RIGHT), _key(KEY_ALT, KEY_LOCATION_RIGHT),
 		_key(KEY_KP_0), _joy_button(JOY_BUTTON_X, 1)])
+	# Right Shift is player 2's helper, so their bike is the slash key beside it.
+	_set_action("p2_bike", [_key(KEY_SLASH), _key(KEY_KP_PERIOD), _joy_button(JOY_BUTTON_B, 1)])
 	var err := ProjectSettings.save()
 	print("Input map saved: ", error_string(err))
 	quit(0 if err == OK else 1)

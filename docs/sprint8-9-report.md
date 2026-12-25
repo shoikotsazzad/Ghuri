@@ -76,3 +76,29 @@ largest gust factor seen. "Gusty" is the share of time the gust warning is up.
 
 Everything passed against the real local Nakama server: see `docs/sprint6-online.md`, "Run on
 the real server".
+
+## Part C: chase mode (done)
+
+A player whose line is cut runs after the kite (decisions 12-20). Tuning: `tuning/chase.tres`
+(drift speed 6.5 m/s, run 5.2 m/s, bike 9.5 m/s, recovery 2.4 s, catch height 2.2 m).
+
+### Measured (headless `chase` test, the AI flying the kites)
+
+| Chase | Stages | Kite back in hand | Notes |
+|---|---|---|---|
+| Rooftop, running | watch, run, door, run, recover, back | 12.1 s | landed in the street at (10.6, 0, -30) |
+| Rooftop, bike | watch, run, door, run, wait, recover, back | 9.4 s | 9.5 m/s in the street, caught it in the air |
+| Field, running | watch, run, recover, back | 9.5 s | landed at (0, 0, -24) |
+| Rooftop, slowed to 2.4 m/s | watch, run, door, run, recover, back | 24.4 s | the kite outlives the 14 s debris lifetime |
+
+Also checked: the kite lands exactly on its spot; the recovered kite is the same kite, down at
+the feet with the line tied, and goes up again; the AI rival still respawns; the match ending
+mid-chase brings the runner home and both still pack up; the real bike and pull keys (riding,
+letting go, the recovery pausing); two players chase at once on different spots, with two
+markers in their own colours and no wipes.
+
+### Screenshots
+
+`docs/screenshots/sprint9/`: `chase_marker_falling.jpg` (the marker on the falling kite),
+`chase_street_bike.jpg` (the street on the bike, marker ahead), `chase_bike_closeup.jpg`,
+`chase_recovery_prompt.jpg`, `chase_two_players.jpg`.
