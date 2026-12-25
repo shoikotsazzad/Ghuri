@@ -165,6 +165,7 @@ func setup(m: Match) -> void:
 	hint_toast.modulate.a = 0.0
 	_build_weather()
 	_build_chase()
+	_build_tags()
 	if m.is_two_player():
 		_setup_two_players()
 	elif m.is_online():
@@ -980,6 +981,22 @@ func _build_chase() -> void:
 	var prefixes := {game.player: "p1_" if two else "", game.rival: "p2_" if two else ""}
 	var names := {game.player: "P1" if two else "", game.rival: "P2" if two else ""}
 	chase.setup(game, colors, prefixes, names)
+
+
+## The name tags over the kites in the air (KiteTags): YOU / RIVAL (or the friend's name),
+## P1 / P2 in two-player; the player's plate filled, the other outlined.
+func _build_tags() -> void:
+	var tags := KiteTags.new()
+	tags.name = "KiteTags"
+	($Root as Control).add_child(tags)
+	($Root as Control).move_child(tags, 0)  # under the cards, toasts and banners
+	var two := game.is_two_player()
+	var other := "RIVAL"
+	if game.is_online():
+		other = game.rival_title().to_upper()
+	var names := {game.player: "P1" if two else "YOU", game.rival: "P2" if two else other}
+	tags.setup(game, {game.player: player_color, game.rival: rival_color}, names,
+		{game.player: true, game.rival: false})
 
 
 ## What to do in a chase, for the status toast (`prefix`: the player's own keys).

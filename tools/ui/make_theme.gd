@@ -61,7 +61,7 @@ const BAR_WIDTH := 6
 
 ## The one type scale (px in the 1600 x 900 base viewport). Every label, button and HUD text uses one of these.
 const SIZE := {
-	"caption": 13,   # small capitals above values, badges
+	"caption": 15,   # small capitals above values, badges, chips (the smallest text: 12 px on a 720p screen)
 	"small": 16,     # secondary text, notes
 	"body": 19,      # body text, buttons
 	"lead": 23,      # subtitles, values

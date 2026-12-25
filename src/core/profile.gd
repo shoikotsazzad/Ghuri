@@ -79,6 +79,8 @@ var fullscreen := false
 var show_hints := true
 ## Skip the walk to the spot before a match (straight to the gear check).
 var skip_walk := false
+## Name tags over the kites in the air (KiteTags), so the sides aren't told apart by colour only.
+var kite_tags := true
 ## Story chapters finished on this PC, 0 to the number of chapters (the next one opens in the
 ## chapter list). This PC's, like the settings: not on the online account.
 var story_done := 0
@@ -568,6 +570,12 @@ func set_show_hints(on: bool) -> void:
 	changed.emit()
 
 
+func set_kite_tags(on: bool) -> void:
+	kite_tags = on
+	save_profile()
+	changed.emit()
+
+
 func set_skip_walk(on: bool) -> void:
 	skip_walk = on
 	save_profile()
@@ -616,6 +624,7 @@ func load_profile(path := SAVE_PATH) -> void:
 	fullscreen = PlayerRecord.flag(cfg.get_value("settings", "fullscreen", false))
 	show_hints = PlayerRecord.flag(cfg.get_value("settings", "show_hints", true), true)
 	skip_walk = PlayerRecord.flag(cfg.get_value("settings", "skip_walk", false))
+	kite_tags = PlayerRecord.flag(cfg.get_value("settings", "kite_tags", true), true)
 	story_done = maxi(PlayerRecord.whole(cfg.get_value("story", "done", 0)), 0)
 	rivalry.load_from(cfg, "rivalry")
 
@@ -641,6 +650,7 @@ func write_profile(path: String) -> Error:
 	cfg.set_value("settings", "fullscreen", fullscreen)
 	cfg.set_value("settings", "show_hints", show_hints)
 	cfg.set_value("settings", "skip_walk", skip_walk)
+	cfg.set_value("settings", "kite_tags", kite_tags)
 	cfg.set_value("story", "done", story_done)
 	rivalry.save_to(cfg, "rivalry")
 	return safe_write(cfg, path)

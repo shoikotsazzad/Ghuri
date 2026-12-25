@@ -186,7 +186,7 @@ The ornate gold and red frames in `UI and HUD` were mood only; the panels stay p
   cream edge. `UiFx` swaps the framed copy in on every button except quiet and card buttons.
 
 **Type** (Sprint 4). One size scale for every screen (`SIZE` in `tools/ui/make_theme.gd`, px at
-the 1600 x 900 base): caption 13, small 16, body 19, lead 23, card 28, heading 40, score 44,
+the 1600 x 900 base): caption 15, small 16, body 19, lead 23, card 28, heading 40, score 44,
 title 56, display 80, banner 104, logo 150.
 - Shrikhand (a round, festive display face, OFL): the GHURI logo, screen titles, panel headings
   and match banners.

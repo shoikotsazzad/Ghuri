@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Ghuri"
 config/description="3D kite-flying and kite-fighting game set in Bangladesh."
-config/version="0.3.0"
+config/version="0.10.0"
 run/main_scene="res://src/ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"

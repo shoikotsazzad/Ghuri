@@ -51,6 +51,7 @@ func _ready() -> void:
 	%Fullscreen.toggled.connect(Profile.set_fullscreen)
 	%Hints.toggled.connect(Profile.set_show_hints)
 	%SkipWalk.toggled.connect(Profile.set_skip_walk)
+	%KiteTags.toggled.connect(Profile.set_kite_tags)
 	%ResetButton.pressed.connect(_ask_reset.bind(true))
 	%ResetNo.pressed.connect(_ask_reset.bind(false))
 	%ResetYes.pressed.connect(_reset)
@@ -61,7 +62,7 @@ func _ready() -> void:
 	_panels.append(_licences)
 	_licences.back_pressed.connect(_back)
 	%LicencesButton.pressed.connect(_open_licences)
-	%Version.text = "Prototype  ·  v%s" % ProjectSettings.get_setting("application/config/version", "0")
+	%Version.text = "Version %s" % ProjectSettings.get_setting("application/config/version", "0")
 	Profile.changed.connect(_refresh)
 	Festivals.changed.connect(_refresh)
 	Festivals.check()
@@ -274,6 +275,7 @@ func _open_settings() -> void:
 	%Fullscreen.set_pressed_no_signal(Profile.fullscreen)
 	%Hints.set_pressed_no_signal(Profile.show_hints)
 	%SkipWalk.set_pressed_no_signal(Profile.skip_walk)
+	%KiteTags.set_pressed_no_signal(Profile.kite_tags)
 	_open(%SettingsCenter, %Volume)
 
 
