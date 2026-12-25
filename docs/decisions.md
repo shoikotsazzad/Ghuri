@@ -208,6 +208,8 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     - The rivalry board has `BoardRowPanel` and `BoardRowMinePanel` rows, with the existing
       badges for AI, YOU and P2.
     - The chase prompt is a `CalloutPlate` with a `SegmentBar`.
+## Part G: faces
+
 44. **Faces: the shape follows the expression sheet** (`docs/sprint8-9-audit.md`, section 3).
     The kids' skulls are narrower (0.073 m half-width, was 0.081), taper more toward the jaw
     and end in a longer lower face with a small, rounded chin. The jaw runs low across the chin

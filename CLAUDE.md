@@ -219,8 +219,9 @@ final art, music.
 
 ## Sprints 8 and 9
 
-- **Audit (done):** `docs/sprint8-9-audit.md`. Decisions: `docs/decisions.md`. Report (wind values,
-  frame times): `docs/sprint8-9-report.md`.
+- **Done.** Audit: `docs/sprint8-9-audit.md`. Decisions: `docs/decisions.md`. Report (wind values,
+  frame times, the balance table, the checklist, what is unfinished and why):
+  `docs/sprint8-9-report.md`.
 - **B, wind and weather (done):** see Weather below.
 - **C, chase mode (done):** see Chase below.
 - **D, kite workshop (done):** see Kite workshop under Menus and progression.

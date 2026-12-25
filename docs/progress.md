@@ -27,7 +27,7 @@ decision 11).
 - [x] F. UI push: selection light sweep, workshop and chase screens in the theme, wipes
 - [x] G. Faces: oval heads, almond eyes with lids, soft iris and catchlight, lips, skin variation,
   hair clumps, thinner face outline; screenshots in the walk, gear check and pull
-- [ ] Sprint 8-9 finish: full suite passing (single and two-player), docs/sprint8-9-report.md
+- [x] Sprint 8-9 finish: full suite passing (single and two-player), docs/sprint8-9-report.md
   complete (balance table, assumptions, unfinished items), all requested screenshots, CLAUDE.md
 
 ## Sprint 10

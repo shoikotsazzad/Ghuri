@@ -233,3 +233,56 @@ Decisions 44-51. The fix list from the audit's section 3:
 - `faces_pull_with_helper.jpg`: the main boy pulling, the helper standing by.
 - `faces_helper_hands_tug.jpg`: the helper's hands on the kite's spine as the boy tugs
   (rooftop helper launch), and the release.
+- `faces_rival_kid.jpg`: the rival's four expressions in a match (his smirk grins on one side).
+
+## Finish
+
+### Tests
+
+`tests/run_tests.sh`, all 18 groups pass (25 December 2026), 537 checks:
+
+| Group | Checks | Group | Checks | Group | Checks |
+|---|---|---|---|---|---|
+| flight | 14 | menus | 14 | festival | 46 |
+| line | 12 | prep | 23 | audio | 16 |
+| cut | 13 | local (two players) | 34 | weather | 60 |
+| ai | 6 | online | 53 | chase | 46 |
+| launch | 28 | story | 72 | workshop | 39 |
+| match | 27 | rivalry | 25 | faces | 9 |
+
+The online group ran over the loopback. The real server's test passed too, in this run on
+Colima (Part B, Server test).
+
+### The brief's checklist
+
+| Asked for | Where |
+|---|---|
+| Wind values per state | Part B, Wind values per state |
+| Frame time on the rooftop and the field | Part B, Frame time; checked again after the faces (Part G) |
+| The balance table | Part D, Balance table; the rules in `docs/workshop-balance.md` |
+| Every assumption | `docs/decisions.md` 1-51 |
+| Screenshots: rooftop clear, field cloudy, festival sky, gusty warning | `docs/screenshots/sprint8/` |
+| Screenshots: the chase marker | `docs/screenshots/sprint9/chase_marker_falling.jpg` |
+| Screenshots: the workshop with an effect preview | `docs/screenshots/sprint9/workshop_effect_preview.jpg` |
+| Screenshots: the rivalry board | `docs/screenshots/sprint9/rivalry_board.jpg` |
+| Screenshots: the main boy's face | `docs/screenshots/sprint9/faces_main_boy_before_after.jpg` |
+| Screenshots: the helper's hands in a pull | `docs/screenshots/sprint9/faces_helper_hands_tug.jpg` |
+| The main boy and the helper in the walk, the gear check and the pull | `faces_walk.jpg`, `faces_gear_check.jpg`, `faces_pull_with_helper.jpg`, `faces_helper_boy.jpg` |
+
+### Unfinished, and why
+
+- **Player 2's workshop build stays standard.** The shop edits Player 1's build, and a
+  workshop row in the two-player setup would crowd its three rows (kite, spool, area). The
+  build is saved per player, so the row can come later without a save change.
+- **Online matches fly shop kites without builds** (decision 28). A build changes the
+  physics, and the server would have to check it before the friend's PC trusts it. The join
+  metadata is the hook.
+- **The rivalry leaderboard is a hook, off.** `RivalryLeaderboard` holds the Nakama plan.
+  Turning it on needs a hosted server, and hosting is out of bounds.
+- **The rooftop runs at 56-58 fps, about 1 ms short of 60.** It is CPU-bound on draw calls; the
+  next steps are in Part B. The faces cost nothing measurable.
+- **The uncle wasn't shot close up in a match.** His face was checked in Blender's preview
+  (glasses on the new eye line, the moustache, the lines). The `faces` test covers his
+  material and shape keys, and he shows in `faces_walk.jpg` and `faces_helper_hands_tug.jpg`.
+- **The by-hand two-window online checklist** (Sprint 6) is still left for the owner; the
+  scripted two-process test passes.
