@@ -381,9 +381,9 @@ func flyers() -> Array[Flyer]:
 ## The people playing (for the gear check and the result screen): one entry per human flyer,
 ## with "flyer", "slot" (their profile record, 0 or 1), "prefix" (their input actions: "" in
 ## single player), "kite" (KiteType), "spool" (SpoolType) and "second_colours" (bool).
-## Autopilot runs have nobody.
+## Autopilot runs have nobody (unless --prep, see Game.no_players).
 func human_players() -> Array[Dictionary]:
-	if Game.autopilot:
+	if Game.no_players():
 		return []
 	return [{"flyer": player, "slot": 0, "prefix": "", "kite": player_kite, "spool": player.spool_type,
 		"second_colours": false}]

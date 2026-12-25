@@ -373,3 +373,10 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     licence and copyright, the engine's third-party parts from `Engine.get_copyright_info()`,
     the asset credits and the full licence texts. The export presets (audit) must include
     `assets/CREDITS.md` and the licence texts, which are not resources.
+71. **The playthrough is scripted, not hand-played:** nobody sits at this PC, so
+    `tools/playthrough.sh` drives the real menus and the gear checks with real input events
+    (`--dev-press`) and lets the AI fly (`--autopilot`), with screenshots every 5 s and the
+    console checked for errors, warnings and leaks at exit. To make that possible `--prep` now
+    gives the first match its walk and gear check even under `--autopilot`, and keeps the
+    players' seats so the gear check waits for their presses. The by-hand feel (the fight
+    satisfying the owner) still needs the owner's hands.

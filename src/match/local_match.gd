@@ -47,7 +47,7 @@ func _setup_pilots() -> void:
 ## Both players: player 1 (record 0, "p1_" keys) and player 2 (record 1, "p2_" keys, second
 ## colourway). Autopilot runs have nobody.
 func human_players() -> Array[Dictionary]:
-	if Game.autopilot:
+	if Game.no_players():
 		return []
 	return [
 		{"flyer": player, "slot": 0, "prefix": PREFIXES[0], "kite": player_kite,

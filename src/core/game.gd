@@ -71,6 +71,8 @@ var selected_location := "rooftop"
 ## What comes before the next match (taken by the match as it starts).
 var next_prep := Prep.NONE
 var autopilot := false
+## --prep has given its walk and gear check (to the first match).
+var _prep_flag_used := false
 ## True when the kite shop was opened from a match (pause menu or result screen): choosing a
 ## kite then starts a new match.
 var kite_select_from_match := false
@@ -258,13 +260,24 @@ func player_spool(index := 0) -> SpoolType:
 func take_prep() -> Prep:
 	var p := next_prep
 	next_prep = Prep.NONE
-	if flags.has("prep"):
-		p = Prep.GEAR if flags["prep"] == "gear" else Prep.FULL
+	if flags.has("prep") and not _prep_flag_used:
+		# Asked for, even under --autopilot (a playthrough: the walk and the gear check, then
+		# the AI flies). For the first match only: a restart or Play Again then goes as in
+		# the game (straight to the launch).
+		_prep_flag_used = true
+		return Prep.GEAR if flags["prep"] == "gear" else Prep.FULL
 	if autopilot:
 		return Prep.NONE
 	if p == Prep.FULL and Profile.skip_walk:
 		p = Prep.GEAR
 	return p
+
+
+## True when nobody sits at the keys: --autopilot, unless --prep asks for the walk and the
+## gear check too (a playthrough: the gear check waits for the players' presses, then the AI
+## flies).
+func no_players() -> bool:
+	return autopilot and not flags.has("prep")
 
 
 func location_scene_path() -> String:

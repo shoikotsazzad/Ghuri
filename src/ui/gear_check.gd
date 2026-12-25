@@ -417,7 +417,7 @@ func _refresh(i: int) -> void:
 	var two := _players.size() > 1
 	if two:
 		go.disabled = not done
-		go.text = "Ready!" if bool(p["ready"]) else "Ready"
+		go.text = "READY!" if bool(p["ready"]) else "READY"  # after UiFx: in capitals like every button
 	else:
 		var was_disabled := go.disabled
 		go.disabled = not done

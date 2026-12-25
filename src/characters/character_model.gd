@@ -804,6 +804,8 @@ func _spine_grip(kite: Kite) -> Transform3D:
 func _on_skeleton_updated() -> void:
 	if role != Role.FLYER or _flyer == null or _spool == null or _hand_bones[LEFT] < 0:
 		return
+	if not _skeleton.is_inside_tree():
+		return  # the scene is being changed: its last skeleton update comes after it left
 	var sk_xf := _skeleton.global_transform
 	var left := sk_xf * _skeleton.get_bone_global_pose(_hand_bones[LEFT])
 	var in_hand := Transform3D(Basis(Vector3(0, 0, 1), Vector3(0, 1, 0), Vector3(-1, 0, 0)), SPOOL_HOLE)

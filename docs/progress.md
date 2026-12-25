@@ -41,7 +41,8 @@ decision 11).
   three fonts, all used, all through the theme; the theme is also the project theme
 - [x] Final pass: docs/credits.md complete and tools/check_credits script (tools/check_credits.py:
   220 shipped files, all credited; a Licences page in Settings for the engine's notice)
-- [ ] Final pass: full playthrough, single player and two-player, fixes committed
-- [ ] Final pass: docs/bugs.md with repro steps, each bug fixed and committed
+- [x] Final pass: full playthrough, single player and two-player, fixes committed (tools/playthrough.sh
+  single and two: no errors, warnings or leaks)
+- [x] Final pass: docs/bugs.md with repro steps, each bug fixed and committed (B1-B4)
 - [ ] Final audit: docs/final-audit.md (10 areas), every Critical and High fixed
 - [ ] docs/session-summary.md written and committed

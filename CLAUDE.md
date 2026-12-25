@@ -479,7 +479,9 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
     just the gear check.
   - A new kite chosen from a match: the gear check only (GEAR).
   - Restart and Play Again: neither (NONE), nor do autopilot runs or a match scene run
-    straight from the editor or a test (use `--prep` for those).
+    straight from the editor or a test (use `--prep` for those: it gives the first match its
+    walk and gear check, also under `--autopilot`, where the gear check then waits for real
+    presses while the AI flies; `Game.no_players()`).
 - **The walk** (`src/match/intro_walk.gd`, `tuning/prep.tres` `PrepSettings`): the boy carries
   the kite at his side by its spine and the spool in his left fist, along the location's
   `walk_path` markers to its `player_spot`, then turns with the wind at his back.
@@ -1092,6 +1094,10 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://tests/online_view.tscn -- --location=field --autopilot --friend-view
 # After changing tuning/match.tres or tuning/online.tres: rewrite the referee's numbers
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script tools/nakama/export_tuning.gd
+# A scripted playthrough from the main menu (real input events, the AI flying, nothing saved;
+# screenshots and the console checked for errors, warnings and leaks): single or two players
+tools/playthrough.sh single /tmp/pt_single
+tools/playthrough.sh two /tmp/pt_two
 # Check that all game text is English (no Bengali script, no stray non-ASCII, no Bangla words)
 python3 tools/check_english.py
 # Check the credits: every shipped file in docs/credits.md (and third-party ones in

@@ -411,7 +411,7 @@ func _set_new_account(on: bool) -> void:
 	_new_account = on
 	_name_row.visible = on
 	_login_heading.text = "Make an account" if on else "Log in"
-	_login_button.text = "Create Account" if on else "Log In"
+	_login_button.text = "CREATE ACCOUNT" if on else "LOG IN"  # in capitals: UiFx only capitalises once
 	_tab_login.theme_type_variation = &"QuietButton" if on else &"TealButton"
 	_tab_new.theme_type_variation = &"TealButton" if on else &"QuietButton"
 	_login_message.text = ""
@@ -646,7 +646,7 @@ func _begin_wait(friend_name: String, joining: bool) -> void:
 	_wait_message.text = ("Getting into %s's match..." % friend_name if joining
 		else "%s has your invite to fly at the %s." % [friend_name, PLACES.get(_place, "Rooftop")])
 	_wait_detail.text = ""
-	_wait_button.text = "Cancel"
+	_wait_button.text = "CANCEL"
 	_wait_button.icon = UiFx.framed_icon(_wait_button, load("res://assets/ui/icons/close.png"))
 	_wait_spinner.modulate = get_theme_color(&"info", &"StatusChip")
 	_show(View.WAITING)
@@ -659,7 +659,7 @@ func _end_wait(heading: String, message: String) -> void:
 	_wait_detail.text = ""
 	_wait_spinner.rotation = 0.0
 	_wait_spinner.modulate = get_theme_color(&"warn", &"StatusChip")
-	_wait_button.text = "Back"
+	_wait_button.text = "BACK"
 	_wait_button.icon = UiFx.framed_icon(_wait_button, load("res://assets/ui/icons/back.png"))
 	_wait_close_at = Time.get_ticks_msec() / 1000.0 + outcome_time
 

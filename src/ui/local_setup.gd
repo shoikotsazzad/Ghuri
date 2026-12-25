@@ -276,8 +276,8 @@ func _build_row(i: int, row: int) -> Control:
 	about.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(caption)
 	text.add_child(item_name)
-	if id != "area":  # the area's line is its caption
-		text.add_child(about)
+	text.add_child(about)
+	about.visible = id != "area"  # the area's line is its caption
 	h.add_child(text)
 	var next := _arrow(1, _step.bind(i, id, 1))
 	h.add_child(next)
