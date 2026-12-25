@@ -1,12 +1,16 @@
 @tool
 class_name WorkshopPart
 extends Resource
-## One choice in the kite workshop (tuning/workshop.tres): a frame build or a tail. Each
-## changes the kite's weight, wind response and cut strength by a few percent. Every part
-## that changes anything has one strength and one weakness of the same size, so no build is
-## better than another on all three (see docs/workshop-balance.md).
+## One choice in the kite workshop (tuning/workshop.tres): a frame build or a tail. A frame
+## changes the kite's weight, wind response and cut strength by a few percent, with one
+## strength and one weakness of the same size, so no frame is better than another on all three
+## (see docs/workshop-balance.md). A tail has real physics instead (KiteTail, TailSettings):
+## the wind decides whether it helps.
 
-enum Tail { FLAP, RIBBONS, BOW_CHAIN }
+## MATCHED: the tail that suits the day's wind (the standard). FLAP: the paper flap alone.
+## RIBBONS and BOW_CHAIN: below the flap, with a count (and length) picked in the workshop.
+## NONE: no tail at all (only kites that may drop their flap).
+enum Tail { MATCHED, FLAP, RIBBONS, BOW_CHAIN, NONE }
 
 ## Saved in the profile's "workshop" key. Keep it stable once released.
 @export var id := ""
@@ -15,7 +19,7 @@ enum Tail { FLAP, RIBBONS, BOW_CHAIN }
 ## One short line under the row when this part is chosen.
 @export var description := ""
 
-@export_group("Handling (percent)")
+@export_group("Handling (percent, frames only)")
 ## Weight change, percent: mass and turning inertia. Up is heavier (worse: slower to climb
 ## and turn).
 @export_range(-10, 10, 1) var weight_pct := 0
@@ -31,10 +35,12 @@ enum Tail { FLAP, RIBBONS, BOW_CHAIN }
 @export_range(0.5, 2.5, 0.05) var stick_width := 1.0
 ## Frames: how the kite is put together, for the gear check. Empty: the kite's own.
 @export var assembly := ""
-## Tails: which tail is drawn.
-@export var tail := Tail.FLAP
-## Tails: the gear check's tail line. Empty: the tail is matched to the wind as before.
-@export var tail_note := ""
+## Tails: which tail it is.
+@export var tail := Tail.MATCHED
+## Tails: the count and length it starts at when picked (ribbons: count and metres each; bow
+## chain: bows).
+@export var start_count := 0
+@export_range(0.0, 4.0, 0.5) var start_length := 0.0
 
 
 ## The change as a vector (weight, wind response, cut strength), percent.

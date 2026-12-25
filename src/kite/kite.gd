@@ -12,7 +12,7 @@ signal crashed(kite: Kite)
 ## going just before, `normal` the contact normal.
 signal touched(kite: Kite, speed: float, normal: Vector3)
 
-const KiteMesh := preload("res://src/kite/kite_mesh.gd")
+const TAILS: TailSettings = preload("res://tuning/tails.tres")
 
 ## Tests set this to make the random spin/flutter repeatable. -1 = random.
 static var seed_base := -1
@@ -20,15 +20,16 @@ static var _spawned := 0
 
 @export var settings: KiteSettings
 
-## Colours, set by the flyer before the kite enters the tree.
+## How it is drawn (KiteModel), set by the flyer before the kite enters the tree. Null: a
+## Classic Fighter in the colours below.
+var look: KiteModel.Look
 var body_color := Color(0.80, 0.16, 0.14)
 var top_color := Color(0.98, 0.80, 0.22)
 var tail_color := Color(0.16, 0.20, 0.28)
-var stick_color := Color(0.33, 0.22, 0.12)
 var outline_color := Color("3b3036")
-## The workshop's tail (WorkshopPart.Tail) and stick thickness (x the Classic's).
-var tail_style := 0
-var stick_width := 1.0
+## The tail tied on (null: the paper flap alone), and what tails do (tuning/tails.tres).
+var tail: KiteTail
+var tail_settings: TailSettings = TAILS
 
 ## Inputs from the flyer, written every physics frame.
 var steer_input := 0.0
@@ -74,6 +75,12 @@ var _crash_reported := false
 var _spin_sign := 1.0
 var _spin_timer := 0.0
 var _rng := RandomNumberGenerator.new()
+# The tail's effects, worked out when it is tied on (set_tail).
+var _tail_strength := 0.0
+var _tail_rel := 0.0
+var _tail_drag := 0.0
+var _wobble_phase := Vector2.ZERO
+var _wobble_time := 0.0
 
 
 func _ready() -> void:
@@ -84,7 +91,7 @@ func _ready() -> void:
 		_rng.randomize()
 	_spin_sign = 1.0 if _rng.randf() < 0.5 else -1.0
 	_spin_timer = settings.spin_flip_interval
-	mass = settings.mass
+	_wobble_phase = Vector2(_rng.randf() * TAU, _rng.randf() * TAU)
 	gravity_scale = settings.gravity_scale
 	inertia = Vector3.ONE * settings.inertia
 	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
@@ -100,9 +107,55 @@ func _ready() -> void:
 	var box := BoxShape3D.new()
 	box.size = Vector3(settings.width * 0.85, settings.height * 0.85, 0.05)
 	($Shape as CollisionShape3D).shape = box
-	($Visual as MeshInstance3D).mesh = KiteMesh.build(settings.width, settings.height,
-		body_color, top_color, tail_color, stick_color, outline_color, settings.outline_width,
-		tail_style, stick_width)
+	set_tail(tail)
+
+
+## Ties a tail on (null: the paper flap alone): its weight goes on the kite, its drag and
+## steadiness into the flight, and it is drawn.
+func set_tail(t: KiteTail) -> void:
+	tail = t if t else KiteTail.flap_only()
+	var ts := tail_settings if tail_settings else TAILS
+	mass = settings.mass + tail.mass(ts)
+	_tail_strength = tail.strength(ts)
+	_tail_rel = maxf(_tail_strength - ts.flap_strength(), 0.0)
+	_tail_drag = maxf(tail.drag_area(ts) - ts.flap_drag, 0.0)
+	if look == null:
+		look = KiteModel.Look.new()
+		look.body = body_color
+		look.top = top_color
+		look.tail = tail_color
+		look.outline = outline_color
+	look.width = settings.width
+	look.height = settings.height
+	look.outline_width = settings.outline_width
+	look.bridle_height = settings.bridle_height
+	look.billow = settings.billow_depth
+	look.bend = settings.bow_bend
+	look.tail_shape = tail
+	var visual := get_node_or_null("Visual") as MeshInstance3D
+	if visual:
+		visual.mesh = KiteModel.build(look, _rng.randf() * TAU)
+
+
+## The tail's strength (0-1, TailSettings).
+func tail_strength() -> float:
+	return _tail_strength
+
+
+## What today's wind asks of the tail (0-1).
+func tail_need() -> float:
+	var ts := tail_settings if tail_settings else TAILS
+	return ts.need_for(Wind.current.base_speed() if Wind.current and Wind.current.settings else 6.5)
+
+
+## How short of the wind's need the tail is, 0-1: the kite wobbles, more in gusts.
+func tail_shortfall() -> float:
+	return (tail_settings if tail_settings else TAILS).shortfall(_tail_strength, tail_need())
+
+
+## How much too much tail it is for light air, 0-1: it holds the kite down.
+func tail_overload() -> float:
+	return (tail_settings if tail_settings else TAILS).overload(_tail_strength, tail_need())
 
 
 func _process(_delta: float) -> void:
@@ -205,6 +258,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if held:
 		return
 	var dt := state.step
+	var ts := tail_settings if tail_settings else TAILS
 	var bridle := bridle_offsets()  # x = below balanced, y = above
 	var b := state.transform.basis.orthonormalized()
 	var nose := b.y
@@ -229,7 +283,13 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		# A low bridle holds the sail flat to the wind: less lift. The flyer's
 		# lift_scale covers launch limits, a slack line and landing.
 		var lift := lift_scale * maxf(1.0 - bridle.x * settings.low_bridle_lift_loss, 0.05)
+		# Too much tail for light air: its weight and drag hold the kite down.
+		var overload := tail_overload() if _tail_rel > 0.0 else 0.0
+		if overload > 0.0:
+			lift *= 1.0 - ts.heavy_lift_loss * overload
 		force = -face * (q * cn * lift) + air_dir * (q * cd)
+		# The tail's drag past the flap's (a long tail flies a little lower in the window).
+		force += air_dir * (0.5 * settings.air_density * speed * speed * _tail_drag)
 	aero_force = force
 	var has_line := not is_free and tether_dir != Vector3.ZERO
 	var downwind := Wind.current.mean_direction() if Wind.current else Vector3.FORWARD
@@ -282,12 +342,25 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	else:
 		var slack := 1.0 - bridle_control
 		_pull_blend = move_toward(_pull_blend, 1.0 if pulling else 0.0, dt / settings.steer_blend_time)
-		var steer_rate := deg_to_rad(lerpf(settings.steer_rate_slack_deg, settings.steer_rate_taut_deg, _pull_blend)) * handling
+		# A tail past the flap's strength turns the kite slower, spins it less and rights it harder.
+		var tenths := _tail_rel * 10.0
+		var steer_rate := deg_to_rad(lerpf(settings.steer_rate_slack_deg, settings.steer_rate_taut_deg, _pull_blend)) \
+			* handling * maxf(1.0 - ts.steer_loss_per_tenth * tenths, 0.2)
 		# A high bridle makes a slack kite spin and stops it righting itself.
-		var spin := settings.idle_spin_deg * (1.0 + bridle.y * settings.high_bridle_spin_gain)
-		var self_right := settings.self_right * maxf(1.0 - bridle.y * settings.high_bridle_self_right_loss, 0.0)
+		var spin := settings.idle_spin_deg * (1.0 + bridle.y * settings.high_bridle_spin_gain) \
+			* maxf(1.0 - ts.spin_loss_per_tenth * tenths, 0.0)
+		var self_right := settings.self_right * maxf(1.0 - bridle.y * settings.high_bridle_self_right_loss, 0.0) \
+			* (1.0 + ts.self_right_gain_per_tenth * tenths)
 		# Positive roll is counter-clockwise seen from the flyer, so steering right is negative.
 		roll_target = -steer_input * steer_rate + _spin_sign * deg_to_rad(spin) * slack
+		# Too little tail for the wind: the kite wobbles, a little between gusts, hard in one.
+		var short := tail_shortfall()
+		if short > 0.0:
+			_wobble_time += dt
+			var gust := Wind.current.gust_level() if Wind.current and Wind.current.settings else 0.0
+			var f := TAU * ts.wobble_frequency * _wobble_time
+			var noise := 0.6 * sin(f + _wobble_phase.x) + 0.4 * sin(f * 2.37 + _wobble_phase.y)
+			roll_target += deg_to_rad(ts.wobble_deg) * short * lerpf(ts.wobble_calm_share, 1.0, gust) * noise
 		if nosedive and has_line:
 			# Nose to the ground, fast.
 			var down := Vector3.DOWN - face * face.dot(Vector3.DOWN)

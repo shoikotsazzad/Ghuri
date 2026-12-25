@@ -12,6 +12,10 @@ extends Resource
 @export_range(0.1, 10.0, 0.1) var steer_gain := 2.5
 ## It only pulls to dash when the nose is within this angle of where it wants to go, degrees.
 @export_range(5.0, 90.0, 1.0) var dash_aim_deg := 30.0
+## After this many hand launches in a row that come back down before the kite has taken its
+## climbing line, it calls the helper, as a flyer would with a heavy kite in a weak ground
+## wind (0: never).
+@export_range(0, 10) var helper_after_failed_launches := 2
 
 @export_group("Attack")
 ## Line it wants out before attacking, m.

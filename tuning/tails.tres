@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="TailSettings" format=3]
+
+[ext_resource type="Script" path="res://src/core/tuning/tail_settings.gd" id="1_tail"]
+
+[resource]
+script = ExtResource("1_tail")
+flap_drag = 0.01
+ribbon_drag_per_m = 0.012
+bow_drag = 0.014
+thread_drag_per_m = 0.001
+strength_scale = 0.04
+ribbon_mass_per_m = 0.008
+bow_mass = 0.005
+thread_mass_per_m = 0.002
+steer_loss_per_tenth = 0.02
+spin_loss_per_tenth = 0.07
+self_right_gain_per_tenth = 0.06
+need_zero_wind = 3.0
+need_full_wind = 10.0
+short_margin = 0.15
+wobble_full_shortfall = 0.4
+wobble_deg = 120.0
+wobble_calm_share = 0.33
+wobble_frequency = 1.6
+heavy_margin = 0.15
+heavy_need_below = 0.3
+heavy_full_excess = 0.4
+heavy_lift_loss = 0.15
+short_text = "Tail too short for this wind: the kite wobbles in the gusts."
+heavy_text = "Too much tail for this light wind: it weighs the kite down."
+good_text = "The tail suits the wind."
+message_seconds = 4.5
+flap_length = 0.17
+flap_width = 0.26
+ribbon_width = 0.06
+bow_size = Vector2(0.18, 0.1)
+bow_spacing = 0.3
+bow_loop = 0.1
+tassel_length = 0.3
+flutter = 0.12
+flutter_speed = 7.0
+flutter_waves = 2.4
+trail_back = 0.25

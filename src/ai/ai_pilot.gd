@@ -8,7 +8,7 @@ extends Node
 ## Launching: picks a kite up and lets it go at chest height, taps pull to tug a
 ## kite that lies far out (or reels it in when the line is too short), and taps
 ## pull for a helper. While the young kite is low it lets line out, tugging when
-## it sinks.
+## it sinks. After a couple of hand launches that fall back down it calls the helper.
 ##
 ## States: WAIT (no kite in the air), CLIMB (gain height and line), HOLD (pause), APPROACH
 ## (fly its kite across the other line so its own line hooks over), ENGAGED
@@ -45,6 +45,10 @@ var _cross_sign := 0.0
 ## Launch: a human pause before acting on a kite that has just come down.
 var _launch_wait := 0.0
 var _last_kite_state := -1
+## Hand launches in a row that came back down before the kite had its climbing line.
+var failed_launches := 0
+var _attempt_climbed := false
+var _attempt_life := -1
 
 
 func _ready() -> void:
@@ -61,8 +65,11 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	flyer.reel = false
 	if flyer.kite_state != _last_kite_state:
+		_count_launch(_last_kite_state, flyer.kite_state)
 		_last_kite_state = flyer.kite_state
 		_launch_wait = settings.reaction_time * _rng.randf_range(1.0, 2.0)
+	if flyer.kite_state == Flyer.KiteState.FLYING and flyer.line_length >= flyer.launch_settings.min_climb_line:
+		_attempt_climbed = true
 	if not flyer.has_kite_in_air():
 		flyer.steer = 0.0
 		_set_state(State.WAIT)
@@ -81,14 +88,36 @@ func _physics_process(delta: float) -> void:
 	flyer.pull = _wants_pull and (state == State.ENGAGED or err < deg_to_rad(settings.dash_aim_deg))
 
 
+## A hand launch that falls back to the ground before the kite has taken its climbing line
+## counts as failed; a new kite, or one that climbed, starts the count again. After
+## helper_after_failed_launches the next launch is a helper launch.
+func _count_launch(from: int, to: int) -> void:
+	if flyer.kite_life != _attempt_life:
+		_attempt_life = flyer.kite_life
+		failed_launches = 0
+		_attempt_climbed = false
+	if to != Flyer.KiteState.GROUNDED or from != Flyer.KiteState.FLYING or not flyer.has_line():
+		return
+	if _attempt_climbed:
+		failed_launches = 0
+	elif not flyer.use_helper:
+		failed_launches += 1
+	_attempt_climbed = false
+
+
 ## Get a kite off the ground (it is not flying yet).
 func _launch(delta: float) -> void:
 	_launch_wait -= delta
 	var ready := _launch_wait <= 0.0
 	match flyer.kite_state:
 		Flyer.KiteState.GROUNDED:
+			var n := settings.helper_after_failed_launches
 			if not ready:
 				flyer.pull = false
+			elif n > 0 and failed_launches >= n and not flyer.use_helper:
+				# Too heavy for a hand launch in this ground wind: the helper takes it out.
+				flyer.pull = false
+				flyer.toggle_helper()
 			elif flyer.kite_in_reach():
 				flyer.pull = true  # pick it up
 			elif flyer.line_length >= flyer.launch_settings.min_climb_line:

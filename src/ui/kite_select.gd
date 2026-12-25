@@ -310,10 +310,12 @@ func _show_build(animate: bool) -> void:
 	var w := PlayerRecord.WORKSHOP
 	%KiteName.text = "Your %s" % base.display_name
 	var paper := String(_workshop.build["paper"])
-	%About.text = "%s frame, %s tail, %s." % [w.frame(_workshop.build["frame"]).display_name,
-		w.tail(_workshop.build["tail"]).display_name.to_lower(),
-		"its own paper" if paper == "" else "%s paper" % Profile.KITES.find(paper).display_name]
-	_fill_effect(w.effect(_workshop.build))
+	var tail := w.tail_of(_workshop.build, base)
+	%About.text = "%s frame, %s, %s." % [w.frame(_workshop.build["frame"]).display_name,
+		"the tail matched to the wind" if tail == null and base.own_tail == null \
+			else (tail if tail else base.own_tail).describe(),
+		"its own paper" if paper == "" else "paper: %s" % k.variant().display_name.to_lower()]
+	_fill_effect(w.effect(_workshop.build, base))
 	_stat_names(["WEIGHT", "WIND RESPONSE", "CUT STRENGTH"])
 	%WeightWord.text = _word(k.weight, ["Very light", "Light", "Medium", "Heavy", "Very heavy"])
 	%WindWord.text = _word(k.wind_response, ["Very slow", "Slow", "Steady", "Quick", "Very quick"])

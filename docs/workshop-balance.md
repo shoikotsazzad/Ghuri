@@ -12,14 +12,20 @@ against the rules below each time it runs.
 - **Better** means lighter, quicker in the wind, or sharper in a duel. **Worse** is the
   opposite. The shop's effect line shows better in green and worse in red. The arrow points
   the way the value moves.
-- **Each frame and tail that changes anything has one strength and one weakness, of the
-  same size.** Because of that, every build's gains and losses add up to zero. So:
-  - no build is better than the standard build on all three values;
-  - no build beats another build on all three values.
-- **Each choice** moves a value by 10% or less. A frame and a tail together can move one
-  value by up to 14%.
-- **Paper is looks only.** The colourways come from the shop's kites, and each opens with its
-  kite.
+- **Each frame that changes anything has one strength and one weakness, of the same size.**
+  Because of that, every frame's gains and losses add up to zero. So:
+  - no frame is better than the standard frame on all three values;
+  - no frame beats another frame on all three values.
+- **Each frame** moves a value by 10% or less.
+- **Tails are physics, not percents.** Since the Sprint 3C run a tail is a real tail (see
+  `docs/tail-table.md`): its mass is added to the kite, its drag pulls on it, and past the
+  flap each tenth of strength costs steering and adds steadiness. Its gain, steadiness in
+  gusty wind, is not one of the three values, so the effect line shows only its costs: the
+  weight (the tail's mass against the kite's) and the wind response (the steering it costs).
+  The right tail for the wind is the trade: too little wobbles in gusts, too much weighs the
+  kite down in light air.
+- **Paper is looks only.** The papers are the kite's own colourways (three for each regular
+  kite, two for the festival kites).
 
 ## What a percent does
 
@@ -41,37 +47,28 @@ The build is applied to a copy of the kite and its `KiteSettings`. The shop kite
 | Frame: Double Spine | 0 | -8% | +8% | bites harder / turns slower |
 | Frame: Cane Bow | +8% | +8% | 0 | quicker / heavier |
 | Frame: Smoked Bamboo | -6% | -6% | 0 | lighter / slower |
-| Tail: Paper Flap (standard) | 0 | 0 | 0 | none |
-| Tail: Ribbons | 0 | -6% | +6% | firmer in a duel / slower |
-| Tail: Bow Chain | +6% | +6% | 0 | quicker / heavier |
 
-The frames change only the spine and bow's colour and thickness, never the Classic shape. The
-tails are drawn simply: the flap, two ribbon streamers, or five paper bows on a string.
+The frames change only the spine and bow's colour and thickness, never the kite's shape.
 
-## Every build
+## The tails
 
-The total is the sum of the gains (lighter, quicker, sharper) minus the losses. It is zero
-for every build.
+| Tail | What it ties on | Effect line (Classic Fighter, 0.30 kg) |
+|---|---|---|
+| Matched to the wind (standard) | the tail that suits today's wind from the kite's own range | none: the kite flies as tuned |
+| Paper flap only | nothing below the flap | none |
+| Ribbons | 1-2 ribbons, 1.0-3.0 m in 0.5 m steps (inside the kite's range) | one 1.5 m ribbon: weight +5%, wind response -6% |
+| Bow chain | 3-7 bows (inside the kite's range) | five bows: weight +11%, wind response -13% |
+| No tail (Night Hawk only) | the flap comes off too | none |
 
-| Frame | Tail | Weight | Wind response | Cut strength | Total |
-|---|---|---|---|---|---|
-| Split Bamboo | Paper Flap | +0% | +0% | +0% | 0 |
-| Split Bamboo | Ribbons | +0% | -6% | +6% | 0 |
-| Split Bamboo | Bow Chain | +6% | +6% | +0% | 0 |
-| Thin Bamboo | Paper Flap | -8% | +0% | -8% | 0 |
-| Thin Bamboo | Ribbons | -8% | -6% | -2% | 0 |
-| Thin Bamboo | Bow Chain | -2% | +6% | -8% | 0 |
-| Double Spine | Paper Flap | +0% | -8% | +8% | 0 |
-| Double Spine | Ribbons | +0% | -14% | +14% | 0 |
-| Double Spine | Bow Chain | +6% | -2% | +8% | 0 |
-| Cane Bow | Paper Flap | +8% | +8% | +0% | 0 |
-| Cane Bow | Ribbons | +8% | +2% | +6% | 0 |
-| Cane Bow | Bow Chain | +14% | +14% | +0% | 0 |
-| Smoked Bamboo | Paper Flap | -6% | -6% | +0% | 0 |
-| Smoked Bamboo | Ribbons | -6% | -12% | +6% | 0 |
-| Smoked Bamboo | Bow Chain | +0% | +0% | +0% | 0 |
+## Every frame
 
-Smoked Bamboo with a Bow Chain flies like the standard build: a look, not a trade.
+| Frame | Weight | Wind response | Cut strength | Total |
+|---|---|---|---|---|
+| Split Bamboo | +0% | +0% | +0% | 0 |
+| Thin Bamboo | -8% | +0% | -8% | 0 |
+| Double Spine | +0% | -8% | +8% | 0 |
+| Cane Bow | +8% | +8% | +0% | 0 |
+| Smoked Bamboo | -6% | -6% | +0% | 0 |
 
 ## Where it applies
 
@@ -88,6 +85,8 @@ Smoked Bamboo with a Bow Chain flies like the standard build: a look, not a trad
 ## Saving
 
 Each player's build is kept under the `workshop` key of their section in
-`user://profile.cfg`, as `{"frame", "paper", "tail"}`. It stays on this PC (the online account
-doesn't hold it), like the seen unlocks. An unknown part, or a paper whose kite is still
-locked, falls back to standard.
+`user://profile.cfg`, as `{"frame", "paper", "tail", "tail_count", "tail_length"}` (the paper
+is the colourway's number, "" for the kite's own). It stays on this PC (the online account
+doesn't hold it), like the seen unlocks. An unknown part falls back to standard; a save from
+before the colourways (a paper named after a kite) or the physical tails (the "flap" tail)
+loads as the standard.

@@ -68,11 +68,17 @@ const CARRY_GRIP_DEPTH := 0.035
 @export var line_color := Color(0.75, 0.10, 0.15)
 ## Border string around the kite sail.
 @export var kite_outline_color := Color("3b3036")
-## The kite workshop's look (set by the match from the kite it flies): the tail drawn
-## (WorkshopPart.Tail), and the spine and bow's colour and thickness.
-var kite_tail_style := 0
-var kite_stick_color := Color(0.33, 0.22, 0.12)
-var kite_stick_width := 1.0
+## The kite flown, with any workshop build (set by the match): its model and marks, its frame
+## and the tails it may carry. Null: a Classic Fighter in the colours above (the rival's own).
+var kite_type: KiteType
+## Fly the kite's next colourway (player 2 in the same kite and colours as player 1).
+var kite_second := false
+## A tail tied on by hand for this match (the story's lesson). Null: the kite's own choice.
+var tail_override: KiteTail
+## The tail tied on the kite in use (worked out when it is made, from the wind).
+var tail: KiteTail
+## What tails do (tuning/tails.tres).
+@export var tail_settings: TailSettings = preload("res://tuning/tails.tres")
 
 @export_group("Helper and effects")
 ## Dust thrown up when a kite crashes.
@@ -1114,14 +1120,66 @@ func _spawn_kite() -> void:
 	kite.top_color = kite_top_color
 	kite.tail_color = kite_tail_color
 	kite.outline_color = kite_outline_color
-	kite.tail_style = kite_tail_style
-	kite.stick_color = kite_stick_color
-	kite.stick_width = kite_stick_width
+	kite.look = kite_look()
+	tail = flight_tail()
+	kite.tail = tail
+	kite.tail_settings = tail_settings
 	kite.handling = handling
 	kite.top_level = true
 	add_child(kite)
 	kite.crashed.connect(_on_kite_crashed)
 	kite.touched.connect(_on_kite_touched)
+
+
+## How this flyer's kite is drawn: the kite's model, colourway and frame, in the colours the
+## match gave this flyer.
+func kite_look() -> KiteModel.Look:
+	var look := KiteModel.look_of(kite_type, kite_second) if kite_type else KiteModel.Look.new()
+	look.body = kite_body_color
+	look.top = kite_top_color
+	look.tail = kite_tail_color
+	look.outline = kite_outline_color
+	return look
+
+
+static var _classic_rules: KiteType
+
+## The tail for the next kite: one tied on by hand, else the kite's own choice (picked in the
+## workshop, its own tail, or the one that suits today's wind).
+func flight_tail() -> KiteTail:
+	var rules := kite_type
+	if rules == null:
+		if _classic_rules == null:
+			_classic_rules = KiteType.new()  # its default tail ranges are the Classic's
+		rules = _classic_rules
+	if tail_override:
+		return rules.fit_tail(tail_override)
+	return rules.flight_tail(tail_need(), tail_settings)
+
+
+## Ties a tail on by hand (null: back to the kite's own choice), on the kite in use too.
+func set_tail_override(t: KiteTail) -> void:
+	tail_override = t
+	tail = flight_tail()
+	if is_instance_valid(kite):
+		kite.set_tail(tail)
+
+
+## What today's wind asks of the tail, 0-1 (TailSettings.need_for).
+func tail_need() -> float:
+	var speed := Wind.current.base_speed() if Wind.current and Wind.current.settings else 6.5
+	return tail_settings.need_for(speed)
+
+
+## Whether the tail in use suits the wind (TailSettings.Verdict).
+func tail_verdict() -> TailSettings.Verdict:
+	var t := tail if tail else flight_tail()
+	return tail_settings.verdict(t.strength(tail_settings), tail_need())
+
+
+## The short message after the launch about the tail and the wind.
+func tail_message() -> String:
+	return tail_settings.text_for(tail_verdict())
 
 
 func _make_line() -> void:

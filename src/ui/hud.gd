@@ -92,6 +92,12 @@ var _gust_slide := 0.0
 var _gust_tween: Tween
 var _light_toast: PanelContainer
 var _light_tween: Tween
+## The message after a launch about the tail and the wind (single player; two-player has one
+## by each card).
+var _tail_toast: PanelContainer
+var _tail_tween: Tween
+## Flyers already told about their tail this match.
+var _tail_told := {}
 
 @onready var clock: Label = %Clock
 @onready var player_score: Label = %PlayerScore
@@ -170,6 +176,8 @@ func setup(m: Match) -> void:
 		_setup_two_players()
 	elif m.is_online():
 		_setup_online()
+	for f: Flyer in ([m.player, m.rival] if m.is_two_player() else [m.player]):
+		f.kite_launched.connect(_on_tail_launch)
 	# The match enters its first phase in its own _ready, before this HUD hooks on,
 	# so catch up on it here (LAUNCH banner and control hints).
 	if m.phase == Match.Phase.LAUNCH:
@@ -470,7 +478,7 @@ func _build_side_toasts(c: Dictionary, left: bool, panel: Control) -> void:
 	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	$Root.add_child(box)
 	var align := Control.SIZE_SHRINK_BEGIN if left else Control.SIZE_SHRINK_END
-	for kind in ["hint", "status"]:
+	for kind in ["note", "hint", "status"]:
 		var toast := PanelContainer.new()
 		toast.theme_type_variation = &"ToastPanel"
 		toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -480,7 +488,7 @@ func _build_side_toasts(c: Dictionary, left: bool, panel: Control) -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 10)
 		var icon := TextureRect.new()
-		icon.texture = load("res://assets/ui/icons/%s.png" % ("gamepad" if kind == "hint" else "info"))
+		icon.texture = load("res://assets/ui/icons/%s.png" % {"hint": "gamepad", "note": "kite"}.get(kind, "info"))
 		icon.custom_minimum_size = Vector2(20, 20)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -498,6 +506,9 @@ func _build_side_toasts(c: Dictionary, left: bool, panel: Control) -> void:
 		if kind == "hint":
 			c["hint_toast"] = toast
 			c["hints"] = label
+		elif kind == "note":
+			c["note_toast"] = toast
+			c["note"] = label
 		else:
 			c["toast"] = toast
 			c["status"] = label
@@ -967,6 +978,9 @@ func _build_weather() -> void:
 	_light_toast = _plate(&"ToastPanel", "wind", "", "Light wind. Remove tail or use a helper launch.")
 	_light_toast.name = "LightToast"
 	root.add_child(_light_toast)
+	_tail_toast = _plate(&"ToastPanel", "kite", "", "")
+	_tail_toast.name = "TailToast"
+	root.add_child(_tail_toast)
 	if weather:
 		weather.light_hint.connect(_show_light_hint)
 
@@ -1083,6 +1097,55 @@ func _update_weather() -> void:
 		y += _gust_plate.size.y + 8.0
 	_light_toast.reset_size()
 	_light_toast.position = Vector2(wind_panel.position.x, y)
+	if _light_toast.visible:
+		y += _light_toast.size.y + 8.0
+	_tail_toast.reset_size()
+	_tail_toast.position = Vector2(wind_panel.position.x, y)
+
+
+## After a launch, how the tail suits the wind: always after the first launch of the match,
+## then again only when it doesn't suit.
+func _on_tail_launch(flyer: Flyer) -> void:
+	if _tail_told.has(flyer) and flyer.tail_verdict() == TailSettings.Verdict.GOOD:
+		return
+	_tail_told[flyer] = true
+	var text := flyer.tail_message()
+	var seconds := flyer.tail_settings.message_seconds
+	if not _cards.is_empty():
+		var c := _cards[_index_of(flyer)]
+		(c["note"] as Label).text = text
+		if c.get("note_tween"):
+			(c["note_tween"] as Tween).kill()
+		c["note_tween"] = _fade_note(c["note_toast"], seconds)
+		return
+	_plate_label(_tail_toast).text = text
+	if _tail_tween:
+		_tail_tween.kill()
+	_tail_toast.visible = true
+	_tail_tween = _fade_note(_tail_toast, seconds)
+
+
+## The tail message now showing ("" when none), for the tests.
+func tail_note_text(flyer: Flyer = null) -> String:
+	if not _cards.is_empty():
+		var c := _cards[_index_of(flyer if flyer else game.player)]
+		return (c["note"] as Label).text if (c["note_toast"] as Control).modulate.a > 0.01 else ""
+	return _plate_label(_tail_toast).text if _tail_toast.visible else ""
+
+
+func _fade_note(toast: Control, seconds: float) -> Tween:
+	var tw := create_tween()
+	tw.tween_property(toast, "modulate:a", 1.0, toast_fade_seconds)
+	tw.tween_interval(seconds)
+	tw.tween_property(toast, "modulate:a", 0.0, hint_fade_seconds)
+	if toast == _tail_toast:
+		tw.tween_callback(_tail_toast.hide)
+	return tw
+
+
+static func _plate_label(plate: Control) -> Label:
+	var labels := plate.find_children("*", "Label", true, false)
+	return labels[labels.size() - 1] as Label
 
 
 ## The light-wind hint: fades in, stays light_hint_seconds, fades out (the weather says when).

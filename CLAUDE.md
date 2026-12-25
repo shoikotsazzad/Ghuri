@@ -59,8 +59,9 @@ src/
   world/locations/     rooftop_town.tscn, field_village.tscn
   characters/          CharacterModel (toon people, animation, arm IK, finger poses),
                        toon/outline shaders
-  kite/                Kite rigid body (aerodynamics, bridle) and its procedural mesh;
-                       KiteType and KiteCatalog (the kites in the shop)
+  kite/                Kite rigid body (aerodynamics, bridle, tail); KiteModel (the six kite
+                       models, built in code), KiteTail, KiteVariant (colourways); KiteType and
+                       KiteCatalog (the kites in the shop)
   line/                KiteLine: Verlet chain string, rendering, cutting
   flyer/               Flyer: person + spool + kite + line + helper; launch, landing,
                        pack-up; player input; the latai (spool) the person holds
@@ -521,8 +522,8 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
     (`tuning/camera.tres`, Walk and Gear check groups). His pull key skips the walk.
 - **Gear check** (`src/ui/gear_check.tscn`, a CanvasLayer in `match.tscn`): at the spot the kite
   goes down on the ground (no line yet). A panel lists kite assembled, bridle attached, line
-  tied, tail matched to the wind (advice from the wind speed, `tail_wind_steps`; display only
-  until the tail table is approved) and spool loaded, with the kite and spool previews. Pull
+  tied, tail (the tail tied on and how it suits the wind: see Tails) and spool loaded, with the
+  kite and spool previews. Pull
   (or a click) ticks the next item; START (teal) stays disabled until all five are ticked. Then
   `Match.begin_launch()` ties the lines on and the launch starts. The press that hits START
   isn't taken as a pull (PlayerInput waits for it to be let go). The HUD is hidden until then.
@@ -563,13 +564,27 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 - **XP** (`tuning/progression.tres`, `ProgressionSettings`): points for a win, draw or loss, per
   cut, and per second your kite was up during the fight. Level n needs
   `first_level_xp * (n-1) + level_xp_step * (n-1)(n-2)/2` XP in total.
-- **Kites** (`tuning/kites.tres`, a `KiteCatalog` of `KiteType`): name, description, paper
-  colours, a second colourway (Player 2 in a local match), a tier (Common, Rare, Epic,
-  Legendary: the shop frame), XP to unlock, and 0–1 stat bars (weight, wind response, cut
-  strength) for the shop.
-  The match applies the chosen kite (`Game.player_kite()`) to the player's Flyer: its
-  `kite_settings` and paper colours. The line keeps the team colour. Until Sprint 3C all six
-  use `tuning/kite.tres`, so the stat bars are display only.
+- **Kites** (`tuning/kites.tres`, a `KiteCatalog` of `KiteType`): name, description, a model
+  (`KiteModel.Model`), colourways (`variants`, `KiteVariant`: three for each regular kite, two
+  for the festival kites), the tails it can carry, a tier (Common, Rare, Epic, Legendary: the
+  shop frame), XP to unlock, and 0–1 stat bars (weight, wind response, cut strength), which
+  follow its handling file.
+  - Each kite has its own handling, `tuning/kite_<id>.tres` (the Classic flies on
+    `tuning/kite.tres`): real size, mass, lift, steering and `cut_scale` (multiplies the line's
+    sharpness). The table and why: `docs/handling-table.md`. The `kites` test checks that the
+    six differ and the card bars follow them.
+  - The match applies the chosen kite (`Game.player_kite()`) to the player's Flyer
+    (`Flyer.kite_type`, `kite_second`). The line keeps the team colour. Player 2 in a local
+    match wears the next colourway only when both players fly the same kite in the same
+    colours (`KiteType.same_colours`).
+  - **The models** (`src/kite/kite_model.gd`, `KiteModel`; descriptions in
+    `docs/sprint3c-design.md`): Classic Fighter, Twin Eyes, Four Colours, Green Corners,
+    Festival Star and Night Hawk (a sharper nose). Each is built from separate parts: the paper
+    sail (billowing back between the sticks), a bamboo spine and bow (#C9A86A, the bow bent
+    back), corner patches, the marks (eyes, quarters, side patches, stars, lines), a two-leg
+    thread bridle (#EDE6D6), a dark border and the tail. One mesh, one surface:
+    vertex colours on `kite_paper.gdshader` (the tail flutters in the vertex shader, more in
+    gusts). `KitePreview` and the kite in the match use the same builder.
 - **Spools** (`tuning/spools.tres`, a `SpoolCatalog` of `SpoolType`). Unlocks are cosmetic
   except this one rule set:
   - Plain Cotton: the starter.
@@ -588,10 +603,14 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   need.
 - **Kite workshop** (the shop's Workshop tab, `WorkshopPanel`; `tuning/workshop.tres`, a
   `WorkshopCatalog` of `WorkshopPart`; rules and table in `docs/workshop-balance.md`):
-  - A build is a frame (builds of the Classic shape: stick colour and thickness only), a paper
-    (a regular kite's colourway, opening with that kite; looks only) and a tail (paper flap,
-    ribbons, bow chain: `KiteMesh` tail styles, drawn only). It goes on whichever kite the
-    player flies.
+  - A build is a frame (stick colour and thickness, and the frame's handling percents), a
+    paper (one of the kite's own colourways; looks only) and a tail: matched to the wind (the
+    standard), the paper flap only, ribbons (count and length), a bow chain (count) or none
+    (only kites that fly without one, the Night Hawk). Counts and lengths stay inside the
+    kite's own ranges (`KiteType.ribbon_count`, `ribbon_length`, `bow_count`). It goes on
+    whichever kite the player flies.
+  - A tail's effect is its physics (see Tails), shown as percents: weight (the tail's mass
+    against the kite's) and wind response (the steering it costs).
   - Each part that changes anything has one strength and one weakness of the same size, in
     percent of the kite's own values. Weight scales mass and inertia; wind response scales
     lift slope, steering rates and roll response; cut strength is `KiteType.cut_scale`, which
@@ -668,7 +687,7 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   - Each has a `PlayerInput` reading their own actions (`p1_*`, `p2_*`), plus their own
     helper, spool and hands.
   - Kites and spools come from each player's profile slot. Player 2's kite wears the kite's
-    second colourway.
+    next colourway when both players picked the same kite in the same colours.
   - Both lines use `tuning/line_player.tres`.
   - Same rules, timer, respawns, cutting and restart as single player.
   - No AI; under `--autopilot` the AI flies both.
@@ -918,6 +937,17 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   fly toward its nose. When the line goes slack the bridle loses control: the kite
   weathervanes, spins and drifts. That's the fighter-kite steering loop: slack to turn,
   pull to dash. A/D add direct steering. Cut kites have no tether and drift downwind.
+- **Tails** (`KiteTail`, numbers in `tuning/tails.tres`, `TailSettings`; table in
+  `docs/tail-table.md`): a tail's strength comes from its drag area (flap, ribbons per metre,
+  bows). It adds its mass and drag to the kite; past the flap's strength each tenth costs 2%
+  steering and 7% spin and adds 6% self-righting. The wind asks for a strength
+  (`need_for`: (base wind - 3) / 7). Too little in gusty wind: the kite wobbles (roll noise,
+  bigger in gusts). Too much in light wind: it loses up to 15% lift. The matched tail is the
+  nearest strength the kite can carry (`KiteType.matched_tail`); the Winter Heavyweight has its
+  own (two 2 m ribbons). After the first launch the HUD shows the result for
+  `message_seconds` ("The tail suits the wind.", "Tail too short for this wind...", "Too much
+  tail for this light wind..."), and later launches only when the tail is wrong. The story's
+  short, medium and long tails are real tails (`StoryMatch.TAIL_SHAPES`).
 - **Bridle height** (`bridle_height` in `tuning/kite.tres`, 0.5 = neutral): a low bridle
   loses lift and trim, so the kite sinks. A high bridle adds trim and spin and weakens
   self-righting, so it dives and spins. The HUD warns "SINKING" or "DIVING".

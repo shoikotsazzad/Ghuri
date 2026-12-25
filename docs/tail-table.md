@@ -53,13 +53,16 @@ size, so the drawn size changes nothing.
 
 ## Choosing a tail
 
-The workshop's tail row (in the shop) has four choices:
+The workshop's tail row (in the shop) has five choices:
 
 - **Matched to the wind** (the standard): at the gear check the flyer ties the tail that suits
   today's wind from the kite's own range, as a real flyer would. A kite flown this way flies as
   tuned.
-- **Paper flap only**, **Ribbons** (count and length) or **Bow chain** (count), each inside the
-  kite's range. A tail outside the range of the kite in use is put back inside it.
+- **Paper flap only**, **Ribbons** (count and length, in 0.5 m steps) or **Bow chain**
+  (count), each inside the kite's range. A tail outside the range of the kite in use is put
+  back inside it, and a style the kite can't carry is locked on its button.
+- **No tail**: shown only for the Night Hawk, the one kite that may drop its flap.
+- Saves from before the tails were physical (the old "flap" tail) load as the standard.
 
 ## What a tail does
 
@@ -78,13 +81,22 @@ Numbers in `tuning/tails.tres` (`TailSettings`).
 - **What the wind needs.** The wind asks for a strength of `(base wind - 3) / 7` (0 at 3 m/s,
   1 at 10 m/s): 0.50 on the rooftop, 0.57 in the field, 0.69 on a cloudy rooftop.
   - **Too little tail** (strength more than 0.15 under the need): the kite wobbles. A roll
-    disturbance of up to 120 deg/s for a full shortfall, a third of it between gusts and all
-    of it in a gust.
+    disturbance of up to 120 deg/s for a full shortfall (0.4 past the margin), a third of it
+    between gusts and all of it in a gust, changing at about 1.6 Hz.
   - **Too much tail in light wind** (strength more than 0.15 over the need, with a need under
-    0.3, below about 5 m/s): the tail's weight and drag hold the kite down.
+    0.3, below about 5 m/s): the tail's weight and drag hold the kite down, and it loses up to
+    15% of its lift (all of it 0.4 past the margin).
+- **Measured** (the `kites` test, the Classic): in a gusty 7.8 m/s wind the flap alone rolls
+  about 0.28 rad/s RMS against 0.01 with the matched tail; in a light 4.6 m/s wind two 2.5 m
+  ribbons hold it about 3 degrees lower than the flap alone.
 - **After the launch** a short message says how the tail suits the wind: "Tail too short for
   this wind: the kite wobbles in the gusts.", "Too much tail for this light wind: it weighs the
-  kite down." or "The tail suits the wind."
+  kite down." or "The tail suits the wind." It shows after the first launch of a match, and
+  after later launches only when the tail is wrong. In two-player each player's shows beside
+  their own card.
+- **The story's tails** (chapter 3, "Read the Wind"): short is the flap alone, medium one 1.0 m
+  ribbon, long one 1.5 m ribbon. The right one is the nearest strength to the wind's need (long
+  on the rooftop's 6.5 m/s).
 
 | Tail | Strength | Mass |
 |---|---|---|

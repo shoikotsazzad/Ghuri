@@ -19,8 +19,11 @@ The brief is `tools/prompts/main.txt`. The Sprints 1-10 queue is in
   feel needs the owner (15 values listed); launch, flight and line pass at 30 and 120 fps
 - [x] Q2. Tail table and handling table (docs/tail-table.md, docs/handling-table.md, decisions
   80-86; the 3C design notes kept in docs/sprint3c-design.md)
-- [ ] Q3. Six kite models and their variants, one handling entry per kite, tails that change
-  flight with a message after launch, ribbons and bow chain, a check that the six differ
+- [x] Q3. Six kite models and their variants, one handling entry per kite, tails that change
+  flight with a message after launch, ribbons and bow chain, a check that the six differ:
+  KiteModel builds the six from separate parts, three colourways each, physical tails
+  (tuning/tails.tres) with the after-launch message, the workshop's five tail choices, the
+  `kites` group (30 checks); all 24 groups pass; decisions 87-95
 - [ ] Q4. Spools and hands (three spools confirmed, the locked spool last, the hands in every
   pose, the line from the spool)
 - [ ] Q5. Assembly checklist on the HUD (spine, bow, bridle, flying line, tail; the launch

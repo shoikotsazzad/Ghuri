@@ -245,7 +245,6 @@ func _build_row(i: int, row: int) -> Control:
 	var preview: Control
 	if id == "kite":
 		var kp := KitePreview.new()
-		kp.second_colours = i == 1
 		kp.custom_minimum_size = Vector2(118, 118)
 		kp.spin_speed_deg = 28.0
 		preview = kp
@@ -416,8 +415,19 @@ func _show_item(i: int, id: String, animate: bool) -> void:
 		kp.kite = PlayerRecord.WORKSHOP.apply(item as KiteType, rec.workshop, Profile.KITES, rec.xp)
 		if animate:
 			kp.pop()
+		_match_colours()
 	else:
 		(p["spool_preview"] as SpoolPreview).spool = item as SpoolType
+
+
+## Player 2's kite wears its next colourway when it is the same kite in the same colours as
+## player 1's, as it will in the match.
+func _match_colours() -> void:
+	if _players.size() < 2 or not _players[0].has("kite_preview") or not _players[1].has("kite_preview"):
+		return
+	var a := (_players[0]["kite_preview"] as KitePreview).kite
+	var b := _players[1]["kite_preview"] as KitePreview
+	b.second_colours = KiteType.same_colours(a, b.kite)
 
 
 ## One line about a kite (its first sentence) or a spool (its rules).

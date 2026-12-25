@@ -1,19 +1,19 @@
 class_name WorkshopPanel
 extends VBoxContainer
-## The kite shop's Workshop tab: a row of choices each for the frame, the paper and the tail
-## (tuning/workshop.tres). Picking one changes `build` and emits `changed`; the shop shows the
-## kite with the build on it and the effect line, and saves it. Paper colourways open with
-## their kites; a locked one emits `locked_picked` with the reason.
+## The kite shop's Workshop tab: a row of choices each for the frame, the paper (the kite's
+## own colourways) and the tail (tuning/workshop.tres), and under the tail its size (how many
+## ribbons and how long, or how many bows) inside the kite's own ranges. Picking one changes
+## `build` and emits `changed`; the shop shows the kite with the build on it and the effect
+## line, and saves it. A tail the kite can't carry emits `locked_picked` with the reason.
 ## Menu code only: it reads the workshop catalog and the kite catalog.
 
 signal changed(build: Dictionary)
 signal locked_picked(text: String)
 
 const WORKSHOP: WorkshopCatalog = preload("res://tuning/workshop.tres")
-const LOCK_ICON := preload("res://assets/ui/icons/locked.png")
 const ROWS := [["frame", "FRAME"], ["paper", "PAPER"], ["tail", "TAIL"]]
 
-## The build being made ({"frame", "paper", "tail"}).
+## The build being made ({"frame", "paper", "tail", "tail_count", "tail_length"}).
 var build: Dictionary = WorkshopCatalog.STANDARD.duplicate()
 
 var _kites: KiteCatalog
@@ -24,6 +24,7 @@ var _buttons := {}
 ## key -> the Label under the row
 var _about := {}
 var _title: Label
+var _size_row: HFlowContainer
 
 
 func _init() -> void:
@@ -36,36 +37,55 @@ func setup(start: Dictionary, base: KiteType, kites: KiteCatalog, xp: int) -> vo
 	_kites = kites
 	_base = base
 	_xp = xp
-	build = WORKSHOP.clean(start, kites, xp)
+	build = WORKSHOP.clean(start)
 	if get_child_count() == 0:
 		_build_rows()
 	_title.text = "Building on your %s" % base.display_name
 	_fill_papers()
+	_fit_size()
 	_refresh()
 
 
-## Sets one choice (as a click would). Locked papers are refused.
+## Sets one choice (as a click would). A tail the kite can't carry is refused.
 func choose(key: String, id: String) -> void:
-	if key == "paper" and not WORKSHOP.paper_open(id, _kites, _xp):
-		var k := _kites.find(id)
-		locked_picked.emit("The %s colours open with the %s, at %s XP." % [k.display_name, k.display_name,
-			_thousands(k.xp_required)])
+	if key == "tail" and not WORKSHOP.tail_open(id, _base):
+		locked_picked.emit("The %s can't carry %s." % [_base.display_name,
+			"a bow chain" if WORKSHOP.tail(id).tail == WorkshopPart.Tail.BOW_CHAIN else "that tail"])
 		return
 	if String(build.get(key, "")) == id:
 		return
 	build[key] = id
+	if key == "tail":
+		# A newly picked tail starts at its own size, fitted to this kite.
+		var part := WORKSHOP.tail(id)
+		build["tail_count"] = part.start_count
+		build["tail_length"] = part.start_length
+		build = WORKSHOP.clean(build)
+		_fit_size()
 	_refresh()
 	changed.emit(build)
 
 
-## Back to the standard frame, the kite's own paper and the paper flap.
+## Sets the tail's size: how many ribbons or bows, and each ribbon's length (0: keep it).
+func choose_size(count: int, length := 0.0) -> void:
+	if count > 0:
+		build["tail_count"] = count
+	if length > 0.0:
+		build["tail_length"] = length
+	_fit_size()
+	_refresh()
+	changed.emit(build)
+
+
+## Back to the standard frame, the kite's own paper and the tail matched to the wind.
 func reset() -> void:
-	build = WORKSHOP.clean(WorkshopCatalog.STANDARD, _kites, _xp)
+	build = WORKSHOP.clean(WorkshopCatalog.STANDARD)
 	_refresh()
 	changed.emit(build)
 
 
-## The option button for a choice (tests and screenshots).
+## The option button for a choice (tests and screenshots). Sizes are under "size", with ids
+## like "count_2" and "length_1.5".
 func button(key: String, id: String) -> Button:
 	return (_buttons.get(key, {}) as Dictionary).get(id)
 
@@ -92,21 +112,30 @@ func _build_rows() -> void:
 		label.theme_type_variation = &"SectionLabel"
 		label.text = row[1]
 		add_child(label)
-		var flow := HFlowContainer.new()
-		flow.name = key.capitalize() + "Row"
-		flow.add_theme_constant_override(&"h_separation", 8)
-		flow.add_theme_constant_override(&"v_separation", 8)
+		var flow := _flow(key.capitalize() + "Row")
 		add_child(flow)
 		_buttons[key] = {}
 		if key != "paper":
 			var parts: Array[WorkshopPart] = WORKSHOP.frames if key == "frame" else WORKSHOP.tails
 			for part in parts:
 				_add_option(flow, key, part.id, part.display_name)
+		if key == "tail":
+			_size_row = _flow("TailSizeRow")
+			add_child(_size_row)
+			_buttons["size"] = {}
 		var about := Label.new()
 		about.theme_type_variation = &"DimLabel"
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		add_child(about)
 		_about[key] = about
+
+
+func _flow(node_name: String) -> HFlowContainer:
+	var flow := HFlowContainer.new()
+	flow.name = node_name
+	flow.add_theme_constant_override(&"h_separation", 8)
+	flow.add_theme_constant_override(&"v_separation", 8)
+	return flow
 
 
 func _add_option(flow: HFlowContainer, key: String, id: String, text: String) -> Button:
@@ -121,22 +150,21 @@ func _add_option(flow: HFlowContainer, key: String, id: String, text: String) ->
 	return b
 
 
-## Paper buttons: the kite's own colours, then every regular kite's colourway, each with a small
-## kite in those colours (locked ones in shadow, with a lock).
+## Paper buttons: the kite's colourways, its own first, each with a small kite in those
+## colours.
 func _fill_papers() -> void:
 	var flow := get_node("PaperRow") as HFlowContainer
 	for c in flow.get_children():
+		flow.remove_child(c)
 		c.queue_free()
 	_buttons["paper"] = {}
-	var entries: Array = [["", "Own colours", _base]]
-	for k in WORKSHOP.papers(_kites):
-		entries.append([k.id, k.display_name, k])
-	for e: Array in entries:
-		var k: KiteType = e[2]
-		var open := WORKSHOP.paper_open(e[0], _kites, _xp)
-		var b := _add_option(flow, "paper", e[0], "")
-		b.custom_minimum_size = Vector2(104, 88)
-		b.tooltip_text = e[1]
+	var variants := WORKSHOP.papers(_base)
+	for i in variants.size():
+		var v := variants[i]
+		var id := "" if i == 0 else str(i)
+		var b := _add_option(flow, "paper", id, "")
+		b.custom_minimum_size = Vector2(156, 96)
+		b.tooltip_text = v.display_name
 		var box := VBoxContainer.new()
 		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		box.offset_left = 5
@@ -149,53 +177,93 @@ func _fill_papers() -> void:
 		var icon := KiteIcon.new()
 		icon.custom_minimum_size = Vector2(0, 36)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var c := k.colours()
-		icon.body_color = c[0] if open else c[0].darkened(0.7)
-		icon.top_color = c[1] if open else c[1].darkened(0.7)
+		icon.body_color = v.body_color
+		icon.top_color = v.top_color
 		box.add_child(icon)
 		var name_label := Label.new()
 		name_label.theme_type_variation = &"CaptionLabel"
-		name_label.text = String(e[1]).to_upper()
+		name_label.text = ("Own colours" if i == 0 else v.display_name).to_upper()
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		name_label.max_lines_visible = 2
-		name_label.custom_minimum_size = Vector2(90, 0)
+		name_label.max_lines_visible = 3
+		name_label.custom_minimum_size = Vector2(142, 0)
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(name_label)
-		if not open:
-			var lock := TextureRect.new()
-			lock.texture = LOCK_ICON
-			lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			lock.size = Vector2(20, 20)
-			lock.position = Vector2(78, 6)
-			lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			b.add_child(lock)
+
+
+## Puts the tail's count and length inside the kite's ranges.
+func _fit_size() -> void:
+	if _base == null:
+		return
+	var t := WORKSHOP.tail_of(build, _base)
+	if t == null or t.style == KiteTail.Style.FLAP:
+		return
+	build["tail_count"] = t.count
+	build["tail_length"] = t.length
+
+
+## The size buttons for the tail picked: ribbons (how many, how long) or bows (how many).
+func _fill_sizes() -> void:
+	for c in _size_row.get_children():
+		_size_row.remove_child(c)
+		c.queue_free()
+	_buttons["size"] = {}
+	var part := WORKSHOP.tail(String(build["tail"]))
+	var t := WORKSHOP.tail_of(build, _base)
+	_size_row.visible = t != null and t.style != KiteTail.Style.FLAP
+	if not _size_row.visible:
+		return
+	var ribbons := part.tail == WorkshopPart.Tail.RIBBONS
+	var counts := _base.ribbon_count if ribbons else _base.bow_count
+	for n in range(maxi(counts.x, 1), counts.y + 1):
+		var word := ("%d ribbon" % n if n == 1 else "%d ribbons" % n) if ribbons else "%d bows" % n
+		var b := _size_button("count_%d" % n, word, t.count == n)
+		b.pressed.connect(choose_size.bind(n, 0.0))
+	if ribbons:
+		var m := _base.ribbon_length.x
+		while m <= _base.ribbon_length.y + 0.001:
+			var b := _size_button("length_%.1f" % m, "%.1f m" % m, is_equal_approx(t.length, m))
+			b.pressed.connect(choose_size.bind(0, m))
+			m += 0.5
+
+
+func _size_button(id: String, text: String, chosen: bool) -> Button:
+	var b := Button.new()
+	b.theme_type_variation = &"ChoiceButtonSelected" if chosen else &"ChoiceButton"
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 40)
+	b.set_meta("card", true)
+	_size_row.add_child(b)
+	(_buttons["size"] as Dictionary)[id] = b
+	return b
 
 
 func _refresh() -> void:
-	for key: String in _buttons:
+	for key: String in ["frame", "paper", "tail"]:
 		var chosen := String(build.get(key, ""))
 		for id: String in _buttons[key]:
 			var b: Button = _buttons[key][id]
-			var locked := key == "paper" and not WORKSHOP.paper_open(id, _kites, _xp)
+			var locked := key == "tail" and not WORKSHOP.tail_open(id, _base)
 			b.theme_type_variation = &"ChoiceButtonLocked" if locked \
 				else (&"ChoiceButtonSelected" if id == chosen else &"ChoiceButton")
+			# "No tail" only for a kite that may drop its flap.
+			if key == "tail":
+				b.visible = WORKSHOP.tail(id).tail != WorkshopPart.Tail.NONE or _base.flap_optional
+	_fill_sizes()
 	var f := WORKSHOP.frame(build["frame"])
-	var t := WORKSHOP.tail(build["tail"])
+	var part := WORKSHOP.tail(build["tail"])
 	_about["frame"].text = "%s  (%s)" % [f.description, WorkshopCatalog.effect_text(f.effect())] \
 		if f.effect() != Vector3i.ZERO else f.description
-	_about["tail"].text = "%s  (%s)" % [t.description, WorkshopCatalog.effect_text(t.effect())] \
-		if t.effect() != Vector3i.ZERO else t.description
+	var t := WORKSHOP.tail_of(build, _base)
+	if t == null:
+		_about["tail"].text = part.description if _base.own_tail == null \
+			else "Its own tail: %s." % _base.own_tail.describe()
+	else:
+		var e := WorkshopCatalog.tail_effect(_base, t)
+		var tied := "%s Tied on: %s." % [part.description, t.describe()]
+		_about["tail"].text = "%s  (%s)" % [tied, WorkshopCatalog.effect_text(e)] if e != Vector3i.ZERO else tied
 	var paper := String(build["paper"])
-	_about["paper"].text = "Your %s's own colours. Paper is looks only." % _base.display_name if paper == "" \
-		else "Paper in the colours of the %s. Paper is looks only." % _kites.find(paper).display_name
-
-
-static func _thousands(n: int) -> String:
-	var s := str(absi(n))
-	var out := ""
-	while s.length() > 3:
-		out = "," + s.right(3) + out
-		s = s.left(s.length() - 3)
-	return s + out
+	var v: KiteVariant = _base.variants[paper.to_int()] if paper != "" and WORKSHOP.paper_open(paper, _base) else null
+	_about["paper"].text = "Your %s's own colours. The paper changes the look only." % _base.display_name \
+		if v == null else "Your %s in %s. The paper changes the look only." % [_base.display_name,
+			v.display_name.to_lower()]

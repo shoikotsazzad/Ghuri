@@ -6,17 +6,14 @@ extends SubViewportContainer
 ## rendered once (cards). The paper is shaded as if the sail billowed. Built from the same
 ## mesh as the kite in the game.
 
-const KiteMesh := preload("res://src/kite/kite_mesh.gd")
 const SHADE := preload("res://src/ui/kite_paper_shade.gdshader")
-const STICK_COLOR := Color(0.33, 0.22, 0.12)
-const OUTLINE_COLOR := Color("3b3036")
 
 ## The kite to show. Empty shows the starter kite.
 @export var kite: KiteType:
 	set(value):
 		kite = value
 		_rebuild()
-## Use the kite's second colourway (player 2 in a two-player match).
+## Use the kite's next colourway (player 2 in the same kite and colours as player 1).
 @export var second_colours := false:
 	set(value):
 		second_colours = value
@@ -167,21 +164,17 @@ func _rebuild() -> void:
 	if k == null or k.kite_settings == null:
 		return
 	var s := k.kite_settings
-	var colours := k.colours(second_colours)
-	var body: Color = colours[0]
-	var top: Color = colours[1]
-	var tail: Color = colours[2]
+	var look := KiteModel.look_of(k, second_colours)
 	if silhouette:
 		# Locked: the kite's own colours, deep in shadow, so you can see what is coming.
-		body = body.darkened(0.72)
-		top = top.darkened(0.72)
-		tail = tail.darkened(0.72)
+		look.shadow = 0.72
 	# The game's border string is sized for a kite far away; close up it can be thinner.
-	var stick := k.stick_color if not k.built.is_empty() else STICK_COLOR
-	_mesh.mesh = KiteMesh.build(s.width, s.height, body, top, tail, stick, OUTLINE_COLOR,
-		s.outline_width * outline_scale, k.tail_style, k.stick_width)
+	look.outline_width = s.outline_width * outline_scale
+	_mesh.mesh = KiteModel.build(look)
 	_height = s.height
 	if shaded:
+		# The shading overlay doesn't flutter, so neither does the tail here.
+		(_mesh.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter(&"flutter", 0.0)
 		var m := ShaderMaterial.new()
 		m.shader = SHADE
 		m.set_shader_parameter(&"half_width", s.width * 0.5)
@@ -189,8 +182,10 @@ func _rebuild() -> void:
 		_mesh.material_overlay = m
 	else:
 		_mesh.material_overlay = null
-	# Frame the kite (with its tail) in the camera: a workshop tail hangs a good way lower.
-	var long_tail := k.tail_style != KiteMesh.TAIL_FLAP
+	# Frame the kite with its tail: a long tail hangs well below, so it runs off the bottom
+	# rather than shrinking the kite.
+	var drop := look.tail_shape.drop(KiteModel.TAILS, s.height) if look.tail_shape else 0.0
+	var long_tail := drop > 0.35 * s.height
 	var extent := maxf(s.width, s.height * (1.6 if long_tail else 1.2)) * framing
 	_camera.position = Vector3(0.0, -s.height * (0.28 if long_tail else 0.06),
 		extent * 0.5 / tan(deg_to_rad(_camera.fov * 0.5)))

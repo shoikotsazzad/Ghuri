@@ -109,6 +109,10 @@ extends Resource
 @export_range(0.05, 5.0, 0.05) var visual_grow_time := 1.2
 ## Width of the dark border string around the sail, as a fraction of the kite width.
 @export_range(0.0, 0.1, 0.001) var outline_width := 0.03
+## How deep the paper billows between the sticks, as a fraction of the kite width (drawn only).
+@export_range(0.0, 0.1, 0.001) var billow_depth := 0.03
+## How far the bow is bent back at the wing tips, as a fraction of half the width (drawn only).
+@export_range(0.0, 0.3, 0.005) var bow_bend := 0.06
 
 @export_group("Cut and crash")
 ## Cut strength: multiplies the line's manja sharpness (with the spool's and the workshop

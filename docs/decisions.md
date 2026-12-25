@@ -469,3 +469,37 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     anyone choosing it.
 86. **The Winter Heavyweight's long white tail** is two 2.0 m white ribbons, its own standard
     tail (the festival notes agreed a 2 m tail).
+87. **One mesh per kite, coloured in its vertices.** Each of the six models is built in code
+    (`KiteModel`) from separate parts (sail, spine, bow, patches, marks, bridle, border,
+    tail), but they go into one surface with the colours in the vertices and one shader
+    (`kite_paper.gdshader`). On the Compatibility renderer one draw call per kite matters more
+    than separate materials, and the tail's flutter lives in the same shader (its distance
+    down the tail in UV.x). The preview in the shop and the kite in the match use the same
+    builder, so they never differ.
+88. **Colourways replace the second colourway.** Each regular kite has three (`variants`), the
+    festival kites keep their two. The workshop's paper is now one of the kite's own
+    colourways instead of another kite's colours, so every paper fits the kite's marks (eyes,
+    quarters, corners). Player 2 in a local match wears the next colourway only when both
+    players fly the same kite in the same colours; otherwise each keeps what they chose.
+89. **The workshop's tails are physical**, with five choices: matched to the wind (the
+    standard), the paper flap only, ribbons (count and length), a bow chain (count) and none
+    (the Night Hawk only). The old percent table for tails is gone; their effect line shows
+    the tail's own costs (its mass against the kite's, the steering it costs). Old saves with
+    the "flap" tail, or a paper named after a kite, load as the standard build.
+90. **The story's tails are real tails** (short: the flap; medium: one 1.0 m ribbon; long: one
+    1.5 m ribbon), and the right one is the nearest strength to the wind's need, so the lesson
+    and the physics agree (long on the rooftop's 6.5 m/s, as before).
+91. **The tail message after the launch** shows after the first launch of a match, and after
+    later launches only when the tail is wrong, so a good tail isn't repeated at every respawn.
+92. **The AI calls its helper after two failed hand launches** (`helper_after_failed_launches`).
+    The bigger and heavier kites (Green Corners, the Winter Heavyweight) sometimes can't be
+    hand-launched in the field's ground wind; the trace showed the same with the flap alone,
+    so it isn't the tail. A real flyer would ask a friend to hold it up. Their handling table
+    values stay as approved.
+93. **A heavy tail costs up to 15% lift** in light air (`heavy_lift_loss`), on top of its
+    weight and drag: enough to see the kite sit lower (about 3 degrees with two 2.5 m ribbons
+    at 4.6 m/s), not enough to stop it flying.
+94. **`tail_wind_steps` is gone** from the prep settings: the gear check's tail line now reads
+    the tail actually tied on and says how it suits the wind.
+95. **The standard frame's bamboo is #C9A86A**, the colour the 3C notes give for the bamboo of
+    every kite; the other frames keep their own colours.

@@ -351,12 +351,17 @@ func _own_detail(p: Dictionary, id: String) -> String:
 		"line":
 			return "Knotted to the bridle, %d m out to start" % roundi(flyer.line_settings.start_length)
 		"tail":
-			if kite and kite.tail_note != "":
-				return kite.tail_note
-			var speed := _wind_speed()
-			var steps := game.prep_settings.tail_wind_steps if game.prep_settings else Vector2(3.5, 6.0)
-			var advice := "a short tail" if speed < steps.x else ("a medium tail" if speed < steps.y else "a long tail to keep it steady")
-			return "Wind %s m/s: %s" % [_wind_text(), advice]
+			# The tail tied on: the kite's own (its note), one picked in the workshop (and whether
+			# it suits the wind), or the one matched to today's wind.
+			var t := flyer.tail if flyer.tail else flyer.flight_tail()
+			var what := t.describe()
+			what = what[0].to_upper() + what.substr(1)
+			if kite and kite.own_tail and kite.tail_choice == null and flyer.tail_override == null:
+				return kite.tail_note if kite.tail_note != "" else what
+			if (kite and kite.tail_choice) or flyer.tail_override:
+				var verdict := ["suits", "is short for", "is heavy for"][flyer.tail_verdict()] as String
+				return "%s: it %s %s m/s wind" % [what, verdict, _wind_text()]
+			return "Wind %s m/s: %s, matched to it" % [_wind_text(), t.describe()]
 		"spool":
 			var name := spool.display_name if spool else "Plain Cotton"
 			if spool and spool.ratchet:

@@ -4,9 +4,9 @@ extends Match
 ## (the left of the keyboard or the first gamepad), player 2 from the rival's spot (the right
 ## of the keyboard or the second gamepad). There is no AI. Rules, clock, respawns, restart and
 ## cutting are the single-player ones (Match). Each player flies the kite and spool chosen in
-## their own profile record; player 2's kite wears its second colourway. Both lines use the
-## same tuning file (set in local_match.tscn). There is no walk to the spot: both players
-## check their gear there first.
+## their own profile record; player 2's kite wears its next colourway if it matches player
+## 1's. Both lines use the same tuning file (set in local_match.tscn). There is no walk to the
+## spot: both players check their gear there first.
 ##
 ## Online play (Sprint 6) can add its own controller beside this one, the same way.
 
@@ -28,8 +28,11 @@ func penalty_key(flyer: Flyer) -> String:
 
 
 func _setup_gear() -> void:
-	_apply_kite(player, Game.player_kite(0))
-	_apply_kite(rival, Game.player_kite(1), true)
+	var one := Game.player_kite(0)
+	var two := Game.player_kite(1)
+	_apply_kite(player, one)
+	# The same kite in the same colours: player 2's wears the next colourway.
+	_apply_kite(rival, two, KiteType.same_colours(one, two))
 	player.spool_type = Game.player_spool(0)
 	rival.spool_type = Game.player_spool(1)
 
@@ -44,8 +47,8 @@ func _setup_pilots() -> void:
 	_add_input(rival, PREFIXES[1])
 
 
-## Both players: player 1 (record 0, "p1_" keys) and player 2 (record 1, "p2_" keys, second
-## colourway). Autopilot runs have nobody.
+## Both players: player 1 (record 0, "p1_" keys) and player 2 (record 1, "p2_" keys, the next
+## colourway when both fly the same kite in the same colours). Autopilot runs have nobody.
 func human_players() -> Array[Dictionary]:
 	if Game.no_players():
 		return []
@@ -53,7 +56,7 @@ func human_players() -> Array[Dictionary]:
 		{"flyer": player, "slot": 0, "prefix": PREFIXES[0], "kite": player_kite,
 			"spool": player.spool_type, "second_colours": false},
 		{"flyer": rival, "slot": 1, "prefix": PREFIXES[1], "kite": rival_kite,
-			"spool": rival.spool_type, "second_colours": true},
+			"spool": rival.spool_type, "second_colours": rival.kite_second},
 	]
 
 

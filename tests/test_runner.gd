@@ -16,7 +16,6 @@ const ONLINE_SETTINGS := preload("res://tuning/online.tres")
 const LOOPBACK_NET := preload("res://tests/loopback_net.gd")
 const LOOPBACK_REFEREE := preload("res://tests/loopback_referee.gd")
 const LOOPBACK_PROFILES := preload("res://tests/loopback_profiles.gd")
-const KiteMesh := preload("res://src/kite/kite_mesh.gd")
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -69,6 +68,10 @@ func _ready() -> void:
 			await test_chase()
 		"workshop":
 			await test_workshop()
+		"kites":
+			await test_kites()
+		"kite_trace":
+			await test_kite_trace()
 		"rivalry":
 			await test_rivalry()
 		"faces":
@@ -1458,8 +1461,8 @@ func test_local() -> void:
 			"local (%s): each flyer reads its own player's keys, no AI" % id)
 		var k2 := m.rival_kite
 		_check(p2.line_settings == p1.line_settings and k2 != null
-			and p2.kite_body_color == k2.second_body_color and p2.kite_tail_color == k2.second_tail_color,
-			"local (%s): one line tuning file for both; player 2 flies the second colourway" % id)
+			and p2.kite_second and p2.kite_body_color == k2.variant(true).body_color and p2.kite_tail_color == k2.variant(true).tail_color,
+			"local (%s): one line tuning file for both; player 2 in the same kite flies its next colourway" % id)
 		_check(m.phase == Match.Phase.PREP and m.prep == Match.Prep.GEAR and m.walk == null
 			and gc_players.call(m).size() == 2,
 			"local (%s): no walk; a gear check panel for each player" % id)
@@ -2694,7 +2697,7 @@ func test_festival() -> void:
 				top = maxf(top, fm.player.kite.global_position.y - fm.player.global_position.y)
 		var k := fm.player.kite
 		_check(up and fm.player.kite_settings == Profile.KITES.find(id).kite_settings
-			and k != null and is_equal_approx(k.mass, fm.player.kite_settings.mass),
+			and k != null and is_equal_approx(k.mass, fm.player.kite_settings.mass + fm.player.tail.mass(fm.player.tail_settings)),
 			"festival: %s launches and is up for the fight (mass %.2f kg, %.0f m up within 20 s)" % [id, k.mass if k else 0.0, top])
 		fm.queue_free()
 		await _frames(2)
@@ -3416,93 +3419,114 @@ func test_workshop() -> void:
 	var w: WorkshopCatalog = PlayerRecord.WORKSHOP
 	var kites: KiteCatalog = Profile.KITES
 	var classic := kites.starter()
+	var ts: TailSettings = load("res://tuning/tails.tres")
 
-	# Every part: inside -10..+10 percent, and one strength and one weakness of the same size
-	# (the first frame and tail are the standard ones: no change).
-	for group: Array in [["frame", w.frames], ["tail", w.tails]]:
-		var parts: Array = group[1]
-		_check(not parts.is_empty() and (parts[0] as WorkshopPart).effect() == Vector3i.ZERO,
-			"workshop: the first %s (%s) changes nothing" % [group[0], (parts[0] as WorkshopPart).display_name])
-		for i in range(1, parts.size()):
-			var p: WorkshopPart = parts[i]
-			var g := WorkshopCatalog.goodness(p.effect())
-			var ups := 0
-			var downs := 0
-			var in_range := true
-			for a in 3:
-				ups += 1 if g[a] > 0 else 0
-				downs += 1 if g[a] < 0 else 0
-				in_range = in_range and absi(p.effect()[a]) <= 10
-			_check(ups == 1 and downs == 1 and g.x + g.y + g.z == 0 and in_range,
-				"workshop: %s %s has one strength and one weakness, within 10%% (%s)" % [group[0], p.display_name,
-					WorkshopCatalog.effect_text(p.effect())])
+	# Every frame: inside -10..+10 percent, and one strength and one weakness of the same size
+	# (the first is the standard frame: no change). Tails have physics, not percent changes.
+	var frames := w.frames
+	_check(not frames.is_empty() and frames[0].effect() == Vector3i.ZERO,
+		"workshop: the first frame (%s) changes nothing" % frames[0].display_name)
+	for i in range(1, frames.size()):
+		var p: WorkshopPart = frames[i]
+		var g := WorkshopCatalog.goodness(p.effect())
+		var ups := 0
+		var downs := 0
+		var in_range := true
+		for a in 3:
+			ups += 1 if g[a] > 0 else 0
+			downs += 1 if g[a] < 0 else 0
+			in_range = in_range and absi(p.effect()[a]) <= 10
+		_check(ups == 1 and downs == 1 and g.x + g.y + g.z == 0 and in_range,
+			"workshop: frame %s has one strength and one weakness, within 10%% (%s)" % [p.display_name,
+				WorkshopCatalog.effect_text(p.effect())])
+	var no_pct := true
+	for t in w.tails:
+		no_pct = no_pct and t.effect() == Vector3i.ZERO
+	_check(w.tails.size() == 5 and w.tails[0].tail == WorkshopPart.Tail.MATCHED and no_pct,
+		"workshop: five tails, the first matched to the wind; tails carry no percent changes (their physics do it)")
 
-	# Exhaustive: every build (every frame, tail and paper). Paper never changes handling; no
-	# build is better than the baseline on all three values, and none beats another on all three.
+	# Exhaustive over frames and papers: paper never changes handling; no frame is better than the
+	# baseline on all three values, and none beats another on all three.
 	var builds := w.all_builds()
-	var papers: Array[String] = [""]
-	for k in w.papers(kites):
-		papers.append(k.id)
 	var paper_free := true
 	for b in builds:
-		for p in papers:
+		for p in ["", "1", "2"]:
 			var with_paper := b.duplicate()
 			with_paper["paper"] = p
-			paper_free = paper_free and w.effect(with_paper) == w.effect(b)
-	_check(builds.size() == w.frames.size() * w.tails.size() and paper_free,
-		"workshop: %d builds (x %d papers): paper is looks only" % [builds.size(), papers.size()])
+			paper_free = paper_free and w.effect(with_paper, classic) == w.effect(b, classic)
+	_check(builds.size() == w.frames.size() and paper_free,
+		"workshop: %d frame builds (x 3 papers): paper is looks only" % builds.size())
 	var better_than_base := []
 	var dominated := []
-	var widest := 0
-	print("  build                          weight  wind  cut")
+	print("  frame                weight  wind  cut")
 	for a in builds:
 		var ga := WorkshopCatalog.goodness(w.effect(a))
 		var ea := w.effect(a)
-		widest = maxi(widest, maxi(absi(ea.x), maxi(absi(ea.y), absi(ea.z))))
-		print("  %-30s %+5d %+5d %+5d" % ["%s + %s" % [w.frame(a["frame"]).display_name, w.tail(a["tail"]).display_name],
-			ea.x, ea.y, ea.z])
+		print("  %-20s %+5d %+5d %+5d" % [w.frame(a["frame"]).display_name, ea.x, ea.y, ea.z])
 		if ga.x >= 0 and ga.y >= 0 and ga.z >= 0 and ga != Vector3i.ZERO:
 			better_than_base.append(a)
 		for b in builds:
 			var gb := WorkshopCatalog.goodness(w.effect(b))
 			if ga != gb and ga.x >= gb.x and ga.y >= gb.y and ga.z >= gb.z:
 				dominated.append([a, b])
-	_check(better_than_base.is_empty(), "workshop: no build is better than the standard on all three values")
-	_check(dominated.is_empty(), "workshop: no build beats another on all three values (%d pairs checked)" % (builds.size() * builds.size()))
-	_check(widest <= 14, "workshop: no build moves a value more than 14%% (widest %d%%)" % widest)
+	_check(better_than_base.is_empty(), "workshop: no frame is better than the standard on all three values")
+	_check(dominated.is_empty(), "workshop: no frame beats another on all three values (%d pairs checked)" % (builds.size() * builds.size()))
+
+	# A tail's effect line: heavier and slower to turn the more tail there is.
+	var e1 := WorkshopCatalog.tail_effect(classic, KiteTail.make(KiteTail.Style.RIBBONS, 1, 1.5))
+	var e2 := WorkshopCatalog.tail_effect(classic, KiteTail.make(KiteTail.Style.RIBBONS, 2, 2.5))
+	var e3 := WorkshopCatalog.tail_effect(classic, KiteTail.flap_only())
+	_check(e1.x > 0 and e1.y < 0 and e2.x > e1.x and e2.y < e1.y and e3 == Vector3i.ZERO and e1.z == 0,
+		"workshop: tails weigh and slow the turns, more with more tail (one 1.5 m ribbon %s, two 2.5 m %s, the flap none)" % [
+			WorkshopCatalog.effect_text(e1), WorkshopCatalog.effect_text(e2)])
 
 	# The kite that flies: the shop kite's own values scaled; the shop kite is untouched.
-	var heavy := {"frame": "cane", "tail": "bow_chain", "paper": "twin_eyes"}
-	_check(w.apply(classic, WorkshopCatalog.STANDARD, kites, 0) == classic, "workshop: the standard build is the shop kite itself")
-	var k := w.apply(classic, heavy, kites, 100000)
+	var heavy := {"frame": "cane", "tail": "bow_chain", "tail_count": 4, "paper": "2"}
+	_check(w.apply(classic, WorkshopCatalog.STANDARD) == classic, "workshop: the standard build is the shop kite itself")
+	var k := w.apply(classic, heavy)
 	var base := classic.kite_settings
-	var e := w.effect(heavy)
+	var fe := w.frame("cane").effect()
 	_check(k != classic and k.id == classic.id and k.kite_settings != base
-		and is_equal_approx(k.kite_settings.mass, base.mass * (1.0 + e.x / 100.0))
-		and is_equal_approx(k.kite_settings.inertia, base.inertia * (1.0 + e.x / 100.0))
-		and is_equal_approx(k.kite_settings.lift_slope, base.lift_slope * (1.0 + e.y / 100.0))
-		and is_equal_approx(k.kite_settings.steer_rate_slack_deg, base.steer_rate_slack_deg * (1.0 + e.y / 100.0))
-		and is_equal_approx(k.cut_scale, 1.0 + e.z / 100.0),
-		"workshop: Cane Bow + Bow Chain: mass %.3f -> %.3f kg, lift slope %.2f -> %.2f, cut x%.2f" % [base.mass,
+		and is_equal_approx(k.kite_settings.mass, base.mass * (1.0 + fe.x / 100.0))
+		and is_equal_approx(k.kite_settings.inertia, base.inertia * (1.0 + fe.x / 100.0))
+		and is_equal_approx(k.kite_settings.lift_slope, base.lift_slope * (1.0 + fe.y / 100.0))
+		and is_equal_approx(k.kite_settings.steer_rate_slack_deg, base.steer_rate_slack_deg * (1.0 + fe.y / 100.0))
+		and is_equal_approx(k.cut_scale, 1.0 + fe.z / 100.0),
+		"workshop: Cane Bow: mass %.3f -> %.3f kg, lift slope %.2f -> %.2f, cut x%.2f" % [base.mass,
 			k.kite_settings.mass, base.lift_slope, k.kite_settings.lift_slope, k.cut_scale])
-	_check(is_equal_approx(base.mass, (load("res://tuning/kite.tres") as KiteSettings).mass) and classic.cut_scale == 1.0,
+	_check(is_equal_approx(base.mass, (load("res://tuning/kite.tres") as KiteSettings).mass) and classic.cut_scale == 1.0
+		and classic.variant_index == 0 and classic.tail_choice == null,
 		"workshop: the shop kite's own values are left alone")
+	_check(k.variant_index == 2 and k.body_color == classic.variants[2].body_color and k.tail_choice != null
+		and k.tail_choice.style == KiteTail.Style.BOW_CHAIN and k.tail_choice.count == 4
+		and k.stick_width == w.frame("cane").stick_width and k.assembly == w.frame("cane").assembly,
+		"workshop: the colourway, the tail (a chain of %d bows), the frame and its gear check line come with it" % (k.tail_choice.count if k.tail_choice else 0))
+	var sharp := w.apply(classic, {"frame": "double", "tail": "matched"})
+	_check(is_equal_approx(sharp.cut_scale, 1.08) and sharp.cut_strength > classic.cut_strength
+		and sharp.wind_response < classic.wind_response and sharp.weight == classic.weight and sharp.tail_choice == null,
+		"workshop: Double Spine: cut x%.2f, the card's cut bar up and wind bar down, the tail still matched" % sharp.cut_scale)
+	# Each kite fits a tail to its own ranges.
 	var twin := kites.find("twin_eyes")
-	_check(k.body_color == twin.body_color and k.second_tail_color == twin.second_tail_color
-		and k.tail_style == WorkshopPart.Tail.BOW_CHAIN and k.stick_width == w.frame("cane").stick_width
-		and k.assembly == w.frame("cane").assembly and k.tail_note == w.tail("bow_chain").tail_note,
-		"workshop: the paper, tail, frame and gear check lines come with it")
-	var sharp := w.apply(classic, {"frame": "double", "tail": "ribbons"}, kites, 0)
-	_check(is_equal_approx(sharp.cut_scale, 1.14) and sharp.cut_strength > classic.cut_strength
-		and sharp.wind_response < classic.wind_response and sharp.weight == classic.weight,
-		"workshop: Double Spine + Ribbons: cut x%.2f, the card's cut bar up and wind bar down" % sharp.cut_scale)
+	var hawk := kites.find("night_hawk")
+	var green := kites.find("green_corners")
+	var long := {"frame": "", "tail": "ribbons", "tail_count": 2, "tail_length": 3.0}
+	var bows := {"frame": "", "tail": "bow_chain", "tail_count": 7}
+	var t_twin := w.tail_of(long, twin)
+	var t_hawk := w.tail_of(long, hawk)
+	var t_green := w.tail_of(long, green)
+	var t_classic_bows := w.tail_of(bows, classic)
+	_check(t_twin.count == 2 and is_equal_approx(t_twin.length, 2.0) and t_hawk.count == 1 and is_equal_approx(t_hawk.length, 1.5)
+		and t_green.count == 2 and is_equal_approx(t_green.length, 3.0) and t_classic_bows.count == 5
+		and w.tail_of(bows, twin) == null and not w.tail_open("bow_chain", hawk) and w.tail_open("none", hawk)
+		and not w.tail_open("none", classic),
+		"workshop: tails are fitted to each kite (Twin Eyes 2 x 2.0 m, Night Hawk 1 x 1.5 m, Green Corners 2 x 3.0 m, the Classic's bows 5; no bow chain on the Twin Eyes or Night Hawk; only the Night Hawk may fly with no tail)")
 	var festival_kite: KiteType = null
 	for fk in kites.kites:
 		if fk.festival != "":
 			festival_kite = fk
 			break
-	var fb := w.apply(festival_kite, heavy, kites, 100000)
-	_check(is_equal_approx(fb.kite_settings.mass, festival_kite.kite_settings.mass * (1.0 + e.x / 100.0)),
+	var fb := w.apply(festival_kite, heavy)
+	_check(is_equal_approx(fb.kite_settings.mass, festival_kite.kite_settings.mass * (1.0 + fe.x / 100.0)),
 		"workshop: the same percentages on every kite (%s: %.3f -> %.3f kg)" % [festival_kite.display_name,
 			festival_kite.kite_settings.mass, fb.kite_settings.mass])
 
@@ -3518,51 +3542,48 @@ func test_workshop() -> void:
 		"workshop: a glass spool on a +8%% kite: sharpness x%.2f" % one)
 	f.free()
 
-	# The save: under the "workshop" key; unknown parts and locked papers go back to standard.
+	# The save: under the "workshop" key; unknown parts go back to standard; an old save's
+	# "flap" (the old standard) and kite-named papers become the standard.
 	var rec := PlayerRecord.new()
-	rec.set_workshop({"frame": "thin", "tail": "ribbons", "paper": "night_hawk"})
-	_check(rec.workshop == {"frame": "thin", "paper": "", "tail": "ribbons"},
-		"workshop: a locked paper is refused (Night Hawk at 0 XP)")
-	rec.xp = 100000
-	rec.set_workshop({"frame": "double", "tail": "bow_chain", "paper": "night_hawk"})
+	rec.set_workshop({"frame": "thin", "tail": "flap", "paper": "night_hawk"})
+	_check(rec.workshop == WorkshopCatalog.STANDARD.merged({"frame": "thin", "tail": "matched"}, true),
+		"workshop: an old save's flap and kite-named paper are the standard tail and own colours (%s)" % str(rec.workshop))
+	rec.set_workshop({"frame": "double", "tail": "ribbons", "tail_count": 2, "tail_length": 2.0, "paper": "1"})
 	var cfg := ConfigFile.new()
 	rec.save_to(cfg, "player1")
 	var back := PlayerRecord.new()
 	back.load_from(cfg, "player1")
+	var bt := back.built_kite().tail_choice
 	_check(cfg.has_section_key("player1", "workshop") and back.workshop == rec.workshop
-		and back.built_kite().tail_style == WorkshopPart.Tail.BOW_CHAIN,
+		and bt != null and bt.style == KiteTail.Style.RIBBONS and bt.count == 2 and is_equal_approx(bt.length, 2.0)
+		and back.built_kite().variant_index == 1,
 		"workshop: saved and loaded under the 'workshop' key: %s" % str(back.workshop))
 	var old := ConfigFile.new()
 	old.set_value("player1", "xp", 10)
 	back.load_from(old, "player1")
 	_check(back.workshop == WorkshopCatalog.STANDARD and back.built_kite() == back.selected_kite(),
 		"workshop: an older save has the standard build")
-	cfg.set_value("player1", "workshop", {"frame": "gold_plated", "tail": "ribbons", "paper": ""})
+	cfg.set_value("player1", "workshop", {"frame": "gold_plated", "tail": "ribbons", "tail_count": "two", "paper": ""})
 	back.load_from(cfg, "player1")
-	_check(w.clean(back.workshop, kites, back.xp)["frame"] == "standard" and back.built_kite().tail_style == WorkshopPart.Tail.RIBBONS,
-		"workshop: an unknown frame flies as the standard one")
+	var bt2 := back.built_kite().tail_choice
+	_check(w.clean(back.workshop)["frame"] == "standard" and bt2 != null and bt2.style == KiteTail.Style.RIBBONS and bt2.count == 1,
+		"workshop: an unknown frame flies as the standard one, a broken count as the tail's own")
 	rec.reset()
 	_check(rec.workshop == WorkshopCatalog.STANDARD, "workshop: a reset clears the build")
 
-	# The mesh: the tails are drawn in the tail surface, the bow chain's string with the sticks.
-	var counts := []
-	for tail in [WorkshopPart.Tail.FLAP, WorkshopPart.Tail.RIBBONS, WorkshopPart.Tail.BOW_CHAIN]:
-		var mesh := KiteMesh.build(1.5, 1.55, Color.RED, Color.YELLOW, Color.BLUE, Color.BLACK, Color.BLACK, 0.03, tail)
-		counts.append([mesh.get_surface_count(), mesh.surface_get_array_len(2), mesh.surface_get_array_len(3)])
-	_check(counts[0][0] == 5 and counts[1][0] == 5 and counts[2][0] == 5 and counts[0][1] == 3
-		and counts[1][1] > 100 and counts[2][1] == 30 and counts[2][2] > counts[0][2],
-		"workshop: flap, ribbons and bow chain meshes (%s)" % str(counts))
-
 	# A match: the player's kite flies with the build, the AI's doesn't.
-	Game.flags["workshop"] = "double,ribbons"
+	Game.flags["workshop"] = "double,bow_chain"
 	var m := await _new_match("field", Game.Prep.NONE)
 	await _frames(30)
 	var pk := m.player.kite_settings
-	_check(is_equal_approx(pk.lift_slope, base.lift_slope * 0.86) and is_equal_approx(m.player.sharpness_scale, 1.14)
-		and m.player.kite_tail_style == WorkshopPart.Tail.RIBBONS and is_equal_approx(m.rival.sharpness_scale, 1.0),
-		"workshop: in a match the player's kite has the build (lift x0.86, line sharpness x%.2f), the AI's not" % m.player.sharpness_scale)
-	var drawn: bool = m.player.kite != null and (m.player.kite.get_node("Visual") as MeshInstance3D).mesh.surface_get_array_len(2) > 100
-	_check(drawn, "workshop: the kite in the match wears its ribbons")
+	_check(is_equal_approx(pk.lift_slope, base.lift_slope * 0.92) and is_equal_approx(m.player.sharpness_scale, 1.08)
+		and m.player.tail and m.player.tail.style == KiteTail.Style.BOW_CHAIN and is_equal_approx(m.rival.sharpness_scale, 1.0),
+		"workshop: in a match the player's kite has the build (lift x0.92, line sharpness x%.2f, %s), the AI's not" % [
+			m.player.sharpness_scale, m.player.tail.describe() if m.player.tail else "no tail"])
+	var pkite := m.player.kite
+	_check(pkite != null and is_equal_approx(pkite.mass, pk.mass + m.player.tail.mass(ts)) and pkite.tail_strength() > 0.8,
+		"workshop: the kite in the match carries its bow chain (mass %.3f kg, strength %.2f)" % [
+			pkite.mass if pkite else 0.0, pkite.tail_strength() if pkite else 0.0])
 	m.queue_free()
 	await _frames(2)
 	Game.flags.erase("workshop")
@@ -3573,11 +3594,12 @@ func test_workshop() -> void:
 	me.kite_id = classic.id
 	Profile.set_workshop({"frame": "thin", "tail": "bow_chain"})
 	var flown := Game.player_kite(0)
-	_check(flown.built == {"frame": "thin", "paper": "", "tail": "bow_chain"} and Game.player_kite(0, false) == classic,
+	_check(flown.built["frame"] == "thin" and flown.built["tail"] == "bow_chain" and flown.tail_choice != null
+		and Game.player_kite(0, false) == classic,
 		"workshop: Game.player_kite gives the built kite; online (with_build false) the shop kite")
 	Profile.set_workshop(WorkshopCatalog.STANDARD)
 
-	# The shop: the Workshop tab, the effect line with its arrows, saving.
+	# The shop: the Workshop tab, the effect line with its arrows, the tail's size, saving.
 	var shop := (load("res://src/ui/kite_select.tscn") as PackedScene).instantiate()
 	add_child(shop)
 	await get_tree().process_frame
@@ -3594,8 +3616,6 @@ func test_workshop() -> void:
 	_check(fx_thin != null and fx_thin.is_selected() and fx_thin.sweeping() and not fx_std.is_selected()
 		and panel.button("frame", "thin").scale.x > 1.0,
 		"workshop (UI): the chosen frame pops and a light sweeps across it; the old one lets go")
-	panel.choose("tail", "bow_chain")
-	await get_tree().process_frame
 	var line: String = shop.effect_text()
 	var kinds := []
 	var arrows := []
@@ -3605,23 +3625,39 @@ func test_workshop() -> void:
 				kinds.append(String(c.theme_type_variation))
 			elif c is EffectArrow:
 				arrows.append([c.direction, c.better])
-	_check(line == "Weight -2%, Wind response +6%, Cut strength -8%",
+	_check(line == "Weight -8%, Cut strength -8%",
 		"workshop: the effect line before saving: '%s'" % line)
-	_check(kinds == ["BetterLabel", "BetterLabel", "WorseLabel"] and arrows == [[-1, true], [1, true], [-1, false]],
-		"workshop: green arrows for lighter and quicker, a red one for less cut (%s)" % str(arrows))
-	_check((shop.get_node("%BigPreview") as KitePreview).kite.tail_style == WorkshopPart.Tail.BOW_CHAIN and not use.disabled
-		and use.text == "SAVE BUILD" and (panel.button("frame", "thin").theme_type_variation == &"ChoiceButtonSelected"),
-		"workshop: the preview wears the build; Save is on")
-	panel.choose("paper", "night_hawk")
-	_check(panel.build["paper"] == "" and "Night Hawk" in (shop.get_node("%ToastText") as Label).text,
-		"workshop: a locked paper says when it opens: '%s'" % (shop.get_node("%ToastText") as Label).text)
+	_check(kinds == ["BetterLabel", "WorseLabel"] and arrows == [[-1, true], [-1, false]],
+		"workshop: a green arrow for lighter, a red one for less cut (%s)" % str(arrows))
+	panel.choose("tail", "ribbons")
+	await get_tree().process_frame
+	var size_row := panel.get_node("TailSizeRow") as Control
+	_check(size_row.visible and panel.button("size", "count_2") != null and panel.button("size", "length_2.5") != null
+		and panel.button("size", "length_3.0") == null and panel.build["tail_count"] == 1,
+		"workshop: ribbons show their size row inside the Classic's range (1-2 ribbons, 1.0-2.5 m)")
+	panel.button("size", "count_2").pressed.emit()
+	panel.button("size", "length_2.0").pressed.emit()
+	await get_tree().process_frame
+	var big := shop.get_node("%BigPreview") as KitePreview
+	_check(big.kite.tail_choice != null and big.kite.tail_choice.count == 2 and is_equal_approx(big.kite.tail_choice.length, 2.0)
+		and not use.disabled and use.text == "SAVE BUILD" and "two 2.0 m ribbons" in String(panel._about["tail"].text)
+		and panel.button("frame", "thin").theme_type_variation == &"ChoiceButtonSelected",
+		"workshop: the preview wears two 2.0 m ribbons; Save is on ('%s')" % panel._about["tail"].text)
+	_check("Wind response -" in String(shop.effect_text()), "workshop: the ribbons slow the turns on the effect line: '%s'" % shop.effect_text())
+	var paper_buttons := (panel.get_node("PaperRow") as Control).get_child_count()
+	panel.choose("paper", "1")
+	await get_tree().process_frame
+	_check(paper_buttons == 3 and big.kite.variant_index == 1 and big.kite.variant().display_name == classic.variants[1].display_name,
+		"workshop: the paper row is the kite's three colourways ('%s' picked)" % big.kite.variant().display_name)
 	use.pressed.emit()
 	await get_tree().process_frame
-	_check(Profile.player(0).workshop == {"frame": "thin", "paper": "", "tail": "bow_chain"} and use.disabled and use.text == "BUILD SAVED",
-		"workshop: Save keeps it in the profile: %s" % str(Profile.player(0).workshop))
+	var saved := Profile.player(0).workshop
+	_check(saved["frame"] == "thin" and saved["tail"] == "ribbons" and saved["tail_count"] == 2
+		and is_equal_approx(float(saved["tail_length"]), 2.0) and saved["paper"] == "1" and use.disabled and use.text == "BUILD SAVED",
+		"workshop: Save keeps it in the profile: %s" % str(saved))
 	panel.reset()
 	await get_tree().process_frame
-	_check(shop.effect_text() == "" and panel.build == w.clean(WorkshopCatalog.STANDARD, kites, 0),
+	_check(shop.effect_text() == "" and panel.build == w.clean(WorkshopCatalog.STANDARD),
 		"workshop: Standard build puts everything back (no change)")
 	(shop.get_node("%KitesTab") as Button).pressed.emit()
 	await get_tree().process_frame
@@ -3650,6 +3686,317 @@ func test_workshop() -> void:
 	shop.queue_free()
 	Profile.set_workshop(WorkshopCatalog.STANDARD)
 	await get_tree().process_frame
+
+
+# ---------------------------------------------------------------- the six kites
+
+## The six regular kites (docs/handling-table.md, docs/tail-table.md): their own handling, card
+## bars that follow it, three colourways each, their models, the tails and what they do in
+## flight, the message after the launch, and each one flying in both places.
+func test_kites() -> void:
+	var kites: KiteCatalog = Profile.KITES
+	var ts: TailSettings = load("res://tuning/tails.tres")
+	var six := kites.regular()
+	var ids := []
+	for k in six:
+		ids.append(k.id)
+	_check(ids == ["classic", "twin_eyes", "four_colours", "green_corners", "festival_star", "night_hawk"],
+		"kites: the six regular kites in shop order %s" % str(ids))
+
+	# Handling: each has its own file, and no two fly alike.
+	var keys := ["width", "height", "sail_area", "mass", "inertia", "launch_wind_offset", "overspeed_start",
+		"trim_angle_deg", "steer_rate_taut_deg", "steer_rate_slack_deg", "roll_response", "self_right",
+		"idle_spin_deg", "cut_scale"]
+	var files := {}
+	print("  kite             " + "  ".join(keys.map(func(n: String) -> String: return n.left(6))))
+	for k in six:
+		var s := k.kite_settings
+		files[s.resource_path] = true
+		var row := ""
+		for n: String in keys:
+			row += "%7.3f " % float(s.get(n))
+		print("  %-16s %s" % [k.id, row])
+	_check(files.size() == 6 and files.has("res://tuning/kite.tres")
+		and files.has("res://tuning/kite_night_hawk.tres"), "kites: each has its own handling file (the Classic's is tuning/kite.tres)")
+	var alike := []
+	for i in six.size():
+		for j in range(i + 1, six.size()):
+			var differ := 0
+			for n: String in keys:
+				if not is_equal_approx(float(six[i].kite_settings.get(n)), float(six[j].kite_settings.get(n))):
+					differ += 1
+			if differ < 4:
+				alike.append([six[i].id, six[j].id, differ])
+	_check(alike.is_empty(), "kites: every pair differs in at least four handling values %s" % str(alike))
+	var c := kites.find("classic").kite_settings
+	var hawk := kites.find("night_hawk").kite_settings
+	var green := kites.find("green_corners").kite_settings
+	var twin := kites.find("twin_eyes").kite_settings
+	_check(is_equal_approx(c.width, 1.5) and is_equal_approx(c.height, 1.55) and is_equal_approx(c.cut_scale, 1.0)
+		and is_equal_approx(hawk.width, 1.3) and is_equal_approx(hawk.cut_scale, 1.3) and hawk.steer_rate_slack_deg == 400.0
+		and is_equal_approx(green.width, 1.7) and green.mass > c.mass and green.launch_wind_offset > 0.0
+		and twin.mass < c.mass and twin.launch_wind_offset < 0.0 and twin.cut_scale < 1.0,
+		"kites: the table's numbers: real sizes (Classic 1.50 x 1.55 m), the Night Hawk quickest and sharpest, Green Corners heaviest, Twin Eyes lightest")
+	var scaled := true
+	for k in six:
+		scaled = scaled and is_equal_approx(k.kite_settings.visual_scale, c.visual_scale)
+	_check(scaled and c.visual_scale > 1.0, "kites: all drawn %.1fx in flight, the physics at real size" % c.visual_scale)
+
+	# The card bars follow the physics (the formulas in docs/handling-table.md).
+	var bars_ok := true
+	for k in six:
+		var s := k.kite_settings
+		var weight := 0.45 + 0.55 * (s.mass / 0.25 - 1.0)
+		var wind := 0.60 + (s.steer_rate_slack_deg / 320.0 - 1.0)
+		var cut := 0.50 + 1.2 * (s.cut_scale - 1.0)
+		var ok := absf(k.weight - weight) < 0.011 and absf(k.wind_response - wind) < 0.011 and absf(k.cut_strength - cut) < 0.011
+		if not ok:
+			print("  %s bars %.2f %.2f %.2f, formulas %.2f %.2f %.2f" % [k.id, k.weight, k.wind_response, k.cut_strength, weight, wind, cut])
+		bars_ok = bars_ok and ok
+	var by := func(stat: String) -> Array:
+		var sorted := six.duplicate()
+		sorted.sort_custom(func(a: KiteType, b: KiteType) -> bool: return float(a.get(stat)) < float(b.get(stat)))
+		return sorted.map(func(k: KiteType) -> String: return k.id)
+	var w_order: Array = by.call("weight")
+	var c_order: Array = by.call("cut_strength")
+	var r_order: Array = by.call("wind_response")
+	_check(bars_ok and w_order[0] == "twin_eyes" and w_order[5] == "green_corners" and c_order[0] == "twin_eyes"
+		and c_order[5] == "night_hawk" and r_order[0] == "green_corners" and r_order[5] == "night_hawk",
+		"kites: the card bars follow the physics (weight %s, cut %s)" % [str(w_order), str(c_order)])
+
+	# Colourways: three each, all different; the rival's violet Classic is never one of them.
+	var rival_scene := (load("res://src/match/match.tscn") as PackedScene).instantiate()
+	var rival_body: Color = (rival_scene.get_node("Rival") as Flyer).kite_body_color
+	rival_scene.free()
+	var colour_ok := true
+	var rival_in_shop := false
+	for k in kites.kites:
+		var want := 3 if k.festival == "" else 2
+		var seen := {}
+		for v in k.variants:
+			seen[[v.body_color, v.top_color, v.tail_color, v.mark_color, v.patch_color, v.quarters]] = true
+			rival_in_shop = rival_in_shop or v.body_color.is_equal_approx(rival_body)
+		colour_ok = colour_ok and k.variants.size() == want and seen.size() == want
+	_check(colour_ok and not rival_in_shop,
+		"kites: three colourways for each regular kite (two for the festival kites), all different; the rival's violet is in none")
+
+	# The models: six of them, built from separate parts at real size.
+	var models := {}
+	var parts_ok := true
+	var notes := []
+	for k in six:
+		models[k.model] = true
+		var look := KiteModel.look_of(k)
+		var mesh := KiteModel.build(look)
+		var arrays := mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		# The width is the kite's own: tails and tassels carry a distance or a flutter phase in UV.
+		var box := AABB(verts[0], Vector3.ZERO)
+		for i in verts.size():
+			if uvs[i] == Vector2.ZERO:
+				box = box.expand(verts[i])
+		var has := func(want: Color) -> bool:
+			# Mesh colours come back at 8 bits a channel.
+			for col in cols:
+				if absf(col.r - want.r) < 0.01 and absf(col.g - want.g) < 0.01 and absf(col.b - want.b) < 0.01:
+					return true
+			return false
+		var v := k.variant()
+		var needs: Array[Color] = [KiteModel.BAMBOO, KiteModel.THREAD, v.body_color, v.tail_color]
+		match k.model:
+			KiteModel.Model.TWIN_EYES:
+				needs.append(v.mark_color)
+			KiteModel.Model.FOUR_COLOURS:
+				needs.append_array(Array(v.quarters))
+			KiteModel.Model.GREEN_CORNERS, KiteModel.Model.NIGHT_HAWK:
+				needs.append(v.mark_color)
+				needs.append(v.mark2_color)
+			KiteModel.Model.FESTIVAL_STAR:
+				needs.append(v.mark_color)
+		var missing := needs.filter(func(col: Color) -> bool: return not has.call(col))
+		var width_ok := absf(box.size.x - k.kite_settings.width) < 0.05
+		if not missing.is_empty() or not width_ok:
+			parts_ok = false
+			notes.append("%s: missing %s, width %.2f" % [k.id, str(missing), box.size.x])
+		# The sail billows back between its sticks; the bridle's knot stands in front.
+		parts_ok = parts_ok and box.position.z < -0.02 and box.end.z > 0.1
+	_check(models.size() == 6 and parts_ok,
+		"kites: six models, each with its bamboo spine and bow, thread bridle, paper, marks and flap, at real size %s" % str(notes))
+	var hawk_mesh := KiteModel.build(KiteModel.look_of(kites.find("night_hawk")))
+	var classic_mesh := KiteModel.build(KiteModel.look_of(kites.find("classic")))
+	_check(hawk_mesh.get_aabb().end.y / 1.5 > classic_mesh.get_aabb().end.y / 1.55 + 0.04,
+		"kites: the Night Hawk has the sharper top (nose %.2f of its height, the Classic %.2f)" % [
+			hawk_mesh.get_aabb().end.y / 1.5, classic_mesh.get_aabb().end.y / 1.55])
+
+	# Tails: the table's strengths and weights, the 3C sizes, and the drawn length.
+	var strengths := [[KiteTail.flap_only(), 0.22], [KiteTail.make(KiteTail.Style.RIBBONS, 1, 1.5), 0.50],
+		[KiteTail.make(KiteTail.Style.RIBBONS, 2, 1.5), 0.68], [KiteTail.make(KiteTail.Style.RIBBONS, 2, 3.0), 0.87],
+		[KiteTail.make(KiteTail.Style.BOW_CHAIN, 3), 0.73], [KiteTail.make(KiteTail.Style.BOW_CHAIN, 7), 0.94],
+		[KiteTail.none(), 0.0]]
+	var table_ok := true
+	for e: Array in strengths:
+		var t: KiteTail = e[0]
+		if absf(t.strength(ts) - float(e[1])) > 0.011:
+			table_ok = false
+			print("  %s strength %.3f, table %.2f" % [t.describe(), t.strength(ts), e[1]])
+	var chain5 := KiteTail.make(KiteTail.Style.BOW_CHAIN, 5)
+	_check(table_ok and is_equal_approx(chain5.chain_length(ts), 1.6) and is_equal_approx(KiteTail.make(KiteTail.Style.BOW_CHAIN, 3).chain_length(ts), 1.0)
+		and is_equal_approx(KiteTail.make(KiteTail.Style.RIBBONS, 2, 2.5).mass(ts), 0.04) and is_equal_approx(chain5.mass(ts), 0.025 + 1.6 * 0.002),
+		"kites: tail strengths as the table (flap 0.22 ... seven bows 0.94); a chain of 5 bows is 1.6 m; two 2.5 m ribbons weigh 40 g")
+	var drop_of := func(tail: KiteTail) -> float:
+		var look := KiteModel.look_of(kites.starter())
+		look.tail_shape = tail
+		var verts: PackedVector3Array = KiteModel.build(look).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var low := 0.0
+		for p in verts:
+			low = minf(low, p.y)
+		return -low - 0.48 * 1.55
+	var d_rib := float(drop_of.call(KiteTail.make(KiteTail.Style.RIBBONS, 1, 2.5)))
+	var d_bows := float(drop_of.call(chain5))
+	var d_flap := float(drop_of.call(KiteTail.flap_only()))
+	_check(absf(d_rib - (2.5 + 0.06 * 1.55)) < 0.06 and absf(d_bows - (1.6 + 0.06 * 1.55)) < 0.08 and absf(d_flap - 0.17 * 1.55) < 0.03,
+		"kites: drawn at real size below the corner: the flap %.2f m, a 2.5 m ribbon %.2f m, five bows %.2f m" % [d_flap, d_rib, d_bows])
+
+	# The matched tail for the day's wind (the examples in docs/tail-table.md).
+	var cl := kites.starter()
+	var m_roof := cl.matched_tail(ts.need_for(6.5), ts)
+	var m_field := cl.matched_tail(ts.need_for(7.0), ts)
+	var m_cloudy := cl.matched_tail(ts.need_for(7.8), ts)
+	var m_light := cl.matched_tail(ts.need_for(4.0), ts)
+	_check(m_roof.describe() == "one 1.5 m ribbon" and m_field.describe() == "one 2.0 m ribbon"
+		and m_cloudy.describe() == "two 1.5 m ribbons" and m_light.describe() == "the paper flap",
+		"kites: the Classic's matched tails: rooftop %s, field %s, cloudy %s, light air %s" % [m_roof.describe(),
+			m_field.describe(), m_cloudy.describe(), m_light.describe()])
+	var own := kites.find("winter_heavyweight")
+	var own_t := own.flight_tail(ts.need_for(4.0), ts)
+	_check(own_t.style == KiteTail.Style.RIBBONS and own_t.count == 2 and is_equal_approx(own_t.length, 2.0) and own_t.color.a > 0.0,
+		"kites: the Winter Heavyweight flies its own long white tail in any wind (%s)" % own_t.describe())
+	var verdicts := [ts.verdict(m_roof.strength(ts), ts.need_for(6.5)), ts.verdict(0.22, ts.need_for(7.8)),
+		ts.verdict(KiteTail.make(KiteTail.Style.RIBBONS, 2, 2.5).strength(ts), ts.need_for(4.0))]
+	_check(verdicts == [TailSettings.Verdict.GOOD, TailSettings.Verdict.SHORT, TailSettings.Verdict.HEAVY],
+		"kites: the verdicts: matched suits, the flap alone is short in a cloudy wind, two long ribbons are heavy in light air")
+
+	# In flight: too little tail in gusty wind wobbles; too much in light wind holds it down.
+	var gusty := WIND_ROOFTOP.duplicate() as WindSettings
+	gusty.base_speed = 7.8
+	gusty.gust_strength *= 1.35
+	var roll := {}
+	for name: String in ["flap", "matched"]:
+		await _new_world(gusty)
+		var f := _new_flyer(Vector3.ZERO, LINE_PLAYER)
+		if name == "flap":
+			f.tail_override = KiteTail.flap_only()
+		f.launch_kite()
+		_crashes = 0
+		await _run(6.0)
+		var sum := 0.0
+		var n := 0
+		var crashed := 0
+		for i in 60 * 24:
+			await get_tree().physics_frame
+			if not _valid(f) or f.kite == null:
+				break
+			var w_roll := f.kite.angular_velocity.dot(f.kite.face_direction())
+			sum += w_roll * w_roll
+			n += 1
+		roll[name] = [sqrt(sum / maxf(n, 1)), _crashes, f.tail_verdict(), f.kite.tail_shortfall() if f.kite else 0.0]
+	print("  gusty 7.8 m/s: flap alone roll %.2f rad/s (crashes %d), matched %.2f rad/s (crashes %d)" % [
+		roll["flap"][0], roll["flap"][1], roll["matched"][0], roll["matched"][1]])
+	_check(roll["flap"][0] > roll["matched"][0] * 1.25 and roll["flap"][2] == TailSettings.Verdict.SHORT
+		and roll["matched"][2] == TailSettings.Verdict.GOOD and roll["flap"][3] > 0.5,
+		"kites: in gusty wind the flap alone wobbles (roll %.2f rad/s against %.2f with the matched tail)" % [roll["flap"][0], roll["matched"][0]])
+	var light := WIND_FIELD.duplicate() as WindSettings
+	light.base_speed = 4.6
+	var elev := {}
+	for name: String in ["flap", "heavy"]:
+		await _new_world(light)
+		var f := _new_flyer(Vector3.ZERO, LINE_PLAYER)
+		f.tail_override = KiteTail.flap_only() if name == "flap" else KiteTail.make(KiteTail.Style.RIBBONS, 2, 2.5)
+		f.launch_kite()
+		await _run(5.0)
+		var sum := 0.0
+		var n := 0
+		for i in 60 * 20:
+			await get_tree().physics_frame
+			if not _valid(f) or f.kite == null:
+				break
+			sum += _elevation_deg(f)
+			n += 1
+		elev[name] = [sum / maxf(n, 1), f.tail_verdict(), f.kite.tail_overload() if f.kite else 0.0]
+	print("  light 4.6 m/s: flap alone %.1f deg, two 2.5 m ribbons %.1f deg (overload %.2f)" % [elev["flap"][0], elev["heavy"][0], elev["heavy"][2]])
+	_check(elev["heavy"][0] < elev["flap"][0] - 2.0 and elev["heavy"][1] == TailSettings.Verdict.HEAVY and elev["heavy"][2] > 0.5,
+		"kites: in light wind too much tail holds the kite down (%.1f deg against %.1f with the flap)" % [elev["heavy"][0], elev["flap"][0]])
+	if _world:
+		_world.queue_free()
+		_world = null
+		await _frames(2)
+
+	# The message after the launch: what the HUD says about the tail.
+	Game.autopilot = true
+	for case: Array in [["", "", ts.good_text], ["standard,flap_only", "cloudy", ts.short_text]]:
+		if case[0] != "":
+			Game.flags["workshop"] = case[0]
+		if case[1] != "":
+			Game.flags["weather"] = case[1]
+		var m := await _new_match("rooftop", Game.Prep.NONE)
+		var hud := m.get_node("HUD")
+		var said := ""
+		for i in 60 * 40:
+			await get_tree().physics_frame
+			said = hud.tail_note_text()
+			if said != "":
+				break
+		_check(said == case[2], "kites: after the launch the HUD says '%s' (%s)" % [said, "matched tail" if case[0] == "" else "flap alone, cloudy"])
+		m.queue_free()
+		await _frames(2)
+		Game.flags.erase("workshop")
+		Game.flags.erase("weather")
+
+	# Each flies: the AI launches it on its own handling and keeps it up, in both places.
+	for k in six:
+		Game.flags["kite"] = k.id
+		for place in ["rooftop", "field"]:
+			var fm: Match = await _new_match(place, Game.Prep.NONE)
+			var up := await _wait_for(func() -> bool: return fm.phase >= Match.Phase.COUNTDOWN, 60.0)
+			var top := 0.0
+			var low := 1e9
+			for i in 60 * 15:
+				await get_tree().physics_frame
+				if fm.player.kite:
+					var hgt := fm.player.kite.global_position.y - fm.player.global_position.y
+					top = maxf(top, hgt)
+					low = minf(low, hgt)
+			var fk := fm.player.kite
+			_check(up and fk != null and fm.player.kite_settings == k.kite_settings and top > 10.0
+				and fm.player.kite_state == Flyer.KiteState.FLYING,
+				"kites: %s goes up and flies on the %s (%.0f to %.0f m up over 15 s, %s)" % [k.id, place, low, top,
+					fm.player.tail.describe() if fm.player.tail else "?"])
+			fm.queue_free()
+			await _frames(2)
+	Game.flags.erase("kite")
+	Game.autopilot = false
+
+
+## Debug: one kite (--kite=ID, --location=PLACE, --tail=flap|matched) launched by the AI, its
+## state printed every second for 40 s.
+func test_kite_trace() -> void:
+	Game.autopilot = true
+	var m := await _new_match(String(Game.flags.get("location", "field")), Game.Prep.NONE)
+	if String(Game.flags.get("tail", "")) == "flap":
+		m.player.set_tail_override(KiteTail.flap_only())
+	for sec in 40:
+		await _run(1.0)
+		var p := m.player
+		var k := p.kite
+		var rel := (k.global_position - p.hand_position()) if k else Vector3.ZERO
+		print("  t=%2d phase=%d state=%d h=%5.1f elev=%5.1f line=%5.1f T=%5.1f lift=%.2f ctrl=%.2f aoa=%5.1f v=%4.1f tail=%s ai=%s" % [sec + 1,
+			m.phase, p.kite_state, rel.y, rad_to_deg(asin(clampf(rel.normalized().y, -1, 1))) if k else 0.0, p.line_length,
+			p.tension, k.lift_scale if k else 0.0, k.bridle_control if k else 0.0, rad_to_deg(k.angle_of_attack) if k else 0.0,
+			k.linear_velocity.length() if k else 0.0, p.tail.describe() if p.tail else "-",
+			str(p.get_node("AIPilot").get("state")) if p.has_node("AIPilot") else "-"])
+	_check(true, "kite trace done")
 
 
 # ---------------------------------------------------------------- neighbourhood rivalry
@@ -4436,7 +4783,11 @@ func test_save() -> void:
 
 	# Broken with no backup: a fresh profile, no crash.
 	clean.call()
-	_write_text(path, "\u0000\u0001garbage{{{")
+	var junk := PackedByteArray([0, 1])
+	junk.append_array("garbage{{{".to_utf8_buffer())
+	var jf := FileAccess.open(path, FileAccess.WRITE)
+	jf.store_buffer(junk)
+	jf.close()
 	var d := _fresh_profile()
 	d.load_profile(path)
 	_check(d.profile_read == "none" and d.players[0].xp == 0 and d.players[0].kite_id == PlayerRecord.KITES.starter().id

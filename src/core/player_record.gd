@@ -367,8 +367,14 @@ func load_from(cfg: ConfigFile, section: String) -> void:
 	nosedive_penalty = clampf(number(cfg.get_value(section, "nosedive_penalty", 0.0)), 0.0, 1.0)
 	var w: Variant = cfg.get_value(section, "workshop", {})
 	workshop = w.duplicate() if w is Dictionary else WorkshopCatalog.STANDARD.duplicate()
-	for key in WorkshopCatalog.STANDARD:
-		workshop[key] = text(workshop.get(key, ""), WorkshopCatalog.STANDARD[key])
+	for key: String in WorkshopCatalog.STANDARD:
+		var fallback: Variant = WorkshopCatalog.STANDARD[key]
+		if fallback is int:
+			workshop[key] = whole(workshop.get(key, fallback), fallback)
+		elif fallback is float:
+			workshop[key] = number(workshop.get(key, fallback), fallback)
+		else:
+			workshop[key] = text(workshop.get(key, ""), fallback)
 	missions.clear()
 	var m: Variant = cfg.get_value(section, "missions", [])
 	if m is Array:

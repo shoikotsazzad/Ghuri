@@ -22,7 +22,3 @@ extends Resource
 ## The door shuts this long after the flyer has passed through it, s.
 @export_range(0.0, 10.0, 0.1) var door_close_delay := 1.6
 
-@export_group("Gear check")
-## Wind speeds that pick the tail advice: below the first a short tail, below the second a
-## medium tail, above it a long one, m/s. (Display only until the tail table is approved.)
-@export var tail_wind_steps := Vector2(3.5, 6.0)

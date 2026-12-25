@@ -14,6 +14,9 @@ const STORY: StorySettings = preload("res://tuning/story.tres")
 const GEAR_LESSONS := ["kite", "bridle", "line", "spool"]
 ## The tails offered in chapter 3, shortest first.
 const TAILS := ["short", "medium", "long"]
+## What each one is: the paper flap alone, one 1.0 m ribbon, one 1.5 m ribbon (the tail that
+## suits the rooftop's wind: tuning/tails.tres).
+const TAIL_SHAPES := {"short": [0, 0, 0.0], "medium": [1, 1, 1.0], "long": [1, 1, 1.5]}
 
 var director: StoryDirector
 ## The chapter this run started on (Game.story_chapter).
@@ -28,8 +31,21 @@ var gear_lesson := ""
 var gear_done: Dictionary = {}
 ## The gear check's Start may be pressed.
 var gear_start_allowed := false
-## The tail tied on in chapter 3 ("" until then): "short", "medium" or "long".
-var tail := ""
+## The tail tied on in chapter 3 ("" until then): "short", "medium" or "long". It goes on
+## the kite (Flyer.set_tail_override).
+var tail := "":
+	set(value):
+		tail = value
+		if is_instance_valid(player):
+			player.set_tail_override(tail_shape(tail))
+
+
+## The KiteTail for one of the story's tails (null: the kite's own choice).
+static func tail_shape(name: String) -> KiteTail:
+	if not TAIL_SHAPES.has(name):
+		return null
+	var s: Array = TAIL_SHAPES[name]
+	return KiteTail.make(s[0], s[1], s[2])
 
 
 func _ready() -> void:
@@ -192,11 +208,19 @@ func allow_start() -> void:
 	gear_start_allowed = true
 
 
-## The tail for today's wind, by the gear check's own advice (PrepSettings.tail_wind_steps).
+## The story's tail that suits today's wind: the one whose strength is nearest what the wind
+## asks (tuning/tails.tres). On the rooftop's 6.5 m/s that is the long one.
 func right_tail() -> String:
-	var speed := wind.base_speed()
-	var steps := prep_settings.tail_wind_steps if prep_settings else Vector2(3.5, 6.0)
-	return TAILS[0] if speed < steps.x else (TAILS[1] if speed < steps.y else TAILS[2])
+	var ts := player.tail_settings
+	var need := ts.need_for(wind.base_speed())
+	var best: String = TAILS[0]
+	var gap := INF
+	for name: String in TAILS:
+		var g := absf(tail_shape(name).strength(ts) - need)
+		if g < gap - 0.005:
+			gap = g
+			best = name
+	return best
 
 
 ## The fight begins: lines can be cut.

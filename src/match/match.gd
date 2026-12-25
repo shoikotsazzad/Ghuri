@@ -355,7 +355,8 @@ func penalty_key(flyer: Flyer) -> String:
 
 
 ## The chosen kite's physics, paper colours and workshop build (the line keeps the team
-## colour). `second` picks the kite's second colourway (player 2 in a local match).
+## colour). `second` picks the colourway after the kite's own (player 2 in the same kite and
+## colours as player 1).
 func _apply_kite(flyer: Flyer, k: KiteType, second := false) -> void:
 	if k == null:
 		return
@@ -369,10 +370,9 @@ func _apply_kite(flyer: Flyer, k: KiteType, second := false) -> void:
 	flyer.kite_body_color = c[0]
 	flyer.kite_top_color = c[1]
 	flyer.kite_tail_color = c[2]
-	# The workshop build (a shop kite has the Classic's frame and flap, and no change).
-	flyer.kite_tail_style = k.tail_style
-	flyer.kite_stick_color = k.stick_color
-	flyer.kite_stick_width = k.stick_width
+	# Its model, colourway, frame and tail rules (and the workshop build, if any).
+	flyer.kite_type = k
+	flyer.kite_second = second
 	# Cut strength: the kite's own (its handling file) times the build's.
 	flyer.kite_cut_scale = k.cut_scale * (k.kite_settings.cut_scale if k.kite_settings else 1.0)
 

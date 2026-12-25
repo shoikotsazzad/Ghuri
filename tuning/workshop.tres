@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="WorkshopCatalog" load_steps=11 format=3]
+[gd_resource type="Resource" script_class="WorkshopCatalog" load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://src/core/tuning/workshop_catalog.gd" id="1_cat"]
 [ext_resource type="Script" path="res://src/core/tuning/workshop_part.gd" id="2_part"]
@@ -8,7 +8,7 @@ script = ExtResource("2_part")
 id = "standard"
 display_name = "Split Bamboo"
 description = "The Classic frame: a split bamboo spine and bow. No change."
-stick_color = Color(0.33, 0.22, 0.12, 1)
+stick_color = Color(0.7882, 0.6588, 0.4157, 1)
 stick_width = 1.0
 
 [sub_resource type="Resource" id="frame_thin"]
@@ -18,7 +18,7 @@ display_name = "Thin Bamboo"
 description = "Shaved thin: lighter to climb and turn, but it leans on the line less in a duel."
 weight_pct = -8
 cut_pct = -8
-stick_color = Color(0.71, 0.55, 0.33, 1)
+stick_color = Color(0.86, 0.76, 0.55, 1)
 stick_width = 0.7
 assembly = "thin bamboo spine and bow, paper tight"
 
@@ -55,34 +55,46 @@ stick_color = Color(0.13, 0.1, 0.08, 1)
 stick_width = 0.9
 assembly = "smoked bamboo frame, paper tight"
 
+[sub_resource type="Resource" id="tail_matched"]
+script = ExtResource("2_part")
+id = "matched"
+display_name = "Matched to the Wind"
+description = "At the gear check you tie the tail that suits the day's wind, from your kite's own range."
+tail = 0
+
 [sub_resource type="Resource" id="tail_flap"]
 script = ExtResource("2_part")
-id = "flap"
-display_name = "Paper Flap"
-description = "The Classic's small paper flap. No change: the tail is matched to the wind."
+id = "flap_only"
+display_name = "Paper Flap Only"
+description = "Just the small flap: the quickest turns, but it wobbles once the wind gets up."
+tail = 1
 
 [sub_resource type="Resource" id="tail_ribbons"]
 script = ExtResource("2_part")
 id = "ribbons"
 display_name = "Ribbons"
-description = "Two streamers keep the nose steady: firmer in a duel, slower to turn."
-wind_pct = -6
-cut_pct = 6
-tail = 1
-tail_note = "Workshop ribbons: two streamers tied to the bottom corner"
+description = "Ribbon streamers in the trim colour: steadier the longer they are, and slower to turn."
+tail = 2
+start_count = 1
+start_length = 1.5
 
 [sub_resource type="Resource" id="tail_bows"]
 script = ExtResource("2_part")
 id = "bow_chain"
 display_name = "Bow Chain"
-description = "A chain of paper bows catches every breath of wind, but adds weight."
-weight_pct = 6
-wind_pct = 6
-tail = 2
-tail_note = "Workshop bow chain: five paper bows on a string"
+description = "Paper bows on a thread: the steadiest tail for gusty wind, and the slowest to turn."
+tail = 3
+start_count = 5
+
+[sub_resource type="Resource" id="tail_none"]
+script = ExtResource("2_part")
+id = "none"
+display_name = "No Tail"
+description = "Nothing at all below the sail: the twitchiest it can be. Only a kite built for it flies like this."
+tail = 4
 
 [resource]
 script = ExtResource("1_cat")
 frames = Array[ExtResource("2_part")]([SubResource("frame_standard"), SubResource("frame_thin"), SubResource("frame_double"), SubResource("frame_cane"), SubResource("frame_seasoned")])
-tails = Array[ExtResource("2_part")]([SubResource("tail_flap"), SubResource("tail_ribbons"), SubResource("tail_bows")])
+tails = Array[ExtResource("2_part")]([SubResource("tail_matched"), SubResource("tail_flap"), SubResource("tail_ribbons"), SubResource("tail_bows"), SubResource("tail_none")])
 card_stat_per_pct = 0.02
