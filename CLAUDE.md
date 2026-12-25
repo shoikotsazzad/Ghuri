@@ -169,7 +169,7 @@ final art, music.
   handler in Lua is the referee (phases, clock, score, XP). The doc lists the synced data and
   rates, the lag plan, and the client version (nakama-godot `master` at `6dc7b39`, checked on
   Godot 4.7.2).
-- **B, accounts and friends (done; the server test waits for Docker Desktop):**
+- **B, accounts and friends (done; checked on the real server):**
   - `tools/nakama/`: Postgres and Nakama 3.42.0 in Docker Compose, bound to 127.0.0.1, with the
     Lua modules (`invite_friend` and `decline_invite` RPCs, the `ghuri_match` handler).
   - `Online` autoload (`src/online/online.gd`, settings in `tuning/online.tres`): email login and
@@ -183,13 +183,14 @@ final art, music.
     when the friend is in (the match loads), says no, the invite runs out, or the link drops.
     Menu code only: it talks to `Online` and `Game`, never to a match.
   - Test accounts (`--online-login=NAME`) and `--online-login` runs never save the profile.
-- **C, the online match (done; the server run waits for Docker Desktop):** see Online match
+- **C, the online match (done; checked on the real server):** see Online match
   below. What changed from the plan, and the issue log with repro steps, are in
   `docs/sprint6-online.md` (Part C).
-- **D, XP and unlocks on the account (done; the server run waits for Docker Desktop):** see
+- **D, XP and unlocks on the account (done; checked on the real server):** see
   Online account under Menus and progression, and Online match (XP). Details, changes from
   the plan and issues: `docs/sprint6-online.md` (Part D).
-- **Testing (done without the server; the two-window run waits for Docker Desktop):** stress
+- **Testing (done; run on the real server on 25 Dec 2026 in Colima, see the doc's "Run on the
+  real server"; the by-hand two-window checklist is left for the owner):** stress
   runs of the dev view (stalls, dropped links), the issues found and fixed, the two-window
   checklist, and the steps for hosting later (not done): `docs/sprint6-online.md` (Testing,
   Hosting later).
@@ -840,13 +841,20 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 /Applications/Godot.app/Contents/MacOS/Godot --path . -- --date=2027-04-16
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/kite_select.tscn -- --date=2027-04-16 --festival-tab
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=rooftop --date=2027-04-16
-# Online: start the local server (Docker Desktop running; see tools/nakama/README.md), then two
+# Online: start the local server (Docker Desktop, or `colima start` on macOS 13; see
+# tools/nakama/README.md), then two
 # windows logged in as test accounts (device logins, nothing saved). --online-demo shows the
 # online screen with sample friends and no server; --online-view=login|waiting opens that view
 (cd tools/nakama && docker compose up -d)
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/online/online_menu.tscn -- --online-login=test1
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/online/online_menu.tscn -- --online-login=test2
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/online/online_menu.tscn -- --online-demo
+# The online test against the real server with no clicks: two headless processes (friends, a
+# declined and a joined invite, a match flown by the AI, RESULT, the account's progress).
+# Options: --drop-at=S on the guest with --expect-drop on the host, --expect-server-stop on
+# both, --merge-check on the host (see tests/server_check.gd)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . res://tests/server_check.tscn -- --online-login=check_b --role=guest --friend=check_a --autopilot &
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . res://tests/server_check.tscn -- --online-login=check_a --role=host --friend=check_b --location=field --autopilot
 # Online with no server: two PCs in one process over the tests' loopback, you in the window,
 # the friend flown by the AI (--friend-view: their screen in an inset; --friend-delay=S,
 # --friend-leaves=S, --latency=MS, --jitter=MS, --match-seconds=S; nothing saved). Stress:

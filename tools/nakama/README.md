@@ -8,7 +8,17 @@ later" in `docs/sprint6-online.md`.
 
 ## What you need
 
-Docker Desktop for Mac (free for personal use), opened once so its engine is running.
+Docker Desktop for Mac (free for personal use), opened once so its engine is running. It
+needs macOS 14 or newer. On macOS 13 (the dev Mac) use Colima instead, also free:
+
+```
+brew install colima docker docker-compose
+# so `docker compose` finds its plugin (if ~/.docker/config.json exists, add the key to it instead)
+mkdir -p ~/.docker && echo '{"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]}' > ~/.docker/config.json
+colima start --vm-type vz --cpu 2 --memory 3 --disk 20   # once per boot; `colima stop` ends it
+```
+
+Then the `docker compose` commands below work the same way.
 
 ## Start and stop
 
@@ -84,6 +94,11 @@ Then:
 
 Add `--autopilot` to both commands to have the AI fly both kites (there is no gear check
 to tick). Their matches still count on the test accounts.
+
+Without clicking, `tests/server_check.tscn` runs the same flow as two headless processes
+(friend request, a declined invite, a joined one, a whole match flown by the AI, RESULT and
+the account's progress; options for a dropped link, the server stopping and profile_merge).
+The commands are at the top of `tests/server_check.gd`.
 
 The full test, with a disconnect mid-match and the merge on reconnect, is the checklist in
 `docs/sprint6-online.md` ("Testing"). For that, window 1 logs in with a real account, because

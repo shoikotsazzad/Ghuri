@@ -162,7 +162,7 @@ About 1.9 KB/s each way during a fight.
 The local server (`tools/nakama/`, see its README), the `Online` autoload, the online screen
 (login, friends, invites, the waiting screen) and test accounts (`--online-login=NAME`).
 
-## Part C: the online match (done; the server run waits for Docker Desktop)
+## Part C: the online match (done; checked on the real server)
 
 ### What was built
 
@@ -317,7 +317,7 @@ The Lua referee hasn't run yet: the tests use a GDScript copy of its rules.
    7. stopping the server mid-match.
 3. Check the ping and the clock offset on a real socket.
 
-## Part D: XP and unlocks on the account (done; the server run waits for Docker Desktop)
+## Part D: XP and unlocks on the account (done; checked on the real server)
 
 ### What was built
 
@@ -413,9 +413,41 @@ The Lua referee hasn't run yet: the tests use a GDScript copy of its rules.
 ## Testing
 
 The prompt's test is two Godot windows on the dev Mac with two test accounts: login, add a
-friend, join, a full match, a disconnect in the middle, a reconnect, and XP saved. That needs
-the server, so it waits for Docker Desktop (see the checklist below). Everything that can run
-without it has.
+friend, join, a full match, a disconnect in the middle, a reconnect, and XP saved. It ran on
+25 December 2026 against the real server (see "Run on the real server" below), driven by a
+script instead of clicks. The window-by-window checklist after it is still the way to see the
+screens by hand.
+
+### Run on the real server (25 December 2026)
+
+The dev Mac runs macOS 13, and Docker Desktop needs macOS 14 or newer. So the server runs in
+Colima instead (free, from Homebrew: `brew install colima docker docker-compose`), with the
+same `docker-compose.yml`; see `tools/nakama/README.md`.
+
+- **The server:** Nakama 3.42.0 and Postgres 16 came up healthy. The log shows all four modules
+  (`ghuri.lua`, `ghuri_match.lua`, `ghuri_profile.lua`, `ghuri_tuning.lua`) and the four RPCs
+  (`invite_friend`, `decline_invite`, `profile_get`, `profile_merge`). No Lua errors, only the
+  expected warnings about the development keys.
+- **The driver:** `tests/server_check.tscn` runs as two headless game processes, one per test
+  account. It calls the `Online` autoload exactly as the online screen does: no new code in
+  the online system. Both ends print each step and finish with `SERVER CHECK: PASS` or `FAIL`.
+  The commands are at the top of `tests/server_check.gd`.
+
+| Run | What happened | Result |
+|---|---|---|
+| Friends and invites | check_a sends a friend request; check_b accepts; both show online. Invite 1: check_b says no, and check_a is told within 0.3 s. Invite 2: check_b joins and START arrives with the server's wind seed | PASS |
+| Full match (field, AI on both sides) | Launch, countdown and fight started on both PCs at the same server time (3 s apart in each log, because the processes started 3 s apart). The fight ran its 120 s and ended 2-0; the host sees PLAYER_WIN, the guest RIVAL_WIN. Round trip 35-115 ms, clock offset under 0.1 s | PASS |
+| XP on the account | RESULT came to both: host +220 XP (100 win, 60 for 2 cuts, 60 time up; First Win, First Cut, Survivor), guest +69 (15 loss, 54 time up; Survivor). `profile_get` returns the same progress | PASS |
+| Friend drops mid-fight (rooftop) | The guest's process was killed 30 s into the fight. The host ended within 0.2 s: NO CONTEST, "Check_b left the match". The server still recorded the match: no result XP, cuts and time up count (30 + 15 XP) | PASS |
+| Server stopped mid-fight | `docker compose stop nakama` 15 s into the fight: both PCs ended at once with NO CONTEST, "The connection to the server dropped". The server started again cleanly | PASS |
+| `profile_merge` | An offline win sent with an id adds 205 XP; the same id sent again adds nothing; a match claiming 500 cuts is capped (+250 XP) | PASS |
+
+**Not run by the script (for the owner, with the checklist below):**
+- the screens themselves, clicked by hand (the online screen, the waiting screen, the result
+  screen's "XP saved to your online account" line);
+- a real email account with "Stay logged in", and the offline queue merging after a restart.
+  Both write the owner's own profile on this Mac (the first real account takes the progress
+  already made here), so they are left for the owner to do on purpose.
 
 ### What ran without the server
 
@@ -462,9 +494,9 @@ without it has.
      nothing was sent until the next match or login.
    - Fix: while still online, `reconnect()` sends whatever is waiting.
 
-### Two-window test on the real server (waits for Docker Desktop)
+### Two-window test on the real server (by hand)
 
-Start the server (`cd tools/nakama && docker compose up -d`, then `docker compose logs nakama`:
+Start the server (`colima start` on this Mac, then `cd tools/nakama && docker compose up -d`, then `docker compose logs nakama`:
 no Lua errors, and `invite_friend`, `decline_invite`, `profile_get` and `profile_merge`
 registered). Then open two windows:
 

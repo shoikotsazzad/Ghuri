@@ -24,3 +24,9 @@ Choices made without asking, with the reason for each. Newest at the bottom.
    36% heavier. In the normal field wind it barely leaves the ground (2.5 m in 20 s). It is
    only unlocked during the winter festival, and the festival season's wind is stronger, so
    its test runs in its own season.
+4. **The server test without clicks.** The Sprint 6 test ran against the real server, driven by
+   `tests/server_check.tscn` (two headless processes calling the `Online` autoload as the
+   online screen does) rather than by clicking two windows. Results: `docs/sprint6-online.md`,
+   "Run on the real server": everything passed. I did not log in with a real email account or
+   run the offline-queue merge on this Mac, because the first real account takes the
+   progress saved here; the owner does those on purpose, with the by-hand checklist.
