@@ -1,73 +1,91 @@
-Read CLAUDE.md, docs/art-direction.md, docs/story-festivals-audio.md, and every subfolder in reference/ui, reference/characters, reference/environment, and reference/props.
+Read CLAUDE.md, docs/art-direction.md, docs/story-festivals-audio.md, docs/progress-sprints-1-10.md, docs/session-summary-sprints-1-10.md, docs/final-audit.md, docs/decisions.md, and docs/bugs.md before changing anything.
 
 OPERATING MODE: AUTONOMOUS
-- Do not ask the user any questions. When something is unclear, choose the safest sensible option, write the decision and reason in docs/decisions.md, and continue.
-- Never stop to wait for input. Work until the queue and the audit are complete, or until the session is cut off.
-- Git: commit locally after every feature and every bug fix, with a clear message. NEVER push to any remote, never add a remote, never open pull requests. The user pushes to GitHub manually.
-- Keep docs/progress.md with one checkbox per item below. Tick each item the moment it is done and verified.
-- If docs/progress.md already exists when you start, read it first and continue from the first unticked item. Do not redo finished work.
-
-SCOPE
-- Sprint 8 (wind and weather) and Sprint 9 (chase, workshop, rivalry) are being built in a separate run. Do NOT build them here.
-- If Sprint 10 features depend on wind or chase, call the existing interfaces and guard them with null checks, so the game still runs if those systems are missing. Log each guard in docs/decisions.md.
+- Do not ask the user any questions. When something is unclear, choose the safest sensible option, write the decision and the reason in docs/decisions.md, and continue.
+- The user has approved all open decisions in advance. Where earlier rules said "wait for approval" (the tail table, the handling table, the kite model descriptions, and the location descriptions), write the tables and descriptions yourself, log them as decisions, and build from them. Do not stop to wait.
+- This overrides the earlier "no new kite models" and "no props" rules for this run only. Those items are now in scope.
+- Commit locally after every feature and every bug fix. NEVER push to any remote, never add a remote, and never open pull requests. The user pushes to GitHub manually.
+- Keep docs/progress.md with one checkbox per item in the queue below. Tick each item the moment it is done and verified. If docs/progress.md exists when you start, continue from the first unticked item and do not redo finished work.
+- Do not implement the 25-kite Banglish roster in this run. It is a separate task for a later run.
 
 BEFORE STARTING
-- Run the headless checks and launch the game once. Record results in docs/progress.md.
+- Run the headless checks and launch the game once. Record the results in docs/progress.md.
 - If any existing check fails, fix it first, log the fix, and commit.
 
-SPRINT 10: SAFETY, ROOFTOP SOCIAL, AND FINAL POLISH
+QUEUE
 
-[ ] Kite-safety missions (a "Safety" tab in the menu). Each mission has an English title, a one-line goal, and a result message.
-  1. Power Line Warning: if the kite enters the power line zone, end the attempt with "Power line hit. Keep your kite away from the wires."
-  2. Keep Low Near Homes: if the kite flies above 25 m within 30 m of a house, end the attempt with "Too high over the homes. Bring it lower."
-  3. Clear Rooftop: if more than three NPCs stand within 20 m of the player, end the attempt with "Too crowded up here. Find a quieter roof."
-  4. Safe Landing: land in the open-area zone without touching a roof or wall. Success shows "Safe landing. Nice control."
-- Missions are optional and never block a normal match.
-- Completing a mission gives 25 XP through the existing XP system. Export this value in a tuning file.
-- Save mission progress in the existing save file.
+[ ] Q1. Sprint 1 and 2 gap check.
+- Re-run the Sprint 1 done-when list and the Sprint 2 launch and landing list against the current build. For each item, record pass, fail, or "needs human judgement" in docs/sprint1-2-recheck.md.
+- For "does the fight feel satisfying", do not claim a pass. Instead, add a short tuning checklist with the exported values that most affect feel, and mark it as needing the owner's check.
+- Fix every fail.
 
-[ ] Rooftop social features.
-- Up to six NPC neighbours on nearby rooftops, using the existing character rig and the reference/characters looks.
-- When the player wins a cut, neighbours play the cheer animation. When the player loses a kite, they play the sad or teasing animation.
-- The field has two spectators who cheer on a win and never tease.
-- Speech bubbles use pools of at least 12 short English lines each for cheer, tease, and loss. Examples: "Clean cut!", "Gone with the wind!", "Oho, that was close!", "Your kite is in trouble now." Write the full pools yourself.
-- No line repeats until its whole pool has been used. Keep at least 8 seconds between bubbles.
+[ ] Q2. Tail table and handling table (Sprint 3C decisions).
+- Write docs/tail-table.md. For each kite in the six-kite set (Classic Fighter, Twin Eyes, Four Colours, Green Corners, Festival Star, Night Hawk), list the allowed tail styles (paper flap, ribbons, bow chain), the minimum and maximum count, and the minimum and maximum length.
+- Write docs/handling-table.md with weight, wind response, and cut strength for each of the six kites. Use the feel descriptions from the 3C brief (Classic all-rounder, Twin Eyes light and weak cutter, Four Colours steady, Green Corners heavy and strong in wind, Festival Star steady good cutter, Night Hawk fastest turns and best cutter and hardest to keep steady).
+- Store real sizes in the physics data. Apply the 1.6x flight scale to visuals only.
+- Keep the Classic Fighter baseline as the reference point. Festival kites keep their provisional values.
+- Log both tables and the reasons in docs/decisions.md.
 
-[ ] Final pass.
-- Scan every script, scene, and UI file. Report and fix any Bangla text or non-English text. All in-game text must be English.
-- Titles use the display font chosen in docs/art-direction.md. Body and HUD text use Roboto. Remove any font that is not used.
-- Update docs/credits.md with every asset, font, sound, and model in assets/. Add a script (tools/check_credits.gd or .py) that lists every file in assets/ and checks it against credits.md. Fix every missing entry.
-- Run a full playthrough in single player and in two-player mode: assemble, check the gear, walk, check the wind, launch, fight, land, pack up, and re-launch after a cut. Commit each fix.
-- List every bug with exact reproduction steps in docs/bugs.md. Fix them one at a time, committing after each fix.
+[ ] Q3. Six kite models and variants (Sprint 3C).
+- Build each of the six kites from its approved description: separate parts for sail, bamboo spine, bamboo bow, corner patches, paper tail flap, and two-leg thread bridle. Use the colours and sizes from the 3C brief. Bamboo is #C9A86A and thread is #EDE6D6.
+- Build the listed colour variants for each kite (Classic Fighter 3, Twin Eyes 3, Four Colours 3, Green Corners 3, Festival Star 3, Night Hawk 3). The Rival's violet and pink Classic is never in the shop.
+- Each kite must fly differently according to the handling table. The six kites must not all share one physics file. Use one handling data entry per kite, with the workshop modifiers applied on top.
+- Tails must affect flight: too little tail in gusty wind makes the kite wobble, and too much tail in light wind weighs it down. Show the tail result as a short message after launch.
+- Add a Ribbons and Bow Chain tail style, using the sizes from the 3C brief.
+- Add a headless check that proves the six kites have different handling values.
 
-FINAL AUDIT (expert 3D game audit, written to docs/final-audit.md)
-Audit the whole game as a 3D game expert would. For each area, record the finding, its severity (Critical, High, Medium, or Low), and the fix or next step. Fix every Critical and High item before finishing.
+[ ] Q4. Spools and hands (Sprint 3C and 3A).
+- Confirm the three spool types from the 3C brief: plain (wooden drum 22 cm, end discs 16 cm, red-tipped handle), glass-coated (darker wood, two brass bands, glitter thread, cuts harder), and locked (dark red wood, brass ratchet on one disc). While locked, line cannot slip or be let out.
+- Locked spools unlock last, at a higher XP level than the other spools. Shop text must say this plainly.
+- Verify the left hand holds the spool and the right hand pinches the line just above it, in idle, walk, pull, reel in, and launch. The line must start at the spool. Fix any gap.
 
-1. Performance: frame time on the rooftop, the field, the festival sky, cloudy weather (if available), and two-player mode. Count draw calls and texture memory. List the five most expensive items and what each costs. Target 60 fps on a laptop.
-2. Physics stability: test kite and string behaviour at 30, 60, and 120 fps. Check that string segments do not tunnel through each other in strong wind, and that cut detection does not miss at high speed.
-3. Input: keyboard ghosting, gamepad disconnect and reconnect, and pausing during a cut.
-4. Save data: corruption handling, a version field, a backup copy, and migration from older save files. A broken save must never crash the game.
-5. Online: confirm the offline fallback works and a missing server does not crash the game. List everything that has only been tested against the stand-in server.
-6. Audio: check for clipping, loop points, volume ranges, and sudden loud sounds. Confirm the music and ambience sliders work.
-7. Accessibility: minimum text size on every screen, and colour-blind safety. The two team colours (red and purple) must be distinguishable by shape or label, not colour alone. Story lines have subtitles.
-8. Build and export: check the Windows and macOS export presets. Confirm reference/ is excluded from the export, every res:// path points to an existing file, and debug prints and debug flags are off in release.
-9. Licences: every asset, font, sound, and model is in docs/credits.md with its licence.
-10. Code health: no leftover debug code, no scripts doing too many jobs, no placeholder text in the UI.
+[ ] Q5. Assembly checklist on the HUD (Sprint 3C).
+- Assembly order: spine, bow, bridle, flying line, tail. The HUD shows each part with an icon and a checkmark.
+- If the bridle is missing or the order is wrong, block the launch and show a clear English message.
+- Add headless checks for the order rule and the block.
 
-FINISHING
-- Write docs/session-summary.md with: items completed, decisions made, every bug fixed, every audit finding and its status, the wind values if available, the frame times, and anything not finished with the reason.
-- Confirm every item in docs/progress.md is ticked, commit locally, then stop.
+[ ] Q6. Two new locations (Sprint 3C).
+- Village field: a dirt path, trees, and bamboo fences, using the field and village references. Use the existing ground and tree systems. Keep the existing field as the base and add the path and fences.
+- Old Dhaka rooftop: water tanks, a low wall, a satellite dish, and a clothesline, using the rooftop references. Keep the existing rooftop as the base.
+- The locations must keep the full kite process working: assemble, check gear, launch, fight, land, and pack up.
+
+[ ] Q7. Props (Sprint 3C).
+- Build these as Blender Python scripts in tools/blender/ and load them into the scenes:
+  - Bamboo fence: 2 m panels, 1.1 m high, crooked round posts, two rails, criss-cross split-bamboo slats, straw gold, greying toward the ground.
+  - Water tank: ribbed, 1.1 m across, 1.3 m tall, domed lid, grey pipes, on a low brick stand. Faded black, plus a dusty white version.
+  - Satellite dish: 0.9 m, off-white with rust streaks, on a bracket on the low wall, with a black cable down.
+  - Clothesline: two 1.8 m bamboo poles, a sagging 4.5 m wire, and a checked lungi, red-and-white gamcha, shirt, faded sari, and towel, all swaying in the wind.
+- Log each prop's size and colour in docs/props.md and in the decisions file.
+
+[ ] Q8. Sprint 9 gaps.
+- Add a Player 2 workshop row to the two-player setup, so both players can build a kite.
+- Online matches: decide how workshop builds sync. Keep it simple: each player's build is sent as handling values in the match setup, and the other side uses those values. Log the choice. Do not change any other networking behaviour.
+- Add headless checks for both.
+
+[ ] Q9. Festival kites (confirm provisional handling).
+- Festival kites keep their provisional values from docs/story-festivals-audio.md. Mark them as provisional in the code and the docs.
+- Make sure the winter kite's longer tail is drawn and affects flight.
+
+[ ] Q10. Full re-check of Sprints 1 to 10.
+- Run every headless check group and report the totals.
+- Run the game once in single player and once in two-player mode, with no console errors or warnings.
+- Run a full cycle in clear weather, cloudy weather, and festival season. Record the wind base, gust peak, and gust frequency.
+- Record frame times on the rooftop, the field, and the new Dhaka rooftop with props.
+- Update docs/final-audit.md for any new finding. Fix every Critical and High item.
+
+[ ] Q11. Final summary.
+- Write docs/session-summary-v2.md with: items completed, decisions made (with numbers), every bug fixed, every audit finding and its status, wind values, frame times, the new tail and handling tables, and anything not finished with the reason.
+- Confirm every item in docs/progress.md is ticked, commit locally, and then stop.
 
 RULES
 - Do not ask questions. Decide, log, continue.
-- No new kite models. Do not build the props (fence, water tank, dish, clothesline).
-- Do not host Nakama online. Do not change online code except for hooks.
-- All in-game text must be English.
+- Do not implement the 25-kite Banglish roster in this run.
+- All in-game text is English. No Bangla script in the game.
 - Free tools and free or CC0/CC-BY assets only.
-- Never push to GitHub.
+- Never push to GitHub or any remote.
+- Plain commit messages in simple words. Never mention Claude, AI or any platform in a commit, and add no Co-Authored-By line.
 
 DONE WHEN
-- Every item in docs/progress.md is ticked.
-- The final audit is written, and every Critical and High finding is fixed.
-- The full playthrough works in single player and two-player mode.
-- docs/session-summary.md is written and committed locally.
+- Every item Q1 to Q11 is ticked in docs/progress.md.
+- All headless checks pass, and the game runs with no console errors or warnings in single player and two-player mode.
+- docs/tail-table.md, docs/handling-table.md, docs/props.md, and docs/session-summary-v2.md are committed locally.

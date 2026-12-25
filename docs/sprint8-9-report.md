@@ -1,7 +1,7 @@
 # Sprints 8 and 9: report
 
 Built in order (B to G). This report grows as each part lands. Assumptions and decisions are in
-`docs/decisions.md`; the audit is `docs/sprint8-9-audit.md`; the queue is `docs/progress.md`.
+`docs/decisions.md`; the audit is `docs/sprint8-9-audit.md`; the queue is `docs/progress-sprints-1-10.md`.
 
 ## Part B: wind and weather (done)
 

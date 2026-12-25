@@ -55,7 +55,7 @@ Choices made without asking, with the reason for each. Newest at the bottom.
 11. **One queue for the auto-resume runs.** The Sprint 10 brief says Sprints 8 and 9 are built
     in a separate run. But this session will be cut off by the usage limit, and nothing else
     would pick Sprints 8 and 9 up again; two agents in one repo would also collide. So
-    `docs/progress.md` lists the rest of Sprints 8 and 9 first, then Sprint 10, and
+    `docs/progress-sprints-1-10.md` lists the rest of Sprints 8 and 9 first, then Sprint 10, and
     `tools/autorun.sh` works through it in order. It also waits while another session is still
     changing files.
 

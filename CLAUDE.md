@@ -235,13 +235,24 @@ final art, music.
 
 ## Sprint 10
 
-- Brief: `tools/prompts/main.txt`; queue in `docs/progress.md`; decisions 52 on.
+- Brief: `tools/prompts/sprint10.txt`; queue in `docs/progress-sprints-1-10.md`; decisions 52 on.
 - **Kite-safety missions (done):** see Safety missions below.
 - **Rooftop social features (done):** see Neighbours below.
 - **Final pass and audit (done):** English, fonts, credits, the playthroughs (`docs/bugs.md`),
   and the audit of ten areas with each finding's severity and status (`docs/final-audit.md`;
-  every Critical and High fixed). Summary: `docs/session-summary.md`. Release builds take no
-  command-line flags (`OS.is_debug_build()`); the version is `config/version` (0.10.0).
+  every Critical and High fixed). Summary: `docs/session-summary-sprints-1-10.md`. Release
+  builds take no command-line flags (`OS.is_debug_build()`); the version is `config/version`
+  (0.10.0).
+
+## Sprint 3C completion run
+
+- Brief: `tools/prompts/main.txt` (Q1-Q11); queue in `docs/progress.md`; summary
+  `docs/session-summary-v2.md`. Run by `tools/autorun.sh` (resumes with
+  `tools/prompts/resume.txt`).
+- The owner approved the open 3C decisions in advance: the tail table, the handling table, the
+  kite model and location descriptions are written, logged and built without waiting. New kite
+  models and props (fence, water tank, dish, clothesline) are in scope for this run only. The
+  25-kite roster is not.
 
 ## Look (art direction)
 

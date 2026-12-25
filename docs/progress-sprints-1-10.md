@@ -46,4 +46,4 @@ decision 11).
 - [x] Final pass: docs/bugs.md with repro steps, each bug fixed and committed (B1-B4)
 - [x] Final audit: docs/final-audit.md (10 areas), every Critical and High fixed (11 of 11;
   the Medium and Low items left open each have a reason and a next step)
-- [x] docs/session-summary.md written and committed
+- [x] docs/session-summary.md (now docs/session-summary-sprints-1-10.md) written and committed

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs Claude Code headless in the project folder. When the usage limit is hit,
 # it waits about 5 hours and 5 minutes, then resumes from docs/progress.md.
-# Stops when every progress item is ticked and the session summary exists.
+# Stops when every progress item is ticked and this run's session summary ($SUMMARY) exists.
 #
 # Before each session it waits while another session is still working here (a project file
 # changed in the last 15 minutes), so two runs never edit the repo at once.
@@ -11,6 +11,8 @@ cd "$(dirname "$0")/.." || exit 1
 LOG="tools/autorun.log"
 WAIT_SECONDS=18300
 BUSY_MINUTES=15
+# The summary the current brief (tools/prompts/main.txt) writes last.
+SUMMARY="docs/session-summary-v2.md"
 CLAUDE_BIN="${CLAUDE_BIN:-$(command -v claude || echo "$HOME/.local/bin/claude")}"
 echo $$ > tools/autorun.pid
 
@@ -20,7 +22,7 @@ busy() {
 }
 
 while true; do
-  if [ -f docs/progress.md ] && [ -f docs/session-summary.md ] && ! grep -q "\- \[ \]" docs/progress.md; then
+  if [ -f docs/progress.md ] && [ -f "$SUMMARY" ] && ! grep -q "\- \[ \]" docs/progress.md; then
     echo "$(date) Queue complete. Stopping." >> "$LOG"
     rm -f tools/autorun.pid
     exit 0

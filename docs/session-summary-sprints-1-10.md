@@ -1,6 +1,6 @@
 # Session summary (22-25 December 2026)
 
-One run through the queue in `docs/progress.md`: Sprints 8 and 9, then Sprint 10, from the
+One run through the queue in `docs/progress-sprints-1-10.md`: Sprints 8 and 9, then Sprint 10, from the
 briefs in `tools/prompts/`. Decisions were made without stopping and logged in
 `docs/decisions.md`. Every feature and fix has its own commit. Nothing was pushed; 26 commits
 plus this summary's wait on `main` for the owner (`fcf39d7` to the last one).
