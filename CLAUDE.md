@@ -226,7 +226,8 @@ final art, music.
 - **D, kite workshop (done):** see Kite workshop under Menus and progression.
 - **E, neighbourhood rivalry (done):** see Rivalry board under Menus and progression.
 - **F, UI push (done):** the selection sweep and settle-in (see UiFx under Menus and progression).
-- Still to build: G faces (queue in `docs/progress.md`).
+- **G, faces (done):** oval heads, almond eyes, lips, skin zones, expression lines and a grin,
+  hair clumps, a thinner warm face outline (see Characters; decisions 44-51).
 
 ## Look (art direction)
 
@@ -369,10 +370,14 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   - Bare skin (materials ending `_face`, `_skin`, `_ear`, `_hand`) has its own settings
     (`skin_*`): a softer band, a warm shade, a reddish band where the light turns, no rim, little
     shine and a little less saturation, so faces never look plastic or orange.
-  - Outlines are thinner on hands and hair (`hand_outline_scale`, `hair_outline_scale`); nails
-    and the uncle's glasses have none.
+  - Outlines are thinner on the face, hands and hair (`face_outline_scale`, `hand_outline_scale`,
+    `hair_outline_scale`), and warm brown on bare skin (`skin_outline_color`); nails and the
+    uncle's glasses have none.
   - **Expressions:** the head is a mesh of its own with three blend shapes, `happy`, `focused`
-    and `sad`, eased in at `expression_rate`. Everyone is happy after their side cuts or wins and
+    and `sad`, eased in at `expression_rate`. Each model has its own face material: the toon
+    shader fades in that expression's painted lines (`face_lines_<who>.png`: red happy, green
+    focused, blue sad; `expression_line_strength`) and, on happy, the grin painted in its alpha
+    (upper teeth, the inside of the mouth) while the shape key parts the lips. Everyone is happy after their side cuts or wins and
     sad after their side is cut or loses (the uncle sides with the player, a helper with its
     flyer). A flyer is also focused while the kite is held, during LAUNCH, for
     `focus_after_launch` after it goes up, and while the lines are hooked. `--face=happy|focused|
@@ -414,21 +419,26 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
     brows, nose, mouth, chin, jaw, ears and hairlines sit, as azimuth and elevation round the
     head's centre, and how each expression moves the face. The head's UVs are those same
     angles, so the painted features land on the sculpted ones.
-  - The head is a grid in that angle space: a skull with a tilted jaw cut plus sculpted bumps
-    (sockets, brow ridge, nose, cheekbones, lips, chin). Each expression is a shape key that
+  - The head is a grid in that angle space: a narrow skull tapering to a small rounded chin
+    (a tilted jaw cut, U-shaped) plus sculpted bumps (sockets, brow ridge, nose, cheekbones,
+    lips, chin). A spec's `head_shape` scales it (the helper's face is longer). Each expression is a shape key that
     slides the surface along the head, so the paint moves with it. Ears are flared, dished
     shells.
   - `tools/blender/paint_outfits.py` paints their textures:
-    - faces at 2048 px: skin zones (warmer cheeks, nose and forehead, darker sockets), eyes with
-      a socket, lid crease, upper and lower lids, lashes, irises and two catchlights, brows in
-      strokes, nose and cheek shading, lips, a hairline, and per-character touches (the helper's
-      smile, the rival's smirk and freckles, the uncle's moustache and lines);
+    - faces at 2048 px: skin zones (warmer cheeks and nose tip, a lighter forehead and bridge,
+      cooler sockets, cheek hollows and upper lip), almond eyes with a hooded lid, a crease,
+      lashes, a large iris with a dark rim, a light ring and one soft catchlight, heavy brows in
+      strokes, nose and cheek shading, two lips and a philtrum, a hairline, and per-character
+      touches (the helper's smile, the rival's smirk and freckles, the uncle's moustache and
+      lines);
+    - the expression lines and the grin (`face_lines_*`, 2048 x 1024, the face's UVs);
     - a skin texture per character, strand textures for black, brown and grey hair with lighter
       tips and a sheen band;
     - the fabrics (plaid, striped brick shirt, navy denim, jersey, striped panjabi, lungi,
       gamcha...) and a fold map for every top and bottom.
-  - Hair is a cap plus chunky locks that hug the scalp, curl and taper (messy, short, spiky,
-    receding styles), with a fringe and a few strays. Fingers have nails. The uncle's glasses
+  - Hair is a cap plus chunky locks that hug the scalp, curl and taper, each with a crease along
+    it (messy, short with a side parting, spiky, receding styles), with a fringe and a few
+    strays over the ears. Fingers have nails. The uncle's glasses
     are thin round rims with a bridge and arms to the ears.
   - Outfits follow `reference/Characters`: the main boy in a plaid shirt, red gamcha and brown
     shorts; the helper boy (younger) in a brick shirt, navy denim shorts and sandals; the rival
@@ -1027,7 +1037,8 @@ tests/run_tests.sh cut     # one test (weather: wind numbers per state, gusts, d
                            # a whole match in clear, cloudy and festival season; chase: the
                            # stages, landing spots, speeds, the bike, keys, two players;
                            # workshop: every build's balance, the physics, the save, the shop;
-                           # rivalry: the Monday reset, AI areas, rankings, the screen)
+                           # rivalry: the Monday reset, AI areas, rankings, the screen;
+                           # faces: shape keys, each face's own lines, the outline, the grin)
 # One test with options (--verbose, --seed=N, --ai-debug):
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . res://tests/test_runner.tscn --fixed-fps 60 -- --test=ai --verbose
 ```

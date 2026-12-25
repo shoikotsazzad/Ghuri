@@ -114,20 +114,29 @@ for kites only. Two rules keep the sides readable whatever the player flies:
 
 - **Style:** soft toon shading, not photoreal. One light band with a soft edge, shade tinted
   cool violet-grey (never black), a faint warm rim on the lit side, and a thin dark outline
-  (`#3B3036`) that stays readable against the haze.
+  (`#3B3036`) that stays readable against the haze. On bare skin the outline is a warm dark
+  brown (`#4A302A`), and round the face it is half as thick, so the jaw never reads like a
+  sticker's edge.
 - **Skin** is shaded on its own terms: a softer band, a warm shade, a faint reddish band where
   the light turns (light under the skin), no rim and almost no shine. Its colour is a little
   desaturated in the shader, because the warm sun and the grade push brown skin toward orange.
   Faces read as warm brown, never orange or plastic.
-- **Faces are painted, semi-realistic:** sculpted sockets, brow ridge, nose, cheekbones, lips and
-  chin under a painted texture. Eyes have a lid crease, upper and lower lids, soft lashes, a
-  dark iris with streaks and two catchlights, and warm off-white whites. Brows are drawn as
-  strokes. Cheeks, nose and forehead are warmer; sockets and the upper lip darker.
-- **Expressions:** happy (cheeks and lower lids lift, mouth corners up), focused (brows knit,
-  lids narrow, lips pressed) and sad (inner brows up, lids droop, corners down). They should read
-  from the gameplay camera, so they move the face, not just the paint.
-- **Hair** is chunky locks with curled, tapered tips, lighter ends and a sheen band, never a
-  smooth helmet.
+- **Faces are painted, semi-realistic:** narrow oval heads that taper to a small rounded chin,
+  with sculpted sockets, brow ridge, nose, cheekbones, lips and chin under a painted texture.
+  Eyes are large almonds with a hooded upper lid that cuts a big dark iris (a darker rim, a
+  lighter ring round the pupil, one small soft catchlight), a heavy lash line past the outer
+  corner and warm off-white whites. Brows are heavy strokes close over the eyes. Two lips: a
+  darker upper lip with its bow, a fuller lower one with a shadow under it. The forehead, bridge
+  and chin top are lighter; the cheeks and nose tip warmer; the sockets, cheek hollows and upper
+  lip cooler.
+- **Expressions:** happy (an open grin with the upper teeth, cheeks and lower lids lift, smile
+  folds and crinkles at the eye corners), focused (brows knit with two furrows between them,
+  lids narrow, lips pressed) and sad (inner brows up with forehead folds, lids droop, corners
+  down, the chin pushed up). They should read from the gameplay camera, so they move the face,
+  and the lines that come with each fade in with it.
+- **Hair** is chunky locks with curled, tapered tips, a crease down each lock, lighter ends and
+  a sheen band, never a smooth helmet. The main boy's is a tousled mop with a fringe; the
+  helper's is short and side-parted.
 - **Proportions:** kids 1.46–1.52 m (12–14 years), slim, with slightly large heads and hands
   for readability. The uncle is 1.68 m and heavier.
 - **Outfits are painted patterns and flat colour, never photos.** Every top and bottom has a

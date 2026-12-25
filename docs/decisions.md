@@ -208,3 +208,43 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     - The rivalry board has `BoardRowPanel` and `BoardRowMinePanel` rows, with the existing
       badges for AI, YOU and P2.
     - The chase prompt is a `CalloutPlate` with a `SegmentBar`.
+44. **Faces: the shape follows the expression sheet** (`docs/sprint8-9-audit.md`, section 3).
+    The kids' skulls are narrower (0.073 m half-width, was 0.081), taper more toward the jaw
+    and end in a longer lower face with a small, rounded chin. The jaw runs low across the chin
+    and rises late toward the ears, so the face is a U and not a V. Measured on the face mesh,
+    the kids are now 0.65-0.69 as wide as they are tall, counting the underside. The uncle
+    stays broader (0.88): the audit asks for an older, broader face.
+45. **Eyes:** larger almond eyes, set about one eye width apart, with a hooded upper lid that
+    cuts the top of a large iris (radius 5.0 deg, was 3.8). The iris has a darker rim and a
+    lighter ring round the pupil. There is one small, soft catchlight toward the light instead
+    of two hard discs, and the whites are warmer and less bright. The brows are heavier and
+    sit closer to the eyes.
+46. **Expression lines are painted, not sculpted.** A crease the outline could see would fold
+    the inverted hull, so each character has a second face texture, `face_lines_*.png`
+    (2048 x 1024; the same UVs, an even 5.7 px per degree). Red holds the happy lines (smile
+    folds, the cheeks pushing up under the eyes, crinkles at the outer corners). Green holds the
+    focused lines (two furrows between the brows, a crease over the bridge). Blue holds the sad
+    lines (folds across the forehead, the pushed-up chin, lines down from the mouth corners).
+    The toon shader multiplies each in by its shape key's weight (`expression_lines`).
+47. **The happy face grins.** The texture can't open a mouth, so the grin (upper teeth and the
+    dark inside of the mouth) is painted in the lines texture's alpha. Inside the grin, red says
+    teeth or mouth. It fades in with the happy weight while the shape key parts the lips and
+    lifts the corners. The teeth are a dim ivory (`grin_teeth` in the shader), so they never
+    glow.
+48. **Each CharacterModel has its own face material** (a copy of the cached one; the outline
+    pass stays shared). So two helper boys on one roof keep their own expressions. There are
+    four faces at most on screen, so the cost doesn't show: the frame time is the same as
+    before (rooftop 17.5 ms, field 15.0 ms).
+49. **A thinner, warmer outline on skin.** The face's outline is half the body's
+    (`face_outline_scale` 0.5). All bare skin (face, ears, arms, legs, hands) is outlined in a
+    warm dark brown (`skin_outline_color` 4a302a) instead of the purple-black on clothes. The
+    jaw line no longer reads like a sticker's edge.
+50. **Hair:** every clump has a crease along its outer face, so it reads as two strands.
+    - **Main boy:** a fuller mop of 72 narrower clumps standing off further, with flatter clumps
+      at the crown so it doesn't rise into a lump. The fringe is longer (9 locks), with four
+      loose strands over the ears.
+    - **Helper:** short hair combed from a side parting, and a face 4.5% longer than the main
+      boy's (`head_shape`).
+51. **The three looks stay:** focused, happy and sad shape keys (now with their lines), checks
+    and stripes with folds, the toon shading and the hand IK are unchanged. The bodies are the
+    same, so the walk, launch, pull and chase poses need no new work.

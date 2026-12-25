@@ -188,3 +188,48 @@ Decisions 40-43.
   - a chosen frame pops and sweeps, and the old one lets go;
   - a new tab settles in;
   - picking a kite card sweeps.
+
+## Part G: faces (done)
+
+Decisions 44-51. The fix list from the audit's section 3:
+
+| Audit item | What changed |
+|---|---|
+| A narrower oval head | Narrower, tapering skulls with a longer lower face and a small rounded chin; the kids measure 0.65-0.69 as wide as tall |
+| Almond eyes with lids, a soft iris and a catchlight | Larger almond eyes set closer together; a hooded lid that cuts a big iris; a darker rim and a lighter ring; one soft catchlight; warmer whites; heavier brows close over the eyes |
+| Lips and a nose bridge | A darker upper lip with its bow, a fuller lower lip with a shadow under it, a philtrum, a longer lit bridge and wider nostrils |
+| Warm skin variation | Lighter forehead centre, bridge and chin top; a redder nose tip and cheeks; cooler hollows under the cheekbones and on the upper lip |
+| Expression lines | A lines texture per character, faded in with each shape key: smile folds and eye crinkles, the frown's furrows, forehead folds; the happy face grins with its upper teeth |
+| Sculpted hair clumps and strands | A crease along every clump; a fuller, tousled mop for the main boy, flatter at the crown, with a longer fringe and strands over the ears; side-parted short hair for the helper |
+| A thinner face outline | Half width on the face, warm brown on all bare skin |
+
+- **Kept as they were:** the focused, happy and sad shape keys, the clothes and their folds,
+  the toon shading and the outline everywhere else, and the hand IK.
+- **Bugs fixed on the way:** `--face-preview` crashed because a local variable named `head`
+  hid the head object.
+- **Cost:**
+  - main boy 15,981 vertices, helper 17,736 (+12%, mostly the hair);
+  - one extra texture sample on faces;
+  - frame time unchanged: rooftop 17.5 ms (p95 21 ms), field 15.0 ms (p95 19 ms), 346-352 draw
+    calls.
+- **Checks:** a new `faces` test group (9 checks):
+  - the shape keys on every head;
+  - each face's own material and lines;
+  - the thinner, warm outline;
+  - the oval measure;
+  - the grin sits at the mouth and nowhere else;
+  - two helpers keep their own expressions;
+  - sad replaces happy, back to calm;
+  - `--face` reaches every face.
+
+### Screenshots
+
+`docs/screenshots/sprint9/`:
+- `faces_main_boy_before_after.jpg`: the Sprint 6 faces against the new ones (neutral, happy,
+  focused, sad);
+- `faces_helper_boy.jpg`: the helper beside the flyer after a helper launch;
+- `faces_walk.jpg`: the walk to the spot (rooftop, the uncle behind);
+- `faces_gear_check.jpg`: the gear check (field);
+- `faces_pull_with_helper.jpg`: the main boy pulling, the helper standing by.
+- `faces_helper_hands_tug.jpg`: the helper's hands on the kite's spine as the boy tugs
+  (rooftop helper launch), and the release.

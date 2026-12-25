@@ -61,6 +61,12 @@ const POLES := [Vector3(0.45, 0.75, 0.35), Vector3(-0.42, 0.7, 0.3)]
 @export_range(0.1, 1.0, 0.05) var hand_outline_scale := 0.45
 ## Outline width on the hair clumps, as a share of outline_width.
 @export_range(0.1, 1.0, 0.05) var hair_outline_scale := 0.6
+## Outline width round the face (head), as a share of outline_width: a thick line round the
+## jaw and cheeks reads like a sticker.
+@export_range(0.1, 1.0, 0.05) var face_outline_scale := 0.5
+## Outline colour on bare skin (face, ears, arms, legs, hands): a warm dark brown, softer
+## than outline_color against skin.
+@export var skin_outline_color := Color("4a302a")
 ## Strength of the painted cloth folds (assets/characters/textures/folds_*.png): the
 ## fold maps' neutral grey (0.8) times this is 1.
 @export_range(0.5, 2.0, 0.01) var fold_gain := 1.25
@@ -97,6 +103,11 @@ const POLES := [Vector3(0.45, 0.75, 0.35), Vector3(-0.42, 0.7, 0.3)]
 ## to it, per second.
 @export_range(0.0, 1.0, 0.01) var expression_strength := 1.0
 @export_range(0.5, 20.0, 0.1) var expression_rate := 4.0
+## How dark the lines an expression brings get (smile lines, the frown between the brows,
+## forehead folds: assets/characters/textures/face_lines_*.png), at its full weight.
+@export_range(0.0, 1.0, 0.01) var expression_line_strength := 1.0
+## Colour of a full-strength expression line (multiplied into the skin).
+@export var expression_line_tint := Color(0.5, 0.38, 0.36)
 ## After the kite leaves the hand at a launch, how long the face stays focused, s.
 @export_range(0.0, 10.0, 0.1) var focus_after_launch := 2.5
 
@@ -154,6 +165,8 @@ var _offset := Vector3.ZERO
 var _face: MeshInstance3D
 var _expr_index := {}
 var _expr_weight := {}
+## This model's own face material (the expression lines follow its own weights), or null.
+var _face_material: ShaderMaterial
 var _focus_time := 0.0
 
 
@@ -218,6 +231,7 @@ func _rebuild() -> void:
 	_skeleton = _find(_model, "Skeleton3D") as Skeleton3D
 	_anim = _find(_model, "AnimationPlayer") as AnimationPlayer
 	_face = null
+	_face_material = null
 	_expr_index.clear()
 	_expr_weight.clear()
 	for mi in _find_all(_model, "MeshInstance3D"):
@@ -276,13 +290,16 @@ func _apply_toon(mi: MeshInstance3D) -> void:
 		var skin := false
 		for suffix in SKIN_SUFFIXES:
 			skin = skin or src_name.ends_with(suffix)
-		if src_name.ends_with("_hand"):
+		var line_color := skin_outline_color if skin else outline_color
+		if src_name.ends_with("_face"):
+			width *= face_outline_scale
+		elif src_name.ends_with("_hand"):
 			width *= hand_outline_scale
 		elif src_name.ends_with("_hair"):
 			width *= hair_outline_scale
 		elif src_name.ends_with("_nail") or src_name.ends_with("_glasses"):
 			width = 0.0  # nails and glasses frames are too thin for an outline of their own
-		var key := "%s|%s|%.4f|%.2f" % [src.get_instance_id() if src else 0, outline_color.to_html(), width, fold_gain]
+		var key := "%s|%s|%.4f|%.2f" % [src.get_instance_id() if src else 0, line_color.to_html(), width, fold_gain]
 		if skin:
 			key += "|skin%.2f%s%s%.2f%.2f%.2f" % [skin_band_softness, skin_shade_tint.to_html(), skin_terminator.to_html(),
 				skin_terminator_strength, skin_specular, skin_saturation]
@@ -310,12 +327,30 @@ func _apply_toon(mi: MeshInstance3D) -> void:
 			if width > 0.0:
 				var outline := ShaderMaterial.new()
 				outline.shader = OUTLINE_SHADER
-				outline.set_shader_parameter("outline_color", outline_color)
+				outline.set_shader_parameter("outline_color", line_color)
 				outline.set_shader_parameter("width", width)
 				outline.set_shader_parameter("width_per_metre", 0.0005 * width / 0.006)
 				toon.next_pass = outline
 			_toon_cache[key] = toon
-		mi.set_surface_override_material(i, _toon_cache[key])
+		var mat: ShaderMaterial = _toon_cache[key]
+		var lines := _lines_texture(src_name)
+		if lines:
+			# Its own copy (the outline pass stays shared): the lines follow this model's face.
+			mat = mat.duplicate() as ShaderMaterial
+			mat.set_shader_parameter("use_lines", true)
+			mat.set_shader_parameter("lines_texture", lines)
+			mat.set_shader_parameter("line_tint", expression_line_tint)
+			mat.set_shader_parameter("expression_lines", Vector3.ZERO)
+			_face_material = mat
+		mi.set_surface_override_material(i, mat)
+
+
+## The painted expression lines for a face material ("<character>_face"), or null.
+static func _lines_texture(material_name: String) -> Texture2D:
+	if not material_name.ends_with("_face"):
+		return null
+	var path := "res://assets/characters/textures/face_lines_%s.png" % material_name.trim_suffix("_face")
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
 ## The painted folds for a clothing material ("<character>_top", "_sleeve" or "_bottom"),
@@ -359,6 +394,7 @@ func _update_face(delta: float) -> void:
 	if _face == null:
 		return
 	var want := _expression()
+	var changed := false
 	for e in EXPRESSIONS:
 		var idx: int = _expr_index[e]
 		if idx < 0:
@@ -370,6 +406,15 @@ func _update_face(delta: float) -> void:
 		w = move_toward(w, target, delta * expression_rate)
 		_expr_weight[e] = w
 		_face.set_blend_shape_value(idx, w)
+		changed = true
+	if changed and _face_material:
+		_face_material.set_shader_parameter("expression_lines", expression_lines())
+
+
+## The weights the expression lines are drawn at (happy, focused, sad).
+func expression_lines() -> Vector3:
+	var k := expression_line_strength
+	return Vector3(_expr_weight.get(&"happy", 0.0), _expr_weight.get(&"focused", 0.0), _expr_weight.get(&"sad", 0.0)) * k
 
 
 ## The expression of the moment: happy after a cut this side made and on a win, sad when

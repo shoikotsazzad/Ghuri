@@ -49,7 +49,7 @@ SPECS = {
         bottom=dict(kind="shorts", tex="cloth_shorts_brown", tile=0.2, length=0.86),
         gamcha="gamcha_red", feet="bare"),
     # The younger boy in the references: muted brick-red shirt, navy denim shorts, sandals.
-    "helper_boy": dict(KID, height=1.46, skin=SKIN["helper_boy"],
+    "helper_boy": dict(KID, height=1.46, skin=SKIN["helper_boy"], head_shape=(0.97, 1.045),
         face="face_helper_boy", hair="short", hair_tex="hair_black",
         top=dict(kind="shirt", tex="shirt_brick", tile=0.12, sleeve=0.5),
         bottom=dict(kind="shorts", tex="denim_navy", tile=0.14, length=0.8),
@@ -151,8 +151,12 @@ def joints(spec):
         knee=0.046 * s * g, calf=0.05 * s * g, ankle=0.032 * s, toe=(0.035 * s, 0.019 * s), heel=0.032 * s,
         shoulder=0.047 * s * g, upper_arm=0.041 * s * g, elbow=0.034 * s * g, forearm=0.035 * s * g,
         wrist=0.026 * s * g, hand_scale=s * (1.12 if ad else 1.0),
-        head=(0.081 * s if not ad else 0.085 * s, 0.094 * s if not ad else 0.1 * s, head_r * 1.05),
+        head=(0.073 * s if not ad else 0.08 * s, 0.094 * s if not ad else 0.1 * s, head_r * 1.05),
     )
+    # A character's own head shape: (width, height) multipliers (the helper's face is longer).
+    wx, wz = spec.get("head_shape", (1.0, 1.0))
+    rx, ry, rz = G["head"]
+    G["head"] = (rx * wx, ry, rz * wz)
     return J, G
 
 
@@ -239,8 +243,8 @@ def build_body(J, G):
 
 HEAD_TOP = 0.95        # the skull's height above the centre, as a share of rz
 HEAD_BACK = 1.05       # the back of the skull, fuller than the front
-HEAD_JAW_NARROW = 0.12  # how much narrower the head gets toward the jaw
-JAW_ROUND = 0.12       # rounding of the jaw's edge, as a share of rz (the line: FL.jaw_el)
+HEAD_JAW_NARROW = 0.17  # how much narrower the head gets toward the jaw (cheeks taper to the chin)
+JAW_ROUND = 0.2       # rounding of the jaw's edge, as a share of rz (the line: FL.jaw_el)
 # How steeply the underside falls from the jaw line toward the neck: under the chin, at the
 # jaw's corners and at the back of the skull (rise per run).
 JAW_TILT = (0.35, 0.15, 0.6)
@@ -252,18 +256,19 @@ FACE_BUMPS = [
     (FL.EYE_AZ, FL.EYE_EL, 6.0, 3.4, 0.0024),                           # eyeball under the lids
     (18.0, FL.BROW[1][1] - 1.3, 11.0, 3.8, 0.0028),                     # brow ridge
     (0.0, FL.BROW[0][1] - 0.5, 5.0, 4.0, 0.0014),                       # between the brows
-    (0.0, (FL.NOSE_TOP_EL + FL.NOSE_TIP_EL) * 0.5, 3.4, 5.5, 0.0042),   # nose bridge
-    (0.0, FL.NOSE_TIP_EL, 4.8, 4.2, 0.0105),                            # nose tip
-    (FL.NOSE_WING[0], FL.NOSE_WING[1], 3.2, 2.6, 0.0045),               # nose wing
+    (0.0, (FL.NOSE_TOP_EL + FL.NOSE_TIP_EL) * 0.5, 3.0, 6.5, 0.0046),   # nose bridge
+    (0.0, FL.NOSE_TIP_EL, 4.6, 4.0, 0.0105),                            # nose tip
+    (FL.NOSE_WING[0], FL.NOSE_WING[1], 3.3, 2.6, 0.0048),               # nose wing
     (0.0, FL.NOSE_BASE_EL + 0.5, 2.6, 2.4, 0.0035),                     # under the tip
-    (33.0, FL.CHEEK[1] + 6.0, 9.0, 6.0, 0.0024),                        # cheekbone
-    (FL.CHEEK[0], FL.CHEEK[1], 8.0, 7.0, 0.0036),                       # cheek
-    (0.0, FL.MOUTH_EL + 2.2, 10.5, 2.4, 0.0028),                        # upper lip
-    (0.0, FL.MOUTH_EL - 2.2, 8.5, 2.3, 0.003),                          # lower lip
-    (0.0, FL.MOUTH_EL - 6.5, 8.0, 2.2, -0.0012),                        # under the lower lip
-    (0.0, FL.CHIN_EL, 7.5, 4.2, 0.0036),                                # chin
+    (33.0, FL.CHEEK[1] + 7.0, 9.0, 5.5, 0.0028),                        # cheekbone
+    (FL.CHEEK[0], FL.CHEEK[1], 8.0, 7.0, 0.0034),                       # cheek
+    (0.0, FL.MOUTH_EL + 2.4, 10.0, 2.4, 0.0028),                        # upper lip
+    (0.0, FL.MOUTH_EL - 2.6, 8.0, 2.5, 0.0032),                         # lower lip
+    (0.0, FL.MOUTH_EL - 7.2, 8.0, 2.4, -0.0013),                        # under the lower lip
+    (0.0, FL.CHIN_EL, 6.5, 4.4, 0.004),                                 # chin
     (44.0, 16.0, 9.0, 9.0, -0.0018),                                    # temple
-    (50.0, -22.0, 15.0, 11.0, 0.0045),                                  # full lower cheeks
+    (40.0, -22.0, 9.0, 6.0, -0.0012),                                   # hollow under the cheekbone
+    (52.0, -27.0, 14.0, 10.0, 0.0034),                                  # lower cheeks
 ]
 NOSE_BUMPS = (4, 5, 6, 7)  # indices of the nose patches (an adult's nose is bigger)
 
@@ -456,15 +461,19 @@ def hairline(style, n):
 # of locks over the forehead (count, length range), a few stray strands, and how far the cap
 # sits off the scalp.
 HAIR = {
-    "messy": dict(count=50, length=(0.3, 0.46), width=0.22, thick=0.55, stand=0.05, curl=30.0, jitter=30.0,
-                  lowest=(19.0, 10.0, -32.0), fringe=(7, (0.24, 0.32)), strays=5, lift=1.05),
-    "short": dict(count=90, length=(0.12, 0.2), width=0.16, thick=0.55, stand=0.02, curl=18.0, jitter=22.0,
-                  lowest=(30.0, 12.0, -26.0), fringe=(0, (0.0, 0.0)), strays=0, lift=1.035),
+    "messy": dict(count=72, length=(0.32, 0.5), width=0.17, thick=0.72, stand=0.065, curl=42.0, jitter=38.0,
+                  lowest=(17.0, 10.0, -32.0), fringe=(9, (0.28, 0.4)), strays=4, lift=1.05, groove=0.4),
+    "short": dict(count=115, length=(0.18, 0.28), width=0.12, thick=0.62, stand=0.018, curl=12.0, jitter=10.0,
+                  lowest=(30.0, 12.0, -26.0), fringe=(0, (0.0, 0.0)), strays=0, lift=1.035, groove=0.35,
+                  part=-0.32),
     "spiky": dict(count=46, length=(0.3, 0.48), width=0.21, thick=0.6, stand=0.15, curl=14.0, jitter=24.0,
                   lowest=(26.0, 10.0, -28.0), fringe=(0, (0.0, 0.0)), strays=0, lift=1.045),
     "receding": dict(count=44, length=(0.1, 0.17), width=0.15, thick=0.55, stand=0.014, curl=10.0, jitter=16.0,
                      lowest=(54.0, 6.0, -24.0), fringe=(0, (0.0, 0.0)), strays=0, lift=1.03),
 }
+# groove: how deep the crease along each clump's outer face is (a share of its thickness),
+# so a clump reads as two strands; part: a side parting at this x of the head's direction
+# (short hair is combed away from it), or none.
 HAIR_RINGS = 8      # rings along each clump
 HAIR_SEGMENTS = 8   # sides round each clump
 
@@ -482,6 +491,8 @@ def build_hair(J, G, style):
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new("UVMap")
     lift = P["lift"]
+    groove = P.get("groove", 0.0)
+    part = P.get("part")
     low_front, low_side, low_back = P["lowest"]
 
     def surface(d, scale):
@@ -582,8 +593,13 @@ def build_hair(J, G, style):
             # Full through the root half, then tapering to the tip.
             wk = w0 * (1.0 + 0.15 * math.sin(t * math.pi)) * (1.0 - smoothstep(0.3, 1.0, t)) ** 0.65
             hk = th * (1.0 - smoothstep(0.4, 1.0, t)) ** 0.5
-            ring_verts.append([bm.verts.new(p + a * math.cos(j / segs * math.tau) * wk * 0.5
-                                            + b * math.sin(j / segs * math.tau) * hk * 0.5) for j in range(segs + 1)])
+            ring = []
+            for j in range(segs + 1):
+                ang = j / segs * math.tau
+                # The crease along the outer face (the side away from the head).
+                dent = 1.0 - groove * math.exp(-((ang - math.pi * 0.5) / 0.5) ** 2) * (1.0 - smoothstep(0.7, 1.0, t))
+                ring.append(bm.verts.new(p + a * math.cos(ang) * wk * 0.5 + b * math.sin(ang) * hk * 0.5 * dent))
+            ring_verts.append(ring)
         tip = bm.verts.new(pts[-1] + (pts[-1] - pts[-2]).normalized() * L * 0.05)
         faces = []
         for k in range(rings - 1):
@@ -626,13 +642,23 @@ def build_hair(J, G, style):
         N = head_normal(G, d0)
         if style == "spiky":
             flow = (N * 0.9 + Vector((0.0, -0.45, 0.6))).normalized()
+        elif part is not None:
+            # Combed away from the side parting, sideways and a little back.
+            away = 1.0 if d0.x > part else -1.0
+            if abs(d0.x - part) < 0.035 and d0.y > -0.3:
+                continue  # the parting itself shows the cap
+            flow = tangent(d0, Vector((away, -0.35, -0.15)))
         else:
             flow = tangent(d0, d0 * d0.dot(crown) - crown) if (d0 - crown).length > 0.05 else tangent(d0, Vector((0, -1, 0)))
         flow = Quaternion(N, math.radians(rnd.uniform(-P["jitter"], P["jitter"]))) @ flow
         top = max(d0.z, 0.0)
-        lock(d0, flow, height * rnd.uniform(*P["length"]), height * P["width"] * rnd.uniform(0.75, 1.15),
-             height * P["width"] * P["thick"], height * P["stand"] * rnd.uniform(0.5, 1.2) * (0.4 + top),
-             math.radians(P["curl"]) * rnd.uniform(0.5, 1.3), math.radians(rnd.uniform(-30.0, 30.0)))
+        # Near the top the clumps lie flatter and curl less, so the crown doesn't rise into a
+        # lump; the sides and back keep the volume.
+        flat = smoothstep(0.75, 0.97, top)
+        lock(d0, flow, height * rnd.uniform(*P["length"]) * (1.0 - 0.25 * flat),
+             height * P["width"] * rnd.uniform(0.75, 1.15),
+             height * P["width"] * P["thick"], height * P["stand"] * rnd.uniform(0.5, 1.2) * (0.5 + 0.5 * top) * (1.0 - 0.6 * flat),
+             math.radians(P["curl"]) * rnd.uniform(0.5, 1.3) * (1.0 - 0.6 * flat), math.radians(rnd.uniform(-30.0, 30.0)))
     # The fringe: locks rooted just behind the front hairline, falling down the forehead and
     # a little out toward their own side, the tips curling out and to alternate sides.
     nf, (f_lo, f_hi) = P["fringe"]
@@ -650,14 +676,15 @@ def build_hair(J, G, style):
         lock(d0, flow, height * rnd.uniform(f_lo, f_hi), height * P["width"] * rnd.uniform(0.8, 0.95),
              height * P["width"] * P["thick"] * 0.85, height * 0.015,
              math.radians(22.0 if style != "spiky" else 12.0), math.radians(36.0 * (1 if i % 2 else -1)))
-    # Strays: a few thin, long strands from the crown that stand off and curl.
+    # Strays: a few thin strands over the ears, falling down and curling out.
     for i in range(P["strays"]):
-        az = rnd.uniform(-180.0, 180.0)
-        el = rnd.uniform(55.0, 80.0)
+        side = 1.0 if i % 2 else -1.0
+        az = side * rnd.uniform(62.0, 112.0)
+        el = FL.hairline(style, az) + rnd.uniform(6.0, 12.0)
         d0 = head_dir(az, el)
-        flow = Quaternion(head_normal(G, d0), math.radians(rnd.uniform(-60, 60))) @ tangent(d0, d0 * d0.dot(crown) - crown)
-        lock(d0, flow, height * rnd.uniform(0.36, 0.5), height * 0.055, height * 0.035, height * 0.09,
-             math.radians(55.0), math.radians(rnd.uniform(-60.0, 60.0)))
+        flow = Quaternion(head_normal(G, d0), math.radians(rnd.uniform(-25, 25))) @ tangent(d0, Vector((0, -0.3, -1)))
+        lock(d0, flow, height * rnd.uniform(0.2, 0.28), height * 0.06, height * 0.04, height * 0.03,
+             math.radians(45.0), math.radians(rnd.uniform(-40.0, 40.0)))
     bm.normal_update()
     # Normals out: the cap away from the head centre, each clump away from its own axis.
     for f in cap_faces:
@@ -2011,7 +2038,7 @@ def preview_face(name, arm, head, out_dir, shading="TEXTURE"):
         b.rotation_quaternion = Quaternion()
     scene.frame_set(0)
     J, _G = joints(SPECS[name])
-    head = J["head_c"] + Vector((0, 0, -0.01 * SPECS[name]["height"] / 1.5))
+    aim = J["head_c"] + Vector((0, 0, -0.01 * SPECS[name]["height"] / 1.5))
     keys = head.data.shape_keys.key_blocks
     os.makedirs(out_dir, exist_ok=True)
     for expr in ("neutral", "happy", "focused", "sad"):
@@ -2020,8 +2047,8 @@ def preview_face(name, arm, head, out_dir, shading="TEXTURE"):
         views = (("front", 0.0), ("quarter", 35.0), ("side", 90.0)) if expr == "neutral" else (("front", 0.0),)
         for view, az in views:
             a = math.radians(az)
-            cam.location = head + Vector((math.sin(a), math.cos(a), 0.03)) * 0.75
-            d = head - cam.location
+            cam.location = aim + Vector((math.sin(a), math.cos(a), 0.03)) * 0.75
+            d = aim - cam.location
             cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
             scene.render.filepath = os.path.join(out_dir, "%s_face_%s_%s.png" % (name, expr, view))
             bpy.ops.render.render(write_still=True)

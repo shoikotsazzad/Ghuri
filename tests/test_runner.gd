@@ -67,6 +67,8 @@ func _ready() -> void:
 			await test_workshop()
 		"rivalry":
 			await test_rivalry()
+		"faces":
+			await test_faces()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -3792,3 +3794,107 @@ func test_rivalry() -> void:
 	Profile.record_in_memory = false
 	Festivals.pretend("")
 	await get_tree().process_frame
+
+
+# ---------------------------------------------------------------- faces
+
+## The face's extent (m): x across, y up, from the surface painted with the face texture.
+func _face_extent(mi: MeshInstance3D) -> Vector3:
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for i in mi.mesh.get_surface_count():
+		var mat := mi.mesh.surface_get_material(i)
+		if mat == null or not mat.resource_name.ends_with("_face"):
+			continue
+		var verts: PackedVector3Array = mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+		for v in verts:
+			lo = lo.min(v)
+			hi = hi.max(v)
+	return hi - lo
+
+
+func test_faces() -> void:
+	var names := ["main_boy", "helper_boy", "rival_kid", "uncle"]
+	var models: Array[CharacterModel] = []
+	for n: String in names:
+		var m := CharacterModel.new()
+		m.role = CharacterModel.Role.SPECTATOR
+		add_child(m)
+		m.model = load("res://assets/characters/%s.gltf" % n)
+		models.append(m)
+	await _frames(2)
+	var shapes_ok := true
+	var own_ok := true
+	var outline_ok := true
+	var ratios: Array[String] = []
+	var ratio_ok := true
+	for k in models.size():
+		var m := models[k]
+		var face := m._face
+		if face == null or m._face_material == null:
+			shapes_ok = false
+			continue
+		for e in CharacterModel.EXPRESSIONS:
+			shapes_ok = shapes_ok and face.find_blend_shape_by_name(e) >= 0
+		var mat := m._face_material
+		own_ok = own_ok and mat.get_shader_parameter("use_lines") == true and mat.get_shader_parameter("lines_texture") != null
+		var outline := mat.next_pass as ShaderMaterial
+		outline_ok = outline_ok and outline != null \
+			and is_equal_approx(float(outline.get_shader_parameter("width")), m.outline_width * m.face_outline_scale) \
+			and (outline.get_shader_parameter("outline_color") as Color).is_equal_approx(m.skin_outline_color)
+		# The skull's front half: width across against the height from the chin to the crown.
+		var ext := _face_extent(face)
+		var ratio := ext.x / ext.y
+		ratios.append("%s %.2f" % [names[k], ratio])
+		# The uncle's face is broader (an older face); the kids' are narrow ovals.
+		ratio_ok = ratio_ok and ratio < (0.95 if names[k] == "uncle" else 0.8)
+	print("  face width / height: " + ", ".join(ratios))
+	_check(shapes_ok, "faces: every head has the happy, focused and sad shape keys")
+	_check(own_ok, "faces: every face has its own material with its expression lines")
+	_check(outline_ok, "faces: the face outline is thinner (x%.2f) and warm brown" % models[0].face_outline_scale)
+	_check(ratio_ok, "faces: the kids' heads are narrow ovals (under 0.8 as wide as tall), the uncle's broader")
+	var lines_tex := load("res://assets/characters/textures/face_lines_main_boy.png") as Texture2D
+	var img := lines_tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	# The grin sits in the alpha at the mouth (u 0.5, v = 0.5 - MOUTH_EL / 180).
+	var grin := img.get_pixel(img.get_width() / 2, int(img.get_height() * (0.5 + 23.8 / 180.0))).a
+	var cheek := img.get_pixel(int(img.get_width() * (0.5 + 30.0 / 360.0)), int(img.get_height() * 0.45)).a
+	_check(lines_tex.get_width() == 2048 and lines_tex.get_height() == 1024 and grin > 0.9 and cheek < 0.05,
+		"faces: the lines texture (2048 x 1024) holds the grin at the mouth and nowhere else (%.2f, %.2f)" % [grin, cheek])
+
+	# Each model's lines follow its own face: two helpers, one cheering, one not.
+	var a := models[1]
+	var b := CharacterModel.new()
+	b.role = CharacterModel.Role.SPECTATOR
+	add_child(b)
+	b.model = load("res://assets/characters/helper_boy.gltf")
+	await _frames(2)
+	a._mood = "cheer"
+	a._mood_time = 10.0
+	b._mood = ""
+	await _frames(40)
+	var la: Vector3 = a._face_material.get_shader_parameter("expression_lines")
+	var lb: Vector3 = b._face_material.get_shader_parameter("expression_lines")
+	var key := a._face.find_blend_shape_by_name(&"happy")
+	_check(a._face_material != b._face_material and la.x > 0.99 and is_zero_approx(lb.x)
+		and a._face.get_blend_shape_value(key) > 0.99,
+		"faces: a cheering helper grins with smile lines (%.2f) while the other stays calm (%.2f)" % [la.x, lb.x])
+	a._mood = "sad"
+	a._mood_time = 10.0
+	await _frames(40)
+	la = a._face_material.get_shader_parameter("expression_lines")
+	_check(is_zero_approx(la.x) and la.z > 0.99, "faces: when he sulks the grin goes and the sad lines come (%s)" % la)
+	a._mood = ""
+	a._mood_time = 0.0
+	await _frames(40)
+	la = a._face_material.get_shader_parameter("expression_lines")
+	_check(la.is_zero_approx(), "faces: back to calm, no lines")
+	Game.flags["face"] = "focused"
+	await _frames(40)
+	la = models[0]._face_material.get_shader_parameter("expression_lines")
+	_check(la.y > 0.99 and is_zero_approx(la.x), "faces: --face=focused frowns every face (%s)" % la)
+	Game.flags.erase("face")
+	for m in models:
+		m.queue_free()
+	b.queue_free()

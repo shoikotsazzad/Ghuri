@@ -16,32 +16,35 @@ import math
 HAIRLINES = {"messy": (40, 10, -38), "short": (44, 13, -30), "spiky": (42, 11, -34), "receding": (62, 8, -26)}
 
 # Eyes: centre, the inner and outer corners (azimuth), how far the lids open above and below
-# the centre, and the iris radius (deg).
-EYE_AZ, EYE_EL = 20.0, 4.0
-EYE_INNER, EYE_OUTER = 9.8, 31.0
-EYE_TOP, EYE_BOTTOM = 5.0, 3.2
-IRIS = 3.8
-# Brows: inner end, peak and tail (az, el).
-BROW = ((8.0, 11.5), (18.5, 14.8), (30.5, 12.4))
+# the centre, and the iris radius (deg). Large almond eyes, set about one eye apart, with an
+# iris big enough that both lids cut it.
+EYE_AZ, EYE_EL = 19.0, 4.0
+EYE_INNER, EYE_OUTER = 8.4, 30.5
+EYE_TOP, EYE_BOTTOM = 5.0, 3.7
+IRIS = 5.0
+# Brows: inner end, peak and tail (az, el). Heavy, nearly straight and close over the eyes.
+BROW = ((7.4, 12.6), (18.0, 15.0), (30.5, 13.2))
 # Nose: the bridge starts between the eyes and runs down to the tip; the base sits under the
 # tip, above the upper lip; the nostrils and the wings either side.
 NOSE_TOP_EL = 7.5
-NOSE_TIP_EL = -7.0
-NOSE_BASE_EL = -11.0
-NOSTRIL = (3.9, -10.6)
-NOSE_WING = (7.2, -9.0)
+NOSE_TIP_EL = -8.6
+NOSE_BASE_EL = -12.6
+NOSTRIL = (4.3, -12.1)
+NOSE_WING = (7.6, -10.4)
 # Mouth: the line between the lips, the corners, and each lip's height (deg).
-MOUTH_EL = -22.0
-MOUTH_HALF = 12.0
-UPPER_LIP, LOWER_LIP = 2.6, 3.6
+MOUTH_EL = -23.8
+MOUTH_HALF = 11.5
+UPPER_LIP, LOWER_LIP = 2.8, 4.1
 # Chin: its point, and the jaw line: where the face turns under toward the neck, at the
-# chin, at the jaw's corners below the ears, and at the nape (the back of the skull).
-CHIN_EL = -35.0
-JAW_EL = -42.0
-JAW_SIDE_EL = -32.0
+# chin, at the jaw's corners below the ears, and at the nape (the back of the skull). The
+# chin is small and comes to a soft point (CHIN_POINT: how much lower the line dips there).
+CHIN_EL = -40.0
+JAW_EL = -45.0
+JAW_SIDE_EL = -31.0
 NAPE_EL = -44.0
+CHIN_POINT = 0.8
 # The apples of the cheeks.
-CHEEK = (26.0, -10.0)
+CHEEK = (27.0, -11.5)
 # Each ear's centre (az, el).
 EAR = (96.0, 2.0)
 
@@ -50,10 +53,13 @@ EAR = (96.0, 2.0)
 # along the head and d_r (m, for a 1.5 m kid) outward. Listed for the right side; the left
 # side mirrors (az and d_az negated). Painted features move with the surface.
 EXPRESSIONS = {
-    # A closed smile: the mouth corners up and out, the cheeks lifting into the lower lids
-    # (the eyes narrow from below), the brows up a little.
+    # A grin: the mouth corners up and out, the lips parting (the face texture's grin shows
+    # in the gap, see paint_outfits.face_lines), the cheeks lifting into the lower lids (the
+    # eyes narrow from below), the brows up a little.
     "happy": [
-        (MOUTH_HALF, MOUTH_EL, 5.0, 3.6, 1.6, 3.0, 0.0006),
+        (MOUTH_HALF, MOUTH_EL, 5.0, 3.6, 1.8, 3.2, 0.0006),
+        (0.0, MOUTH_EL - LOWER_LIP, 8.0, 2.6, 0.0, -1.1, 0.0),
+        (0.0, MOUTH_EL + UPPER_LIP, 8.0, 2.2, 0.0, 0.5, 0.0),
         (CHEEK[0], CHEEK[1], 8.5, 7.0, 0.8, 1.6, 0.0022),
         (EYE_AZ, EYE_EL - EYE_BOTTOM, 7.5, 2.2, 0.0, 1.5, 0.0),
         (BROW[1][0], BROW[1][1] - 1.0, 10.0, 4.0, 0.0, 0.9, 0.0),
@@ -90,7 +96,8 @@ def jaw_el(az_deg):
     """Elevation (deg) of the jaw line at an azimuth: a rounded chin at the front, rising to
     the jaw's corners below the ears, then down round the back of the skull to the nape."""
     az = abs(az_deg)
-    el = JAW_EL + (JAW_SIDE_EL - JAW_EL) * smoothstep(10.0, 88.0, az)
+    el = JAW_EL + (JAW_SIDE_EL - JAW_EL) * smoothstep(18.0, 90.0, az) ** 1.4
+    el -= CHIN_POINT * (1.0 - smoothstep(0.0, 16.0, az))
     return el + (NAPE_EL - JAW_SIDE_EL) * smoothstep(95.0, 165.0, az)
 
 

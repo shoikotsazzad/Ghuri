@@ -25,7 +25,7 @@ decision 11).
 - [x] E. Neighbourhood rivalry: weekly board (cuts, longest flight, wins, best recovery), areas at
   setup, Monday reset, week start stored, "Your area" card, Nakama leaderboard hook, tests
 - [x] F. UI push: selection light sweep, workshop and chase screens in the theme, wipes
-- [ ] G. Faces: oval heads, almond eyes with lids, soft iris and catchlight, lips, skin variation,
+- [x] G. Faces: oval heads, almond eyes with lids, soft iris and catchlight, lips, skin variation,
   hair clumps, thinner face outline; screenshots in the walk, gear check and pull
 - [ ] Sprint 8-9 finish: full suite passing (single and two-player), docs/sprint8-9-report.md
   complete (balance table, assumptions, unfinished items), all requested screenshots, CLAUDE.md
