@@ -148,6 +148,7 @@ func _ready() -> void:
 	cuts.line_cut.connect(_on_line_cut)
 	time_left = settings.duration
 	camera.setup(player, rival, self)
+	_warm_up.call_deferred()
 	var before := _take_prep()
 	if before == Game.Prep.NONE:
 		_ground_kites()
@@ -160,6 +161,13 @@ func _ready() -> void:
 	if Game.flags.has("debug-cut-player"):  # dev: the player's line (to watch a chase)
 		get_tree().create_timer(float(Game.flags["debug-cut-player"])).timeout.connect(
 			func() -> void: cuts.debug_cut(player, rival))
+
+
+## Effects drawn for the first time stall a frame while their shader is built: show them
+## once at the start, in front of the camera, so the first cut doesn't stall.
+func _warm_up() -> void:
+	if is_instance_valid(camera):
+		cuts.warm_up(camera.global_position - camera.global_basis.z * 4.0)
 
 
 ## What comes before the match (Game's choice): the walk and the gear check, the gear check

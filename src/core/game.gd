@@ -30,6 +30,7 @@ extends Node
 ##   --dev-press=pull@12,p2_pull@12.5  dev: press (and let go of) input actions at these times
 ##   --frame-stats=T0-T1        dev: vsync off, and print the frame times between T0 and T1 s
 ##   --frame-log=MS             dev: with --frame-stats, also print each frame slower than MS
+##   --perf-off=a,b             dev: turn parts off for frame-time comparisons (see _perf_off)
 ##                              (mean, 95th and 99th percentile, worst)
 ##   --no-neighbours            dev: nobody on the other roofs (frame time without them)
 ##   --weather=clear|cloudy     dev: this weather (otherwise drawn per match, tuning/weather.tres)
@@ -71,6 +72,8 @@ var selected_location := "rooftop"
 ## What comes before the next match (taken by the match as it starts).
 var next_prep := Prep.NONE
 var autopilot := false
+## --perf-off has been applied.
+var _perf_off_done := false
 ## --prep has given its walk and gear check (to the first match).
 var _prep_flag_used := false
 ## True when the kite shop was opened from a match (pause menu or result screen): choosing a
@@ -98,7 +101,14 @@ var _stats_from := 0.0
 var _stats_to := -1.0
 var _last_frame_usec := 0
 var _frame_ms: PackedFloat32Array = []
-var _stats_sums: Array[float] = [0.0, 0.0, 0.0, 0.0]
+## --frame-log: the probes round each frame's process and physics steps (FrameProbe).
+var _probe_first: FrameProbe
+var _probe_last: FrameProbe
+var _stats_sums: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+## The loudest the Master bus got over the frame-stats window, dBFS, and how many frames it
+## went over -1 dBFS.
+var _audio_peak := -200.0
+var _audio_hot := 0
 ## --dev-press: [{"t": seconds, "action": name}], soonest first.
 var _presses: Array[Dictionary] = []
 
@@ -145,6 +155,10 @@ func _exit_tree() -> void:
 
 
 func _parse_args() -> void:
+	# The flags are for development (tests, screenshots, pretend XP, forced cuts): a release
+	# build takes none of them.
+	if not OS.is_debug_build():
+		return
 	for arg in OS.get_cmdline_user_args():
 		var parts := arg.trim_prefix("--").split("=", true, 1)
 		flags[parts[0]] = parts[1] if parts.size() > 1 else "true"
@@ -181,6 +195,9 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if _stats_to > 0.0:
 		_frame_stats()
+	if flags.has("perf-off") and not _perf_off_done and _clock > 3.0:
+		_perf_off_done = true
+		_perf_off(String(flags["perf-off"]).split(",", false))
 	if not _screenshot_times.is_empty() and _clock >= _screenshot_times[0]:
 		var t: float = _screenshot_times.pop_front()
 		_save_screenshot("shot_%05.1fs.png" % t)
@@ -191,17 +208,88 @@ func _process(delta: float) -> void:
 		get_tree().quit()
 
 
+## --perf-off=a,b,...: dev, for frame-time comparisons. Turns parts of the scene off 3 s in:
+## shadows, trees, scatter, people, glow, fog, contact (contact shadows), flags, lines, sky
+## (the festival sky's far kites).
+func _perf_off(parts: PackedStringArray) -> void:
+	var root := get_tree().current_scene
+	if root == null:
+		return
+	for n in root.find_children("*", "", true, false):
+		if n is DirectionalLight3D and parts.has("shadows"):
+			(n as DirectionalLight3D).shadow_enabled = false
+		elif n is TreeProp and parts.has("trees"):
+			(n as Node3D).visible = false
+		elif n is ScatterProp and parts.has("scatter"):
+			(n as Node3D).visible = false
+		elif n is CharacterModel and (parts.has("people") or parts.has(CharacterModel.Role.keys()[(n as CharacterModel).role].to_lower())):
+			(n as Node3D).visible = false  # people, or one role: flyer, helper, spectator
+		elif n is CharacterModel and parts.has("outline"):
+			_drop_outlines(n)
+		elif n is ContactShadow and parts.has("contact"):
+			(n as Node3D).visible = false
+		elif n is FlagProp and parts.has("flags"):
+			(n as Node3D).visible = false
+		elif n is KiteLine and parts.has("lines"):
+			(n as Node3D).visible = false
+		elif n is FestivalSky and parts.has("sky"):
+			(n as Node3D).visible = false
+		elif n is WorldEnvironment:
+			var env := (n as WorldEnvironment).environment
+			if parts.has("glow"):
+				env.glow_enabled = false
+			if parts.has("fog"):
+				env.fog_enabled = false
+	print("[Game] perf-off: %s" % ", ".join(parts))
+
+
+## --perf-off=outline: the characters' outline pass off (their baked poses too).
+func _drop_outlines(n: Node) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		for i in mi.get_surface_override_material_count():
+			var mat := mi.get_active_material(i)
+			if mat:
+				mat.next_pass = null
+	for c in n.get_children(true):
+		_drop_outlines(c)
+
+
 ## --frame-stats: real time between frames, collected between _stats_from and _stats_to.
 func _frame_stats() -> void:
 	var now := Time.get_ticks_usec()
 	if _clock >= _stats_from and _last_frame_usec > 0:
 		_frame_ms.append((now - _last_frame_usec) / 1000.0)
 		if flags.has("frame-log") and _frame_ms[-1] > String(flags["frame-log"]).to_float():
-			print("[Game] slow frame %.1f ms at %.2f s" % [_frame_ms[-1], _clock])
+			var scene := get_tree().current_scene
+			var phase: Variant = scene.get("phase") if scene else null
+			var rid := get_viewport().get_viewport_rid()
+			print("[Game] slow frame %.1f ms at %.2f s (%s): process %.1f ms, physics %.1f ms, render CPU %.1f ms" % [
+				_frame_ms[-1], _clock, Match.Phase.keys()[phase] if phase is int else "-",
+				_probe_last.process_ms if _probe_last else -1.0, _probe_last.physics_ms if _probe_last else -1.0,
+				RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu()])
 		_stats_sums[0] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		_stats_sums[1] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 		_stats_sums[2] += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		_stats_sums[3] += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
+		var vp := get_viewport().get_viewport_rid()
+		_stats_sums[4] += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+		_stats_sums[5] += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		_stats_sums[6] += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+		var peak := maxf(AudioServer.get_bus_peak_volume_left_db(0, 0), AudioServer.get_bus_peak_volume_right_db(0, 0))
+		_audio_peak = maxf(_audio_peak, peak)
+		if peak > -1.0:
+			_audio_hot += 1
+	elif _last_frame_usec == 0:
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+		if flags.has("frame-log"):
+			_probe_first = FrameProbe.new(true)
+			_probe_last = FrameProbe.new(false)
+			_probe_last.partner = _probe_first
+			add_child(_probe_first)
+			add_child(_probe_last)
+	if _probe_last:
+		_probe_last.take_physics()
 	_last_frame_usec = now
 	if _clock >= _stats_to:
 		_stats_to = -1.0
@@ -218,6 +306,13 @@ func _frame_stats() -> void:
 		print("[Game]   per frame: process %.2f ms, physics %.2f ms (per step), %.0f draw calls, %.0f objects, window %s px (screen scale %.1f), 3D scale %.2f" % [
 			_stats_sums[0] / n, _stats_sums[1] / n, _stats_sums[2] / n, _stats_sums[3] / n, str(get_window().size),
 			DisplayServer.screen_get_scale(), get_viewport().scaling_3d_scale])
+		print("[Game]   render: CPU %.2f ms, GPU %.2f ms, %.0fk primitives; memory: textures %.0f MB, buffers %.0f MB, video %.0f MB, static %.0f MB" % [
+			_stats_sums[4] / n, _stats_sums[5] / n, _stats_sums[6] / n / 1000.0,
+			Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
+			Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0,
+			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+			Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0])
+		print("[Game]   audio: Master peak %.1f dBFS, %d frames over -1 dBFS" % [_audio_peak, _audio_hot])
 
 
 ## The kite a player flies (index 0 = player 1, 1 = player 2): --kite (--kite2) overrides;

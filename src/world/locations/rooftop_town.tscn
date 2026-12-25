@@ -3439,6 +3439,9 @@ rotation = Vector3(0, -0.5, 0)
 script = ExtResource("10_character")
 model = ExtResource("11_uncle")
 role = 2
+hands = false
+anim_rate = 30.0
+still_when_idle = true
 
 [node name="FootShadow" type="MeshInstance3D" parent="Props/Uncle"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.035, 0)

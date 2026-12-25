@@ -428,6 +428,22 @@ func _update_effects() -> void:
 		_saw_player.stop()
 
 
+## Draws one invisible spark at `point` (in view, at the start), so the sparks' shader is
+## built before the first contact or cut instead of during it (a first draw stalls a frame
+## for over 100 ms on macOS OpenGL). The dust puffs share the shader.
+func warm_up(point: Vector3) -> void:
+	var p := _make_particles(true)
+	p.amount = 1
+	p.lifetime = 0.2
+	var clear := Gradient.new()
+	clear.set_color(0, Color(1, 1, 1, 0))
+	clear.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = clear
+	p.global_position = point
+	p.emitting = true
+	get_tree().create_timer(0.5, false).timeout.connect(p.queue_free)
+
+
 func _make_particles(burst: bool) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	var quad := QuadMesh.new()

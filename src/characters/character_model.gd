@@ -63,6 +63,11 @@ const POLES := [Vector3(0.45, 0.75, 0.35), Vector3(-0.42, 0.7, 0.3)]
 ## Steps the animation this many times a second (0: every frame). People far off move fine
 ## at a lower rate and cost less.
 @export_range(0.0, 60.0, 1.0) var anim_rate := 0.0
+## Farther than `far_distance` m from the camera, the whole skeleton (animation, arm IK and
+## fingers) steps only `far_rate` times a second: on macOS each skeleton update makes the GPU
+## wait, and at that distance 30 steps look the same as 60 (0: always every frame).
+@export_range(0.0, 60.0, 1.0) var far_rate := 30.0
+@export_range(0.0, 200.0, 0.5) var far_distance := 14.0
 ## While standing (not walking), show baked still poses instead of the skinned body: the idle
 ## pose, and two poses of each cheer, sulk and tease flipped in time with it. No skinning to
 ## draw, and the poses are shared by everyone with the same model. For people far off.
@@ -190,6 +195,10 @@ var _face_material: ShaderMaterial
 var _focus_time := 0.0
 ## Time since the animation last stepped (anim_rate).
 var _anim_wait := 0.0
+## Stepping the whole skeleton by hand while far from the camera (far_rate), and the time
+## since its last step.
+var _far := false
+var _far_wait := 0.0
 ## still_when_idle: the skinned meshes, their still copies, and whether the copies show.
 var _skinned: Array[MeshInstance3D] = []
 var _still: Array[MeshInstance3D] = []
@@ -439,7 +448,8 @@ func _process(delta: float) -> void:
 		return
 	if still_when_idle:
 		_update_still(delta)
-	if anim_rate > 0.0 and _anim and not _is_still and not _baking_now:
+	_update_far(delta)
+	if anim_rate > 0.0 and _anim and not _is_still and not _baking_now and not _far:
 		_anim_wait += delta
 		if _anim_wait >= 1.0 / anim_rate:
 			_anim.advance(_anim_wait)
@@ -463,6 +473,29 @@ func _process(delta: float) -> void:
 		_ik[i].influence = move_toward(_ik[i].influence, _weights[i], delta * hand_blend_rate)
 		_poles[i].global_position = global_transform * (POLES[i] as Vector3)
 	_update_face(delta)
+
+
+## far_rate: far from the camera, the animation and the skeleton's modifiers (arm IK, fingers)
+## step together at far_rate, so the skeleton changes (and is skinned) only on those frames.
+func _update_far(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d() if far_rate > 0.0 and _anim else null
+	var far := cam != null and not _is_still and not _baking_now \
+		and cam.global_position.distance_to(global_position) > far_distance
+	if far != _far:
+		_far = far
+		_far_wait = 0.0
+		_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if far or anim_rate > 0.0 \
+			else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+		_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL if far \
+			else Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+	if not _far:
+		return
+	_far_wait += delta
+	var rate := minf(far_rate, anim_rate) if anim_rate > 0.0 else far_rate
+	if _far_wait >= 1.0 / rate:
+		_anim.advance(_far_wait)
+		_skeleton.advance(_far_wait)
+		_far_wait = 0.0
 
 
 ## still_when_idle: baked poses while standing long enough, the skinned body while it walks.
@@ -565,7 +598,7 @@ func _bake_poses(key: String) -> void:
 				if baked == null:
 					ok = false
 					break
-				pose_meshes.append(baked)
+				pose_meshes.append(_with_lods(baked, mi.mesh))
 			if not ok:
 				break
 			poses["%s%d" % [anim_name, k]] = pose_meshes
@@ -581,6 +614,35 @@ func _bake_poses(key: String) -> void:
 		_anim.play(_current, 0.0)
 	for mi in meshes:
 		mi.visible = not _is_still
+
+
+## The baked pose with the source mesh's levels of detail (baking drops them, and far people
+## would draw every triangle): a bake keeps the vertices in order, so the source's simpler
+## index lists fit it as they are.
+static func _with_lods(baked: ArrayMesh, source: Mesh) -> ArrayMesh:
+	if source == null or baked.get_surface_count() != source.get_surface_count():
+		return baked
+	var out := ArrayMesh.new()
+	for i in baked.get_surface_count():
+		var src := RenderingServer.mesh_get_surface(source.get_rid(), i)
+		var lods := {}
+		var count := int(src.get("index_count", 0))
+		var data: PackedByteArray = src.get("index_data", PackedByteArray())
+		if count > 0 and data.size() > 0:
+			var wide := data.size() / count == 4
+			for lod: Dictionary in src.get("lods", []):
+				var bytes: PackedByteArray = lod.get("index_data", PackedByteArray())
+				var idx := PackedInt32Array()
+				if wide:
+					idx = bytes.to_int32_array()
+				else:
+					idx.resize(bytes.size() / 2)
+					for j in idx.size():
+						idx[j] = bytes.decode_u16(j * 2)
+				lods[float(lod.get("edge_length", 0.0))] = idx
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, baked.surface_get_arrays(i), [], lods)
+		out.surface_set_material(i, baked.surface_get_material(i))
+	return out
 
 
 ## Puts baked pose `pose_name` ("cheer1"...) on the still copies.
