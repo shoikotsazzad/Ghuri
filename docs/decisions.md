@@ -353,3 +353,13 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     lungi, gamcha) appear only in comments and docs. The crowd recordings are French markets,
     low-passed, with no Bangla speech. The script fails on Bengali script, any other non-ASCII
     character and a watch list of transliterated words in quoted strings.
+69. **Fonts pass:** three fonts ship and all are used, all through the theme: Shrikhand (the
+    logo, screen titles, headings, banners), Bebas Neue (the clock, scores, numbers, card titles
+    and the short all-caps plates: warnings, tasks, the speaker's name) and Roboto in four
+    weights for all body and HUD text (labels, buttons, chips, toasts, dialogue, bubbles). The
+    brief's "display font for titles, Roboto for body and HUD" holds; Bebas stays on numbers as
+    the project's rule says. No font is loaded outside `make_theme.gd`, no scene or script
+    overrides a font or a font size, and code-drawn widgets read their font from the theme. As a
+    safety net the theme is now also the project's theme (`gui/theme/custom`), so a control
+    that misses it still gets Roboto rather than Godot's default font. No unused fonts to
+    remove.
