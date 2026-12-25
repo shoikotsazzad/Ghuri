@@ -10,6 +10,8 @@ extends CanvasLayer
 ## Menu code only: it finds the match it belongs to, only reads it (and tells it the menu is
 ## open or shut), and pauses the tree.
 ## After the result it stays shut (the result screen has its own buttons).
+## A gamepad coming unplugged lets go of everything it held and opens the menu, with a note
+## until it is back.
 
 ## Seconds after opening before the buttons take the keyboard: a pull (Space or Enter, also
 ## the menu's accept key) pressed as the menu opens, say by the other player, isn't taken as
@@ -17,6 +19,8 @@ extends CanvasLayer
 @export var focus_delay := 0.5
 
 var game: Match
+## The gamepads unplugged since the menu opened (device ids), for the note.
+var lost_pads: Array[int] = []
 
 @onready var _root: Control = %Root
 @onready var _resume: Button = %ResumeButton
@@ -45,6 +49,7 @@ func _ready() -> void:
 		leave.text = "Leave Match"
 		leave.pressed.disconnect(Game.go_to_menu)
 		leave.pressed.connect(Game.open_online)
+	Input.joy_connection_changed.connect(_on_pad_changed)
 	if Game.flags.has("pause-at"):  # dev: screenshots
 		get_tree().create_timer(float(Game.flags["pause-at"])).timeout.connect(open)
 
@@ -74,6 +79,23 @@ func _change_kite() -> void:
 		Game.open_kite_select(true)
 
 
+## A pad unplugged mid-match: whatever it held (pull, steer, reel) is let go, and the match
+## pauses so nobody's kite flies on without them. Plugged back in, the note says so.
+func _on_pad_changed(device: int, connected: bool) -> void:
+	if connected:
+		lost_pads.erase(device)
+	else:
+		if not lost_pads.has(device):
+			lost_pads.append(device)
+		for action in InputMap.get_actions():
+			if Input.is_action_pressed(action):
+				Input.action_release(action)
+		if not is_open() and can_pause() and not Game.no_players():
+			open()
+	if is_open():
+		%Info.text = _info()
+
+
 func is_open() -> bool:
 	return _root.visible
 
@@ -95,6 +117,7 @@ func open() -> void:
 
 func resume() -> void:
 	_root.visible = false
+	lost_pads.clear()
 	if game == null:
 		get_tree().paused = false
 		return
@@ -104,6 +127,13 @@ func resume() -> void:
 
 
 func _info() -> String:
+	var pads := ""
+	for d in lost_pads:
+		pads += "Gamepad %d disconnected - plug it back in, then Resume\n" % (d + 1)
+	return pads + _match_info()
+
+
+func _match_info() -> String:
 	var own := game.menu_info()
 	if own != "":
 		return own

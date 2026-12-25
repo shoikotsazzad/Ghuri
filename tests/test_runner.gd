@@ -27,6 +27,10 @@ var _crashes := 0
 func _ready() -> void:
 	var test_name: String = Game.flags.get("test", "flight")
 	Kite.seed_base = int(Game.flags.get("seed", "1234"))
+	if Game.flags.has("physics-hz"):  # run_tests.sh name@fps:hz
+		Engine.physics_ticks_per_second = int(Game.flags["physics-hz"])
+		Engine.max_physics_steps_per_frame = maxi(8, Engine.physics_ticks_per_second / 15)
+		print("physics at %d Hz" % Engine.physics_ticks_per_second)
 	await get_tree().process_frame
 	match test_name:
 		"flight":
@@ -75,6 +79,10 @@ func _ready() -> void:
 			await test_social()
 		"save":
 			await test_save()
+		"input":
+			await test_input()
+		"storm":
+			await test_storm()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -4517,3 +4525,158 @@ func test_save() -> void:
 	for n in [a, b, c, d, d2, e, f, q, r]:
 		n.free()
 	clean.call()
+
+
+# ---------------------------------------------------------------- input
+
+func test_input() -> void:
+	# A gamepad unplugged mid-match lets go of what it held and pauses the match.
+	Game.selected_location = "field"
+	Game.autopilot = false
+	var m := (load("res://src/match/match.tscn") as PackedScene).instantiate() as Match
+	add_child(m)
+	await _frames(30)
+	var pm := m.get_node("PauseMenu") as PauseMenu
+	Input.action_press("pull")
+	Input.action_press("steer_left", 0.8)
+	await get_tree().process_frame
+	var held := Input.is_action_pressed("pull") and Input.is_action_pressed("steer_left")
+	Input.joy_connection_changed.emit(0, false)
+	await get_tree().process_frame
+	var info := (pm.get_node("%Info") as Label).text
+	_check(held and not Input.is_action_pressed("pull") and not Input.is_action_pressed("steer_left"),
+		"input: an unplugged gamepad lets go of pull and steer")
+	_check(pm.is_open() and get_tree().paused and info.contains("Gamepad 1 disconnected"),
+		"input: an unplugged gamepad pauses the match and says so (\"%s\")" % info.get_slice("\n", 0))
+	Input.joy_connection_changed.emit(0, true)
+	await get_tree().process_frame
+	info = (pm.get_node("%Info") as Label).text
+	_check(pm.is_open() and not info.contains("disconnected"), "input: plugged back in, the note goes and the menu waits for Resume")
+	pm.resume()
+	await get_tree().process_frame
+	_check(not get_tree().paused, "input: Resume carries on")
+	Input.joy_connection_changed.emit(1, false)
+	await get_tree().process_frame
+	_check(pm.is_open(), "input: the second pad unplugged pauses too")
+	pm.resume()
+	Input.joy_connection_changed.emit(1, true)
+	m.queue_free()
+	await _frames(2)
+
+	# Pausing while the lines are hooked: the duel stands still, then goes on.
+	Game.autopilot = true
+	Game.flags["weather"] = "clear"
+	m = (load("res://src/match/match.tscn") as PackedScene).instantiate() as Match
+	add_child(m)
+	pm = m.get_node("PauseMenu") as PauseMenu
+	var cut_at: Array[float] = [-1.0]
+	var paused_at_cut: Array[bool] = [false]
+	var frames := 0
+	m.cuts.line_cut.connect(func(_v: Flyer, _a: Flyer, _p: Vector3) -> void:
+		if cut_at[0] < 0.0:
+			cut_at[0] = frames
+			pm.open()
+			paused_at_cut[0] = get_tree().paused)
+	var hooked_paused := false
+	var still := true
+	var went_on := false
+	while cut_at[0] < 0.0 and frames < 60 * 200:
+		await get_tree().physics_frame
+		frames += 1
+		if not hooked_paused and m.phase == Match.Phase.PLAYING and m.cuts.is_engaged(m.player) and m.player.line and m.rival.line:
+			hooked_paused = true
+			pm.open()
+			var h0 := [m.player.line.health, m.rival.line.health]
+			var k0 := m.player.kite.global_position
+			var t0 := m.time_left
+			for i in 90:
+				await get_tree().process_frame
+			still = is_equal_approx(m.player.line.health, h0[0]) and is_equal_approx(m.rival.line.health, h0[1]) \
+				and k0.distance_to(m.player.kite.global_position) < 0.001 and is_equal_approx(m.time_left, t0) \
+				and m.cuts.is_engaged(m.player)
+			pm.resume()
+			for i in 30:
+				await get_tree().physics_frame
+				frames += 1
+			went_on = m.player.line == null or m.rival.line == null or m.time_left < t0
+	_check(hooked_paused and still, "input: paused while hooked, the lines' health, the kites and the clock stand still and the hook holds")
+	_check(went_on, "input: after Resume the duel goes on")
+	_check(cut_at[0] >= 0.0 and paused_at_cut[0], "input: the menu opens on the frame of a cut and pauses the game")
+	var slow := Engine.time_scale < 1.0
+	for i in roundi((m.cuts.settings.cut_slowmo_seconds + 0.3) * 60.0):
+		await get_tree().process_frame
+	_check(get_tree().paused and is_equal_approx(Engine.time_scale, 1.0),
+		"input: the cut's slow motion ends while paused (was slow: %s), so the menu runs at full speed" % slow)
+	pm.resume()
+	await _frames(60)
+	_check(not get_tree().paused and is_equal_approx(Engine.time_scale, 1.0), "input: after Resume the match runs at full speed")
+	m.queue_free()
+	Game.flags.erase("weather")
+	Game.autopilot = false
+	await _frames(2)
+
+
+# ---------------------------------------------------------------- strong wind
+
+## The shortest distance between the two strings, leaving out `skip` metres from each hand
+## (where the cut manager doesn't look either). INF when either has no string.
+func _string_gap(a: Flyer, b: Flyer, skip: float) -> float:
+	if a.line == null or b.line == null or not a.has_kite_in_air() or not b.has_kite_in_air():
+		return INF
+	var pa := a.line.points
+	var pb := b.line.points
+	var best := INF
+	for i in pa.size() - 1:
+		if pa[i].distance_to(a.hand_position()) < skip:
+			continue
+		for j in pb.size() - 1:
+			if pb[j].distance_to(b.hand_position()) < skip:
+				continue
+			var c := Geometry3D.get_closest_points_between_segments(pa[i], pa[i + 1], pb[j], pb[j + 1])
+			best = minf(best, c[0].distance_to(c[1]))
+	return best
+
+
+func test_storm() -> void:
+	# Stronger than any weather in the game (cloudy in kite season gives the field about
+	# 9.7 m/s and gusts x1.55).
+	var storm := WIND_FIELD.duplicate() as WindSettings
+	storm.base_speed = 11.0
+	storm.gust_strength = 0.45
+	storm.gust_frequency = 5.0
+	print("-- storm: AI vs AI in an 11 m/s wind with strong gusts (field spots), %d Hz physics" % Engine.physics_ticks_per_second)
+	var loc := await _new_location("field")
+	(_world.get_children().filter(func(n: Node) -> bool: return n is Wind)[0] as Wind).settings = storm
+	var p := _new_flyer(Vector3.ZERO, LINE_PLAYER)
+	var r := _new_flyer(Vector3.ZERO, LINE_RIVAL)
+	p.name = "Player"
+	r.name = "Rival"
+	_place(p, loc.player_spot)
+	_place(r, loc.rival_spot)
+	var cm := _new_cut_manager(p, r)
+	var ais := [_new_ai(p, r, cm), _new_ai(r, p, cm)]
+	p.launch_kite()
+	r.launch_kite()
+	var radius := cm.settings.contact_radius
+	var close_frames: Array[int] = [0]
+	var missed: Array[int] = [0]
+	var finite: Array[bool] = [true]
+	var watch := func() -> void:
+		var gap := _string_gap(p, r, 3.0)
+		if gap < radius * 0.5:
+			close_frames[0] += 1
+			if not cm.contact_active:
+				missed[0] += 1
+		for f: Flyer in [p, r]:
+			if f.has_kite_in_air() and not f.kite.global_position.is_finite():
+				finite[0] = false
+	get_tree().physics_frame.connect(watch)
+	var res := await _fight(p, r, cm, 120.0, "storm", ais)
+	get_tree().physics_frame.disconnect(watch)
+	var who: String = (res["victim"] as Flyer).name if res["victim"] else "nobody"
+	print("  -> %s cut after %.1f s (crashes %d); strings closer than %.2f m on %d frames, %d of them without contact" % [
+		who, res["time"], res["crashes"], radius * 0.5, close_frames[0], missed[0]])
+	_check(finite[0], "storm: the kites stay finite in an 11 m/s gusty wind")
+	_check(res["victim"] != null, "storm: someone is cut within 120 s (%.1f s)" % res["time"])
+	_check(close_frames[0] > 0 and missed[0] == 0,
+		"storm: every frame the strings come within half the contact radius is a contact (%d frames, %d missed)" % [close_frames[0], missed[0]])
