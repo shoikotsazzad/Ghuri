@@ -373,7 +373,8 @@ func _apply_kite(flyer: Flyer, k: KiteType, second := false) -> void:
 	flyer.kite_tail_style = k.tail_style
 	flyer.kite_stick_color = k.stick_color
 	flyer.kite_stick_width = k.stick_width
-	flyer.kite_cut_scale = k.cut_scale
+	# Cut strength: the kite's own (its handling file) times the build's.
+	flyer.kite_cut_scale = k.cut_scale * (k.kite_settings.cut_scale if k.kite_settings else 1.0)
 
 
 ## The kite a flyer flies this match (null for the single-player rival's own kite).

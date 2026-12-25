@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="KiteSettings" format=3]
+
+[ext_resource type="Script" path="res://src/core/tuning/kite_settings.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+width = 1.55
+height = 1.6
+mass = 0.28
+inertia = 0.036
+sail_area = 0.385
+trim_angle_deg = 19.0
+self_right = 1.15
+steer_rate_taut_deg = 145.0
+steer_rate_slack_deg = 330.0
+idle_spin_deg = 7.0
+cut_scale = 1.15

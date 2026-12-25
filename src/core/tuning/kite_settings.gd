@@ -111,6 +111,10 @@ extends Resource
 @export_range(0.0, 0.1, 0.001) var outline_width := 0.03
 
 @export_group("Cut and crash")
+## Cut strength: multiplies the line's manja sharpness (with the spool's and the workshop
+## build's), so a higher value wears the other line faster when the lines cross. 1 = the
+## Classic Fighter (docs/handling-table.md).
+@export_range(0.5, 2.0, 0.01) var cut_scale := 1.0
 ## Spin of a cut, drifting kite, degrees/s.
 @export_range(0.0, 1440.0, 1.0) var free_spin_deg := 150.0
 ## Random tumbling of a cut kite, rad/s^2.

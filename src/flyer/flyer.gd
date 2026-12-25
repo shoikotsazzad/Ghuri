@@ -105,7 +105,8 @@ var spool_type: SpoolType:
 		spool_type = v
 		sharpness_scale = (v.sharpness_scale if v else 1.0) * kite_cut_scale
 		ratchet_engaged = false
-## The kite's cut strength from the workshop build (KiteType.cut_scale; set by the match).
+## The kite's cut strength: its handling file's `cut_scale` times the workshop build's
+## (KiteType.cut_scale); set by the match.
 var kite_cut_scale := 1.0:
 	set(v):
 		kite_cut_scale = v
