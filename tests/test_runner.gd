@@ -73,6 +73,8 @@ func _ready() -> void:
 			await test_safety()
 		"social":
 			await test_social()
+		"save":
+			await test_save()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -4359,3 +4361,159 @@ func _social_field(social: SocialSettings) -> void:
 	_check(lines_ok and moods_ok and said > 0, "social: field spectators sulk with kind lines at a loss and cheer a win")
 	m.queue_free()
 	await _frames(2)
+
+
+# ---------------------------------------------------------------- save
+
+## A Profile of its own (not the autoload), so nothing touches the real save.
+func _fresh_profile() -> Node:
+	var p: Node = (load("res://src/core/profile.gd") as GDScript).new()
+	return p
+
+
+func _write_text(path: String, body: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(body)
+	f.close()
+
+
+func test_save() -> void:
+	var dir := "user://test_save"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	var path := dir + "/profile.cfg"
+	var clean := func() -> void:
+		for suffix in ["", ".bak", ".broken", ".new"]:
+			for f in [path, dir + "/queue.cfg"]:
+				if FileAccess.file_exists(f + suffix):
+					DirAccess.remove_absolute(ProjectSettings.globalize_path(f + suffix))
+	clean.call()
+
+	# A round trip.
+	var a := _fresh_profile()
+	a.players[0].xp = 1234
+	a.players[0].wins = 7
+	a.players[0].badges["first_win"] = true
+	a.players[1].xp = 50
+	a.music_volume = 0.35
+	a.skip_walk = true
+	a.story_done = 2
+	_check(a.write_profile(path) == OK and FileAccess.file_exists(path) and not FileAccess.file_exists(path + ".new"),
+		"save: the profile is written (and no half-written file is left)")
+	var b := _fresh_profile()
+	b.load_profile(path)
+	_check(b.profile_read == "file" and b.players[0].xp == 1234 and b.players[0].wins == 7
+		and b.players[0].badges.has("first_win") and b.players[1].xp == 50 and is_equal_approx(b.music_volume, 0.35)
+		and b.skip_walk and b.story_done == 2,
+		"save: it reads back the same (XP, wins, badges, both players, settings, story)")
+
+	# The second save keeps the first as the backup.
+	a.players[0].xp = 2000
+	a.write_profile(path)
+	var bak := ConfigFile.new()
+	_check(bak.load(path + ".bak") == OK and int(bak.get_value("player1", "xp", 0)) == 1234,
+		"save: each save keeps the one before as profile.cfg.bak")
+
+	# A broken file falls back to the backup and is kept aside.
+	_write_text(path, "[player1]\nxp = 99\nthis is [[ not a config file\n\"")
+	var c := _fresh_profile()
+	c.load_profile(path)
+	_check(c.profile_read == "backup" and c.players[0].xp == 1234 and FileAccess.file_exists(path + ".broken"),
+		"save: a broken profile loads the backup (XP 1234) and is kept as profile.cfg.broken")
+	# The next save over a broken file doesn't make it the backup.
+	c.players[0].xp = 1300
+	c.write_profile(path)
+	bak = ConfigFile.new()
+	_check(bak.load(path + ".bak") == OK and int(bak.get_value("player1", "xp", 0)) == 1234,
+		"save: saving over a broken file keeps the good backup")
+
+	# Broken with no backup: a fresh profile, no crash.
+	clean.call()
+	_write_text(path, "\u0000\u0001garbage{{{")
+	var d := _fresh_profile()
+	d.load_profile(path)
+	_check(d.profile_read == "none" and d.players[0].xp == 0 and d.players[0].kite_id == PlayerRecord.KITES.starter().id
+		and is_equal_approx(d.master_volume, 1.0),
+		"save: a broken profile with no backup starts a fresh one")
+	_write_text(path, "")
+	var d2 := _fresh_profile()
+	d2.load_profile(path)
+	_check(d2.players[0].xp == 0, "save: an empty profile file starts a fresh one")
+
+	# Wrong types: every value keeps its default, nothing stops.
+	clean.call()
+	var w := ConfigFile.new()
+	w.set_value("meta", "version", "two")
+	w.set_value("player1", "xp", "lots")
+	w.set_value("player1", "wins", -5)
+	w.set_value("player1", "best_survival", [1, 2])
+	w.set_value("player1", "kite", 42)
+	w.set_value("player1", "history", 7)
+	w.set_value("player1", "badges", "first_win")
+	w.set_value("player1", "seen", {"a": 1})
+	w.set_value("player1", "nosedive_penalty", 9.0)
+	w.set_value("player1", "workshop", {"frame": 3, "tail": null})
+	w.set_value("player1", "missions", 12)
+	w.set_value("player2", "xp", 300.7)
+	w.set_value("account", "id", 77)
+	w.set_value("settings", "music_volume", "loud")
+	w.set_value("settings", "master_volume", 4.0)
+	w.set_value("settings", "fullscreen", "yes")
+	w.set_value("story", "done", [3])
+	w.set_value("rivalry", "week_start", 2026)
+	w.set_value("rivalry", "areas", [5, "Old Town"])
+	w.set_value("rivalry", "mine", [{"cuts": "many", "wins": 2.0}, "x"])
+	w.set_value("rivalry", "last_week", 3)
+	w.save(path)
+	var e := _fresh_profile()
+	e.load_profile(path)
+	var p1: PlayerRecord = e.players[0]
+	_check(p1.xp == 0 and p1.wins == 0 and is_zero_approx(p1.best_survival) and p1.kite_id == PlayerRecord.KITES.starter().id
+		and p1.history.is_empty() and p1.badges.is_empty() and is_equal_approx(p1.nosedive_penalty, 1.0)
+		and p1.workshop.get("frame", "x") == "" and p1.missions.is_empty(),
+		"save: wrong-typed player values fall back to their defaults (or are clamped)")
+	_check(e.players[1].xp == 300 and e.account_id == "" and is_equal_approx(e.music_volume, 0.8)
+		and is_equal_approx(e.master_volume, 1.0) and not e.fullscreen and e.story_done == 0,
+		"save: wrong-typed settings fall back (volumes clamped to 0-1)")
+	var rb: RivalryBoard = e.rivalry
+	_check(rb.week_start == "" and rb.areas[0] == "" and rb.areas[1] == "Old Town" and rb.mine[0]["cuts"] == 0
+		and rb.mine[0]["wins"] == 2 and rb.mine[0]["wins"] is int,
+		"save: the rivalry board keeps only values of the right type")
+	_check(p1.level() >= 1 and p1.selected_kite() != null and p1.built_kite() != null,
+		"save: a profile read from a broken file still works (level, kite, build)")
+
+	# A version-1 file moves into Player 1.
+	clean.call()
+	var v1 := ConfigFile.new()
+	v1.set_value("progress", "xp", 640)
+	v1.set_value("progress", "wins", 3)
+	v1.set_value("kites", "selected", PlayerRecord.KITES.starter().id)
+	v1.save(path)
+	var f := _fresh_profile()
+	f.load_profile(path)
+	_check(f.players[0].xp == 640 and f.players[0].wins == 3 and f.players[1].xp == 0,
+		"save: a version-1 profile moves into Player 1 (XP 640, 3 wins)")
+	f.write_profile(path)
+	var v2 := ConfigFile.new()
+	v2.load(path)
+	_check(int(v2.get_value("meta", "version", 0)) == Profile.SAVE_VERSION, "save: it is written back as version %d" % Profile.SAVE_VERSION)
+
+	# The offline queue: written safely, entries without an id dropped, a broken file falls back.
+	var qpath := dir + "/queue.cfg"
+	var q := _fresh_profile()
+	q.queue.append({"id": "m1", "mode": "single"})
+	q.write_queue(qpath)
+	q.queue.append({"id": "m2", "mode": "single"})
+	q.write_queue(qpath)
+	_write_text(qpath, "[queue]\nentries = [ {broken")
+	var r := _fresh_profile()
+	r.read_queue(qpath)
+	_check(r.queue.size() == 1 and r.queue[0]["id"] == "m1", "save: a broken offline queue reads its backup (one match waiting)")
+	var qc := ConfigFile.new()
+	qc.set_value("queue", "entries", [{"mode": "single"}, "x", 5, {"id": "m3"}])
+	qc.save(qpath)
+	r.read_queue(qpath)
+	_check(r.queue.size() == 1 and r.queue[0]["id"] == "m3", "save: queue entries that aren't matches are dropped")
+
+	for n in [a, b, c, d, d2, e, f, q, r]:
+		n.free()
+	clean.call()

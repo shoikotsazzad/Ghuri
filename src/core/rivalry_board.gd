@@ -209,19 +209,25 @@ func save_to(cfg: ConfigFile, section: String) -> void:
 
 
 func load_from(cfg: ConfigFile, section: String) -> void:
-	week_start = String(cfg.get_value(section, "week_start", ""))
+	week_start = PlayerRecord.text(cfg.get_value(section, "week_start", ""))
 	var a: Variant = cfg.get_value(section, "areas", [])
 	areas = ["", ""]
 	if a is Array:
 		for i in mini((a as Array).size(), 2):
-			areas[i] = String(a[i])
+			areas[i] = PlayerRecord.text(a[i])
 	var m: Variant = cfg.get_value(section, "mine", [])
 	mine = [_empty(), _empty()]
 	if m is Array:
 		for i in mini((m as Array).size(), 2):
 			if m[i] is Dictionary:
 				for k: String in mine[i].keys():
-					mine[i][k] = (m[i] as Dictionary).get(k, mine[i][k])
+					var v: Variant = (m[i] as Dictionary).get(k, mine[i][k])
+					var d: Variant = mine[i][k]
+					if typeof(v) == typeof(d):
+						mine[i][k] = v
+					elif (v is int or v is float) and (d is int or d is float):
+						mine[i][k] = int(v) if d is int else float(v)
+					# anything else (a broken file) keeps the default
 	var l: Variant = cfg.get_value(section, "last_week", [])
 	last_week = [{}, {}]
 	if l is Array:

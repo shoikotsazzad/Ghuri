@@ -23,6 +23,11 @@ const SAVE_PATH := "user://profile.cfg"
 const QUEUE_PATH := "user://offline_queue.cfg"
 ## Save format. 1 = the Sprint 3B file (one player, sections progress/kites/settings).
 const SAVE_VERSION := 2
+## Beside each save file: the one before it (a fall-back when the file is broken), a broken
+## file kept for a look, and the new file while it is written.
+const BACKUP_SUFFIX := ".bak"
+const BROKEN_SUFFIX := ".broken"
+const NEW_SUFFIX := ".new"
 const PROGRESSION: ProgressionSettings = preload("res://tuning/progression.tres")
 const KITES: KiteCatalog = preload("res://tuning/kites.tres")
 const SPOOLS: SpoolCatalog = preload("res://tuning/spools.tres")
@@ -81,6 +86,10 @@ var story_done := 0
 ## only (the online hook is RivalryLeaderboard). Use rivalry_board(), which moves it on to
 ## the current week first.
 var rivalry := RivalryBoard.new()
+## Where the profile came from at the start: "file", "backup" (the file was broken) or "none".
+var profile_read := ""
+## What the last safe_read() read ("file", "backup", "none").
+static var last_read := ""
 
 
 func _ready() -> void:
@@ -318,22 +327,73 @@ func drop_queued(ids: Array) -> void:
 		_save_queue()
 
 
-## Writes the queue to `path` (QUEUE_PATH, or a test's own file).
+## Writes the queue to `path` (QUEUE_PATH, or a test's own file), safely (see safe_write).
 func write_queue(path: String) -> Error:
 	var cfg := ConfigFile.new()
 	cfg.set_value("queue", "entries", queue)
-	return cfg.save(path)
+	return safe_write(cfg, path)
 
 
-## Reads the queue from `path` (none if there is no file).
+## Reads the queue from `path` (none if there is no file; its backup if it is broken).
 func read_queue(path: String) -> void:
 	queue.clear()
-	var cfg := ConfigFile.new()
-	if cfg.load(path) != OK:
+	var cfg := safe_read(path)
+	if cfg == null:
 		return
-	for e: Variant in cfg.get_value("queue", "entries", []):
-		if e is Dictionary:
-			queue.append(e)
+	var entries: Variant = cfg.get_value("queue", "entries", [])
+	if entries is Array:
+		for e: Variant in entries:
+			if e is Dictionary and (e as Dictionary).has("id"):
+				queue.append(e)
+
+
+## Saves `cfg` to `path` so that a crash or a full disk can't leave a half-written file: it
+## goes to a new file first, the old file (if it reads back) becomes the backup, then the new
+## file takes its place.
+static func safe_write(cfg: ConfigFile, path: String) -> Error:
+	var err := cfg.save(path + NEW_SUFFIX)
+	if err != OK:
+		return err
+	var full := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(path):
+		if _readable(path) != null:
+			if FileAccess.file_exists(path + BACKUP_SUFFIX):
+				DirAccess.remove_absolute(full + BACKUP_SUFFIX)
+			DirAccess.rename_absolute(full, full + BACKUP_SUFFIX)
+		else:
+			DirAccess.remove_absolute(full)  # broken: the backup stays the last good one
+	return DirAccess.rename_absolute(full + NEW_SUFFIX, full)
+
+
+## Reads `path`; when it is broken, keeps a copy of it (path.broken) and reads the backup
+## instead. Null when there is neither (a first start) or both are broken. `last_read` says
+## which: "file", "backup" or "none".
+static func safe_read(path: String) -> ConfigFile:
+	var cfg := _readable(path)
+	if cfg != null:
+		last_read = "file"
+		return cfg
+	var full := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(path):
+		push_warning("Profile: %s could not be read; kept as %s, using the backup" % [path, path + BROKEN_SUFFIX])
+		DirAccess.copy_absolute(full, full + BROKEN_SUFFIX)
+	cfg = _readable(path + BACKUP_SUFFIX)
+	if cfg != null:
+		last_read = "backup"
+		return cfg
+	last_read = "none"
+	return null
+
+
+## The file at `path` if it is there and reads as a save (at least one section: every save
+## has one, and junk can parse as an empty file); else null.
+static func _readable(path: String) -> ConfigFile:
+	if not FileAccess.file_exists(path):
+		return null
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK or cfg.get_sections().is_empty():
+		return null
+	return cfg
 
 
 func _save_queue() -> void:
@@ -525,13 +585,17 @@ func apply_settings() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-func load_profile() -> void:
-	read_queue(QUEUE_PATH)
-	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) != OK:
+## Loads the profile from `path` (SAVE_PATH; tests use their own). A broken file falls back to
+## its backup, and a broken value to its default: a save never stops the game.
+func load_profile(path := SAVE_PATH) -> void:
+	if path == SAVE_PATH:
+		read_queue(QUEUE_PATH)
+	var cfg := safe_read(path)
+	profile_read = last_read
+	if cfg == null:
 		return
-	var version := int(cfg.get_value("meta", "version", 1))
-	if version < 2:
+	var version := PlayerRecord.whole(cfg.get_value("meta", "version", 1), 1)
+	if version < 2 and not cfg.has_section("player1"):  # (a broken version field with players in it is read as version 2)
 		# Sprint 3B file: one player in "progress" and "kites".
 		var p := players[0]
 		for key in ["xp", "matches", "wins", "losses", "draws", "cuts", "best_survival", "total_survival"]:
@@ -543,22 +607,27 @@ func load_profile() -> void:
 	else:
 		players[0].load_from(cfg, "player1")
 		players[1].load_from(cfg, "player2")
-	account_id = String(cfg.get_value("account", "id", ""))
-	carried = bool(cfg.get_value("account", "carried", false))
-	gear_dirty = bool(cfg.get_value("account", "gear_dirty", false))
-	master_volume = float(cfg.get_value("settings", "master_volume", 1.0))
-	music_volume = float(cfg.get_value("settings", "music_volume", 0.8))
-	ambience_volume = float(cfg.get_value("settings", "ambience_volume", 0.8))
-	fullscreen = bool(cfg.get_value("settings", "fullscreen", false))
-	show_hints = bool(cfg.get_value("settings", "show_hints", true))
-	skip_walk = bool(cfg.get_value("settings", "skip_walk", false))
-	story_done = int(cfg.get_value("story", "done", 0))
+	account_id = PlayerRecord.text(cfg.get_value("account", "id", ""))
+	carried = PlayerRecord.flag(cfg.get_value("account", "carried", false))
+	gear_dirty = PlayerRecord.flag(cfg.get_value("account", "gear_dirty", false))
+	master_volume = clampf(PlayerRecord.number(cfg.get_value("settings", "master_volume", 1.0), 1.0), 0.0, 1.0)
+	music_volume = clampf(PlayerRecord.number(cfg.get_value("settings", "music_volume", 0.8), 0.8), 0.0, 1.0)
+	ambience_volume = clampf(PlayerRecord.number(cfg.get_value("settings", "ambience_volume", 0.8), 0.8), 0.0, 1.0)
+	fullscreen = PlayerRecord.flag(cfg.get_value("settings", "fullscreen", false))
+	show_hints = PlayerRecord.flag(cfg.get_value("settings", "show_hints", true), true)
+	skip_walk = PlayerRecord.flag(cfg.get_value("settings", "skip_walk", false))
+	story_done = maxi(PlayerRecord.whole(cfg.get_value("story", "done", 0)), 0)
 	rivalry.load_from(cfg, "rivalry")
 
 
 func save_profile() -> void:
 	if not can_save():
 		return
+	write_profile(SAVE_PATH)
+
+
+## The profile as a ConfigFile, written safely to `path` (see safe_write).
+func write_profile(path: String) -> Error:
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "version", SAVE_VERSION)
 	players[0].save_to(cfg, "player1")
@@ -574,4 +643,4 @@ func save_profile() -> void:
 	cfg.set_value("settings", "skip_walk", skip_walk)
 	cfg.set_value("story", "done", story_done)
 	rivalry.save_to(cfg, "rivalry")
-	cfg.save(SAVE_PATH)
+	return safe_write(cfg, path)

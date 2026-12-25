@@ -259,7 +259,7 @@ func add_totals(c: Dictionary) -> void:
 	var m: Variant = c.get("missions", [])
 	if m is Array:
 		for id in m:
-			missions[String(id)] = true
+			missions[str(id)] = true
 
 
 ## Takes over the progress kept on the online account (the server's profile/progress): XP,
@@ -275,17 +275,15 @@ func apply_account(d: Dictionary) -> void:
 	draws = int(d.get("draws", 0))
 	cuts = int(d.get("cuts", 0))
 	best_survival = float(d.get("best_survival", 0.0))
-	total_survival = float(d.get("total_survival", 0.0))
-	kite_id = String(d.get("kite", KITES.starter().id))
-	spool_id = String(d.get("spool", SPOOLS.starter().id))
+	total_survival = number(d.get("total_survival", 0.0))
+	kite_id = text(d.get("kite", KITES.starter().id), KITES.starter().id)
+	spool_id = text(d.get("spool", SPOOLS.starter().id), SPOOLS.starter().id)
 	history.clear()
 	var h: Variant = d.get("history", [])
 	if h is Array:
 		for e: Variant in h:
 			if e is Dictionary:
-				history.append({"outcome": int(e.get("outcome", 0)), "cuts": int(e.get("cuts", 0)),
-					"against": int(e.get("against", 0)), "survival": float(e.get("survival", 0.0)),
-					"xp": int(e.get("xp", 0))})
+				history.append(history_entry(e))
 	badges.clear()
 	var b: Variant = d.get("badges", [])
 	if b is Array:
@@ -295,7 +293,7 @@ func apply_account(d: Dictionary) -> void:
 	var m: Variant = d.get("missions", [])
 	if m is Array:
 		for id: Variant in m:
-			missions[String(id)] = true
+			missions[str(id)] = true
 	_mark_unlocked_seen(false)
 
 
@@ -339,37 +337,80 @@ func save_to(cfg: ConfigFile, section: String) -> void:
 
 
 func load_from(cfg: ConfigFile, section: String) -> void:
-	xp = int(cfg.get_value(section, "xp", 0))
-	matches = int(cfg.get_value(section, "matches", 0))
-	wins = int(cfg.get_value(section, "wins", 0))
-	losses = int(cfg.get_value(section, "losses", 0))
-	draws = int(cfg.get_value(section, "draws", 0))
-	cuts = int(cfg.get_value(section, "cuts", 0))
-	best_survival = float(cfg.get_value(section, "best_survival", 0.0))
-	total_survival = float(cfg.get_value(section, "total_survival", 0.0))
-	kite_id = String(cfg.get_value(section, "kite", KITES.starter().id))
-	spool_id = String(cfg.get_value(section, "spool", SPOOLS.starter().id))
+	xp = maxi(whole(cfg.get_value(section, "xp", 0)), 0)
+	matches = maxi(whole(cfg.get_value(section, "matches", 0)), 0)
+	wins = maxi(whole(cfg.get_value(section, "wins", 0)), 0)
+	losses = maxi(whole(cfg.get_value(section, "losses", 0)), 0)
+	draws = maxi(whole(cfg.get_value(section, "draws", 0)), 0)
+	cuts = maxi(whole(cfg.get_value(section, "cuts", 0)), 0)
+	best_survival = maxf(number(cfg.get_value(section, "best_survival", 0.0)), 0.0)
+	total_survival = maxf(number(cfg.get_value(section, "total_survival", 0.0)), 0.0)
+	kite_id = text(cfg.get_value(section, "kite", KITES.starter().id), KITES.starter().id)
+	spool_id = text(cfg.get_value(section, "spool", SPOOLS.starter().id), SPOOLS.starter().id)
 	history.clear()
-	for h in cfg.get_value(section, "history", []):
-		if h is Dictionary:
-			history.append(h)
+	var h_list: Variant = cfg.get_value(section, "history", [])
+	if h_list is Array:
+		for h: Variant in h_list:
+			if h is Dictionary:
+				history.append(history_entry(h))
 	badges.clear()
-	for b in cfg.get_value(section, "badges", []):
-		badges[String(b)] = true
+	var b_list: Variant = cfg.get_value(section, "badges", [])
+	if b_list is Array:
+		for b: Variant in b_list:
+			badges[str(b)] = true
 	seen.clear()
-	for s in cfg.get_value(section, "seen", []):
-		seen[String(s)] = true
+	var s_list: Variant = cfg.get_value(section, "seen", [])
+	if s_list is Array:
+		for s: Variant in s_list:
+			seen[str(s)] = true
 	_mark_unlocked_seen(false)
-	nosedive_penalty = float(cfg.get_value(section, "nosedive_penalty", 0.0))
+	nosedive_penalty = clampf(number(cfg.get_value(section, "nosedive_penalty", 0.0)), 0.0, 1.0)
 	var w: Variant = cfg.get_value(section, "workshop", {})
 	workshop = w.duplicate() if w is Dictionary else WorkshopCatalog.STANDARD.duplicate()
 	for key in WorkshopCatalog.STANDARD:
-		workshop[key] = String(workshop.get(key, ""))
+		workshop[key] = text(workshop.get(key, ""), WorkshopCatalog.STANDARD[key])
 	missions.clear()
 	var m: Variant = cfg.get_value(section, "missions", [])
 	if m is Array:
 		for id: Variant in m:
-			missions[String(id)] = true
+			missions[str(id)] = true
+
+
+## A saved whole number, or `fallback` when the save holds something else (a broken or
+## hand-edited file never stops the load).
+static func whole(v: Variant, fallback := 0) -> int:
+	if v is int or v is float:
+		return int(v)
+	if v is String and (v as String).is_valid_int():
+		return (v as String).to_int()
+	return fallback
+
+
+## A saved number, or `fallback` (see whole()).
+static func number(v: Variant, fallback := 0.0) -> float:
+	if v is int or v is float:
+		return float(v)
+	if v is String and (v as String).is_valid_float():
+		return (v as String).to_float()
+	return fallback
+
+
+## A saved true or false, or `fallback` (see whole()).
+static func flag(v: Variant, fallback := false) -> bool:
+	return bool(v) if v is bool or v is int else fallback
+
+
+## One match of the history with every field there and of its type (a broken file, or the
+## server's copy).
+static func history_entry(e: Dictionary) -> Dictionary:
+	return {"outcome": whole(e.get("outcome", 0)), "cuts": whole(e.get("cuts", 0)),
+		"against": whole(e.get("against", 0)), "survival": number(e.get("survival", 0.0)),
+		"xp": whole(e.get("xp", 0))}
+
+
+## A saved text value, or `fallback` when it is something else (a broken file).
+static func text(v: Variant, fallback := "") -> String:
+	return String(v) if v is String or v is StringName else fallback
 
 
 ## Everything free from the start counts as seen (only real unlocks get a "NEW" tag). With
