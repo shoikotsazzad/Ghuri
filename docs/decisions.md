@@ -380,3 +380,55 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     gives the first match its walk and gear check even under `--autopilot`, and keeps the
     players' seats so the gear check waits for their presses. The by-hand feel (the fight
     satisfying the owner) still needs the owner's hands.
+
+## Sprint 10: final audit
+
+72. **Saves are written safely and read forgivingly:** the profile and the offline queue go to
+    a `.new` file first; the old file, if it reads back, becomes the `.bak`; then the new file
+    takes its place. A file that won't read (or reads as nothing) is copied to `.broken` and the
+    backup is read instead, so one bad write never costs a player their progress. Every value
+    is read by type (`PlayerRecord.whole`, `number`, `flag`, `text`): a wrong one keeps its
+    default, counts can't go below zero, volumes stay 0-1. A broken version field with players
+    in it is read as version 2, not migrated. The version field and the v1 migration stay.
+73. **Release builds take no command-line flags:** `--dev-xp`, `--debug-cut`, `--autopilot`
+    and the rest are for development; `Game._parse_args` ignores them all when
+    `OS.is_debug_build()` is false. The main menu's "Prototype · v0.3.0" became "Version
+    0.10.0" (Sprint 10).
+74. **Kite name tags:** red and violet are told apart by most colour-blind players, but not
+    all, and lines and kites carry no other cue. Each kite in the air gets a small tag: YOU
+    (a filled plate in team colour) and RIVAL (an outlined plate), P1 / P2 in two-player, the
+    friend's name online. On by default; "Name tags over the kites" in Settings turns them off.
+    The HUD already names both sides in words.
+75. **Smallest text 15 px:** the caption size (chips, small capitals over values, key caps)
+    was 13 px at the 1600 x 900 base, about 10 px on a 720p laptop. It is now 15 (12 px at
+    720p). Chips and key caps size themselves to the text; screens were checked in the
+    playthrough shots.
+76. **A gamepad unplugged pauses the match:** everything it held is let go and the pause menu
+    opens with "Gamepad N disconnected - plug it back in, then Resume". The note goes when it
+    is back; play resumes only on Resume. Online the menu opens as usual (the world can't stop,
+    the hands come off the line).
+77. **Frame time on the M1 laptop:** the cost was the skinned people. On macOS, Godot's
+    Compatibility renderer skins with transform feedback, and Apple's OpenGL-over-Metal waits
+    for the GPU at every one of those passes, so each skeleton update costs a sync per
+    surface. The uncle (on the player's roof, never walking) now shows the baked flipbook poses
+    like the far neighbours (`still_when_idle`, no hand IK, 30 Hz): 2-3 ms saved. The baked
+    poses also get the source mesh's levels of detail (baking drops them): 333k primitives
+    became 20k. The spark shader is drawn once at the start (`Match._warm_up`), which removed
+    a 140 ms stall at the first contact. ANGLE was tried and is twice as slow. Two-player was
+    still at about 51 fps (both flyers skinned every frame), so a person farther than
+    `far_distance` (14 m) from the camera steps the whole skeleton (animation, arm IK,
+    fingers) at `far_rate` (30 Hz) instead of every frame: the shared two-player camera is
+    always that far back, and 30 Hz poses can't be told apart at that size. Two-player went
+    from 19.7 ms to 13.8 ms (72 fps). The single-player camera is closer than 14 m to the
+    boy, so his hands still move every frame. Fewer surfaces per character (an atlas in the
+    Blender script) would save more, but it is a character rebuild and is left for later.
+78. **Export presets:** Windows Desktop (x86_64, embedded pack) and macOS (universal,
+    ad-hoc signed), both leaving out `tests/`, `tools/`, `docs/`, `reference/` and CLAUDE.md
+    and adding the licence texts that aren't resources (`assets/CREDITS.md`, the fonts' OFL
+    files, the Nakama client's licence). Export templates aren't installed on this PC; the pack
+    was exported and run on its own to check that every resource is in it.
+79. **A limiter on the Master bus:** at a festival the crowd's cheer, the snap and the music
+    together peaked at +1.1 dBFS (two clipped frames). A hard limiter at -1 dBFS on Master
+    (`default_bus_layout.tres`) holds every case under the ceiling; it does nothing below it,
+    so the mix and the sliders are unchanged. Turning the cheer down instead would have made
+    the festival quieter all the time for a peak that lasts two frames.

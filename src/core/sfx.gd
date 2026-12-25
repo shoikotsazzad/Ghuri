@@ -1,6 +1,7 @@
 class_name Sfx
 extends RefCounted
-## Sound effects synthesised at runtime, so the prototype ships no audio files.
+## Sound effects synthesised at runtime (the scrape, the snap, the thud, the clicks), so they
+## need no audio files; the music and ambience recordings are in assets/audio/
 
 const RATE := 22050
 

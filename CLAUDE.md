@@ -238,6 +238,10 @@ final art, music.
 - Brief: `tools/prompts/main.txt`; queue in `docs/progress.md`; decisions 52 on.
 - **Kite-safety missions (done):** see Safety missions below.
 - **Rooftop social features (done):** see Neighbours below.
+- **Final pass and audit (done):** English, fonts, credits, the playthroughs (`docs/bugs.md`),
+  and the audit of ten areas with each finding's severity and status (`docs/final-audit.md`;
+  every Critical and High fixed). Summary: `docs/session-summary.md`. Release builds take no
+  command-line flags (`OS.is_debug_build()`); the version is `config/version` (0.10.0).
 
 ## Look (art direction)
 
@@ -290,6 +294,10 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   - **Team colours:** the player's line, score and health are red, the rival's violet/pink, set
     on the Player and Rival nodes in `match.tscn`. The player's kite paper comes from the kite
     chosen in the shop.
+  - **Kite name tags** (`src/ui/kite_tags.gd`, `KiteTags`, under the HUD root): YOU on a
+    filled plate and RIVAL on an outlined one (P1 / P2 in two-player, the friend's name
+    online) over each kite in the air, so the sides aren't told apart by colour alone.
+    Setting "Name tags over the kites" (`Profile.kite_tags`, on by default).
   - **Foot shadow:** each flyer has a soft blob under its feet.
 - **Ground level:** in the field, the playground's top is at y = 0, where people stand; the grass
   sits a few centimetres lower. Keep walkable tops at the spot height so foot shadows aren't
@@ -331,7 +339,12 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 - **Draw calls:** `Location.merge_blocks` bakes the blocks (all but `walk_door`) into one mesh
   per surface per 256 m chunk at run time (`StaticMerge`; colour and wall heights go in the
   vertices, `surface.gdshader` `merged`). The sun uses 2 shadow cascades (`shadow_splits`).
-- **Frame time:** `--frame-stats=T0-T1` (vsync off; mean, p95, p99, worst, draw calls).
+- **Frame time:** `--frame-stats=T0-T1` (vsync off; mean, p95, p99, worst, draw calls, render
+  CPU, primitives, memory, the Master bus peak). `--frame-log=MS` prints each slower frame with
+  its process, physics and render time (`FrameProbe`); `--perf-off=a,b` turns parts off 3 s in
+  (shadows, trees, scatter, people, flyer, helper, spectator, outline, contact, flags, lines,
+  sky, glow, fog). On macOS the skinned people are the cost: Apple's OpenGL waits for the GPU
+  at each skinning pass, so people far off or standing show baked poses (see Neighbours).
 
 ## Chase
 
@@ -399,7 +412,8 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
     the Flyer's kite state and the Match.
   - HELPER, under `Flyer/Helper`: walks or runs, then holds the kite up with both hands.
   - SPECTATOR: the neighbour uncle on the player's roof. He cheers or sulks at cuts and at
-    the result.
+    the result. He shows the baked poses (`still_when_idle`, no hand IK, `anim_rate` 30), as
+    the far neighbours do: a skinned body costs 2-3 ms on macOS.
 - **It only reads state.** Everything below is drawing only: the line's physics stay pinned
   to the Flyer's `Hand` marker. The model stands on the Flyer's origin, with its foot shadow
   as a child.
@@ -458,7 +472,10 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   - Both scripts are run by hand (see Running), and the outputs are committed. Keep the UV order
     (UVMap first, UV2 second): the fold maps read UV2.
 - **Cost:** each visible skinned character costs about 1 ms on macOS OpenGL, so keep the
-  count small.
+  count small. Farther than `far_distance` (14 m) from the camera, a person's whole skeleton
+  (animation, arm IK, fingers) steps at `far_rate` (30 Hz) instead of every frame; the shared
+  two-player camera is always that far back. Baked poses keep the mesh's levels of detail
+  (`CharacterModel._with_lods`).
 
 ## Menus and progression
 
@@ -508,6 +525,11 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   `selected_kite()`...) are Player 1's. Saved with Godot's ConfigFile in `user://profile.cfg`
   (version 2; a version-1 file moves into Player 1). Never saved under `--autopilot`, in tests
   (`--test`) or with `--dev-xp`.
+  - **Safe saves** (`Profile.safe_write`, `safe_read`): the profile and the offline queue are
+    written to `.new`, the old file (if it reads) becomes `.bak`, then `.new` takes its
+    place. A file that won't read is kept as `.broken` and the `.bak` is read
+    (`Profile.profile_read`: "file", "backup" or "none"). Values are read by type
+    (`PlayerRecord.whole`, `number`, `flag`, `text`); a wrong one keeps its default.
 - **Online account** (Sprint 6 D): once an account has logged in on this PC, Player 1's record
   is a copy of the account's progress, kept on the server (`tools/nakama/modules/
   ghuri_profile.lua`, written only by the server). Player 2 stays on this PC.
@@ -591,7 +613,8 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 - **Pause menu** (`src/ui/pause_menu.tscn`): Esc pauses the tree, so the clock and physics
   stop. The menu runs with process mode Always: Resume, Restart Match, Kite Select, Main Menu,
   Quit. It works during the walk and the gear check too. Not available once the match is
-  FINISHED.
+  FINISHED. A gamepad unplugged lets go of every action and opens it with a note
+  ("Gamepad N disconnected...") until the pad is back.
 - **Result screen** (`src/ui/result_screen.tscn`): on FINISHED it records the match in Profile,
   then after `show_delay` shows the winner, score, time survived, an XP breakdown (with any
   early-snap penalty), level-ups, unlocked kites and spools, and badges earned. Play Again,
@@ -863,8 +886,8 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   of everything that ships: source, author, licence) and `assets/CREDITS.md` before it goes into
   `assets/audio/`. The audio test fails
   without one. The music's CC BY credit is also in Settings.
-- **Buses** (`default_bus_layout.tres`): Master → Music, Ambience, Effects; Crowd (low-passed) →
-  Ambience. New sound effects play on Effects. Settings has Master, Music and Ambience
+- **Buses** (`default_bus_layout.tres`): Master (a hard limiter at -1 dBFS) → Music, Ambience,
+  Effects; Crowd (low-passed) → Ambience. New sound effects play on Effects. Settings has Master, Music and Ambience
   sliders (`Profile.music_volume`, `ambience_volume`).
 - **Music** (`src/core/music.gd`, autoload): reads the current scene and picks a mood: MENU (menus
   and results), CALM (story, walk, gear check) or NONE (the fight). It fades between them and is
@@ -1032,7 +1055,7 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 # Helper launches for both flyers, and a short match (seconds) to reach the pack-up quickly
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --helper-launch --match-seconds=20
 # Frame times: --frame-stats=T0-T1 (vsync off), --frame-log=MS prints each slower frame,
-# --no-neighbours for a comparison
+# --no-neighbours or --perf-off=people,shadows,... for a comparison
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=rooftop --autopilot --weather=clear --frame-stats=25-50 --frame-log=40
 # Dev screenshots: --screenshot=t1,t2 (seconds) --screenshot-dir=DIR --quit-at=T, and a fixed
 # camera in the player's frame: --camera=px,py,pz,tx,ty,tz[,fov] (x right, y up, -z downwind)
@@ -1103,6 +1126,11 @@ python3 tools/check_english.py
 # Check the credits: every shipped file in docs/credits.md (and third-party ones in
 # assets/CREDITS.md), every licence one we may ship
 python3 tools/check_credits.py
+# Check that every res:// path in the shipped scripts, scenes and resources names a file
+python3 tools/check_paths.py
+# Export the pack alone (no export templates needed) and run it, to check nothing is missing
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --export-pack "macOS" build/pack/ghuri.pck
+/Applications/Godot.app/Contents/MacOS/Godot --main-pack build/pack/ghuri.pck
 # Rebuild the UI theme after changing tools/ui/make_theme.gd (and the icons, toggle/slider
 # textures; new icons need mipmaps on in their .import files)
 python3 tools/ui/make_icons.py
@@ -1123,7 +1151,8 @@ python3 tools/blender/paint_outfits.py [faces]
 # story (every line fits, the whole story from home to landing, pause, retries), festival (the
 # calendar's edges, kites opening and locking, the banner, the shop, the skies), audio (buses,
 # sliders, music per screen, layers per place, a licence for every file).
-# The groups run in parallel (JOBS=n sets how many)
+# The groups run in parallel (JOBS=n sets how many); name@FPS[:HZ] runs a group at another
+# frame rate (and physics rate), e.g. cut@30 cut@120 cut@60:120
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test (weather: wind numbers per state, gusts, drift, warnings, HUD,
                            # a whole match in clear, cloudy and festival season; chase: the
@@ -1132,7 +1161,10 @@ tests/run_tests.sh cut     # one test (weather: wind numbers per state, gusts, d
                            # rivalry: the Monday reset, AI areas, rankings, the screen;
                            # faces: shape keys, each face's own lines, the outline, the grin;
                            # safety: each mission's rule, the XP once, the tab, the save;
-                           # social: the pools, no repeats, the gap, who teases, in sight)
+                           # social: the pools, no repeats, the gap, who teases, in sight;
+                           # save: the backup, broken files, wrong types, the v1 file, the
+                           # queue; input: an unplugged pad, pausing while hooked and at a cut;
+                           # storm: a fight in an 11 m/s gusty wind, no contact missed)
 # One test with options (--verbose, --seed=N, --ai-debug):
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . res://tests/test_runner.tscn --fixed-fps 60 -- --test=ai --verbose
 ```

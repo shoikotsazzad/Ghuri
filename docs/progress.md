@@ -44,5 +44,6 @@ decision 11).
 - [x] Final pass: full playthrough, single player and two-player, fixes committed (tools/playthrough.sh
   single and two: no errors, warnings or leaks)
 - [x] Final pass: docs/bugs.md with repro steps, each bug fixed and committed (B1-B4)
-- [ ] Final audit: docs/final-audit.md (10 areas), every Critical and High fixed
-- [ ] docs/session-summary.md written and committed
+- [x] Final audit: docs/final-audit.md (10 areas), every Critical and High fixed (11 of 11;
+  the Medium and Low items left open each have a reason and a next step)
+- [x] docs/session-summary.md written and committed
