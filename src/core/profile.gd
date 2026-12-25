@@ -77,6 +77,10 @@ var skip_walk := false
 ## Story chapters finished on this PC, 0 to the number of chapters (the next one opens in the
 ## chapter list). This PC's, like the settings: not on the online account.
 var story_done := 0
+## The neighbourhood rivalry board: each player's area and their numbers this week. This PC's
+## only (the online hook is RivalryLeaderboard). Use rivalry_board(), which moves it on to
+## the current week first.
+var rivalry := RivalryBoard.new()
 
 
 func _ready() -> void:
@@ -388,10 +392,46 @@ func reset_progress(index := -1) -> void:
 	for i in players.size():
 		if index < 0 or index == i:
 			players[i].reset()
+			rivalry.mine[i] = RivalryBoard._empty()
+			rivalry.last_week[i] = {}
 	if index < 0:
 		story_done = 0
 	save_profile()
 	changed.emit()
+
+
+## The rivalry board, moved on to this week first: a new Monday (by this PC's date) starts a
+## new board.
+func rivalry_board() -> RivalryBoard:
+	if rivalry.roll(Festivals.now()):
+		save_profile()
+	return rivalry
+
+
+## How far through the week it is now, 0 (Monday) to 1 (Sunday night): the AI areas' numbers
+## grow with it.
+func rivalry_progress() -> float:
+	return RivalryBoard.week_progress(Festivals.now())
+
+
+## A player picks their area on the rivalry board.
+func set_area(index: int, area: String) -> void:
+	rivalry_board().set_area(index, area)
+	save_profile()
+	changed.emit()
+
+
+## A finished match goes on the rivalry board for this player's area (only when records change,
+## as with XP). Also offered to the online leaderboard hook (a stub until hosted).
+func record_rivalry(index: int, my_cuts: int, won: bool, longest_flight: float, best_recovery: float) -> bool:
+	if not records_change():
+		return false
+	var b := rivalry_board()
+	b.add_match(index, my_cuts, won, longest_flight, best_recovery)
+	RivalryLeaderboard.submit(b, index)
+	save_profile()
+	changed.emit()
+	return true
 
 
 ## Story chapter `n` was finished: the next one opens in the chapter list.
@@ -478,6 +518,7 @@ func load_profile() -> void:
 	show_hints = bool(cfg.get_value("settings", "show_hints", true))
 	skip_walk = bool(cfg.get_value("settings", "skip_walk", false))
 	story_done = int(cfg.get_value("story", "done", 0))
+	rivalry.load_from(cfg, "rivalry")
 
 
 func save_profile() -> void:
@@ -497,4 +538,5 @@ func save_profile() -> void:
 	cfg.set_value("settings", "show_hints", show_hints)
 	cfg.set_value("settings", "skip_walk", skip_walk)
 	cfg.set_value("story", "done", story_done)
+	rivalry.save_to(cfg, "rivalry")
 	cfg.save(SAVE_PATH)

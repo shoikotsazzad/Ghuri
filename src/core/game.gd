@@ -45,6 +45,7 @@ const KITE_SELECT_SCENE := "res://src/ui/kite_select.tscn"
 const MATCH_SCENE := "res://src/match/match.tscn"
 ## Local two-player: the setup screen (both players pick kites) and the match.
 const LOCAL_SETUP_SCENE := "res://src/ui/local_setup.tscn"
+const RIVALRY_SCENE := "res://src/ui/rivalry_screen.tscn"
 const LOCAL_MATCH_SCENE := "res://src/match/local_match.tscn"
 const ONLINE_MENU_SCENE := "res://src/ui/online/online_menu.tscn"
 const ONLINE_MATCH_SCENE := "res://src/match/online_match.tscn"
@@ -295,6 +296,11 @@ func start_local_match(location_id: String, prep := Prep.GEAR) -> void:
 ## Online play with friends: the login, friends and waiting screen.
 func open_online() -> void:
 	_change_scene(ONLINE_MENU_SCENE)
+
+
+## The neighbourhood rivalry board (this week's boards, your area, the area pickers).
+func open_rivalry() -> void:
+	_change_scene(RIVALRY_SCENE)
 
 
 ## An online match with the friend in Online.current_match (both are in). Both check their

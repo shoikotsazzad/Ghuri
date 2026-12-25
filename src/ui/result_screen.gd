@@ -105,9 +105,23 @@ func _on_phase_changed(phase: Match.Phase) -> void:
 			game.player_early_snaps, game.rival_cuts)
 	if not game.is_online():
 		_reach_account()
+	_record_rivalry()
 	get_tree().create_timer(show_delay).timeout.connect(func() -> void:
 		_due = true
 		show_result())
+
+
+## Each player's match on the neighbourhood rivalry board (their cuts, a win, their longest
+## flight and best recovery), once the fight began. Online, this PC records yours only.
+func _record_rivalry() -> void:
+	if not game.fight_started:
+		return
+	var slots := [0, 1] if game.is_two_player() else [0]
+	for slot: int in slots:
+		var f: Flyer = game.player if slot == 0 else game.rival
+		var cuts: int = game.player_cuts if slot == 0 else game.rival_cuts
+		var won := Profile.outcome_for(game.result, slot) == PlayerRecord.Outcome.WIN
+		Profile.record_rivalry(slot, cuts, won, float(game.longest_flight.get(f, 0.0)), game.best_recovery(f))
 
 
 ## Online the server records the match on your account and sends the numbers (RESULT). Until

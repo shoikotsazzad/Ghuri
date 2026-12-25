@@ -146,3 +146,43 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     `user://profile.cfg` and not on the online account (the server's profile has no field for
     it), like the seen unlocks. The shop edits Player 1's build; Player 2's stays standard until
     the two-player setup gets a workshop row.
+
+## Part E: neighbourhood rivalry
+
+30. **Eight English area names** (`tuning/rivalry.tres`): Riverside, Old Town, Station Road,
+    Mill Colony, Canal Side, Market Lane, Brick Kiln, Mango Grove. They are made up, so no real
+    place is ranked, and in plain English.
+31. **A player's own week stands for their area.** Each player's numbers this week (matches,
+    cuts, wins, longest flight, best recovery) are kept per player and shown under the area
+    they picked; changing area takes the week's numbers along. Two players in one area count
+    together. This keeps the board honest on one PC: nothing is shared with other players
+    until there is a server.
+32. **The categories.** Most cuts and most wins add up over the week. Longest flight is the
+    longest one kite stayed up without a break in a fight (new: `Match.longest_flight`). Best
+    recovery is the shortest chase from the cut to the kite back in hand (`Match.best_recovery`).
+    An area with no recovery yet goes to the bottom of that board and shows "-".
+33. **AI neighbourhoods** fill the other areas. Their numbers are seeded from the week's
+    Monday and the area's name, so they are the same all week and new each week. Their cuts
+    and wins grow from 20% on Monday to all of it by Sunday night, so the board fills up as the
+    week goes on. Each row says AI, and the screen's footer says what that means.
+34. **Overall rank and title.** The overall rank is the sum of an area's places on the four
+    boards (ties go to more cuts, then more wins). The title comes from that rank: Kings of the
+    Sky, Sharp Strings, Rising Kites, Steady Hands, Rooftop Regulars, Loose Lines, Tangled
+    Strings, New on the Roofs.
+35. **The week** starts on Monday 00:00 by this PC's date (with any `--date` pretend, through
+    `Festivals.now()`). When the Monday changes, the board starts again with the new week's
+    start date. Each player's place from the week before is kept for the "Your area" card, if
+    they played that week.
+36. **Where areas are picked:** on the Rivalry Board screen (Player 1 and Player 2) and in the
+    two-player setup (a third row, "area", under kite and spool). Until a player picks one,
+    Player 1 is in Riverside and Player 2 in Old Town (Player 2 isn't shown until they pick or
+    play).
+37. **What counts:** every match whose fight began, recorded by the result screen. That covers
+    single player, both players in a local match, and your side of an online match. Not the
+    story, and nothing under autopilot or in tests (the same rule as XP).
+38. **Kept on this PC** in the profile's `rivalry` section. The online hook is
+    `RivalryLeaderboard` (`src/online/`): `submit()` after each match and `fetch()`, both off
+    (`enabled` false). Its notes give the plan for Nakama leaderboards with a Monday reset and a
+    server-checked submit, for when the game is hosted.
+39. **The main menu** gets a Rivalry Board button (trophy icon) between Kite Shop and Profile.
+    The menu's buttons are a little shorter so all eight fit.

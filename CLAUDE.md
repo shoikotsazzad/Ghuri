@@ -48,8 +48,8 @@ addons/                Third-party Godot add-ons: the Nakama client (Apache 2.0,
 tuning/                All tuning values as .tres resources (edit these in the Inspector)
 src/
   core/                Game autoload (scene flow, command-line flags), Profile autoload
-                       (two PlayerRecords: XP, stats, badges, chosen kite and spool; settings),
-                       Festivals and Music autoloads, sfx helper
+                       (two PlayerRecords: XP, stats, badges, chosen kite and spool; settings;
+                       the RivalryBoard), Festivals and Music autoloads, sfx helper
   core/tuning/         Resource classes behind tuning/*.tres (incl. SpoolType, SpoolCatalog,
                        WorkshopPart, WorkshopCatalog)
   world/               Wind field, location base script, Atmosphere (sky, lights, fog, grade)
@@ -74,7 +74,7 @@ src/
                        socket, pings, syncing progress), NetProtocol (op and notification codes),
                        OnlineMatch (the online match controller), NetSnapshot (packets),
                        NetPuppet (plays back the friend's flyer), ProgressSync (Player 1's
-                       progress and the online account)
+                       progress and the online account), RivalryLeaderboard (the hook, off)
   ui/                  Main menu, kite shop, two-player setup, gear check, pause menu, result screen,
                        HUD, the theme, the UiFx autoload (button motion, sounds, screen wipes) and widgets drawn
                        in code (title, level ring, tier frame, segment bar, status chip...)
@@ -224,7 +224,8 @@ final art, music.
 - **B, wind and weather (done):** see Weather below.
 - **C, chase mode (done):** see Chase below.
 - **D, kite workshop (done):** see Kite workshop under Menus and progression.
-- Still to build: E rivalry board, F UI push, G faces (queue in `docs/progress.md`).
+- **E, neighbourhood rivalry (done):** see Rivalry board under Menus and progression.
+- Still to build: F UI push, G faces (queue in `docs/progress.md`).
 
 ## Look (art direction)
 
@@ -441,10 +442,10 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 
 - **Flow:** the main menu (`src/ui/main_menu.tscn`, the main scene) → Start Game (pick the
   rooftop or the field) → the walk to the spot → the gear check → match → result screen → Play
-  Again (one click), or Change Kite → "Fly with this kite" (two clicks). Kite Shop, Profile and
-  Settings open from the main menu. `Game` does every scene change (`start_match`,
+  Again (one click), or Change Kite → "Fly with this kite" (two clicks). Kite Shop, Rivalry
+  Board, Profile and Settings open from the main menu. `Game` does every scene change (`start_match`,
   `restart_match`, `go_to_menu`, `open_kite_select`, `open_local_setup`, `start_local_match`,
-  `open_online`, `start_online_match`).
+  `open_online`, `start_online_match`, `open_rivalry`).
 - **Two players:** Start Game opens a mode select (Single Player, Two Players (local), Online
   with Friends, Back). The Two Players button under Start Game skips it. Then pick the place →
   the two-player setup → both gear checks → match → result screen.
@@ -547,6 +548,21 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   - Saved per player under the `workshop` key (this PC only). The story and online fly no
     build. `--workshop=frame,tail[,paper]` (`--workshop2`) puts one on for scene runs and
     autopilot; `--workshop-tab --workshop-pick=...` opens the tab with one picked.
+- **Rivalry board** (`src/ui/rivalry_screen.tscn`, `RivalryScreen`; data in `RivalryBoard`,
+  `src/core/rivalry_board.gd`, held by `Profile.rivalry`; numbers in `tuning/rivalry.tres`):
+  - This week's four boards: most cuts, longest flight (`Match.longest_flight`: one kite up
+    without a break), most wins, best recovery (`Match.best_recovery`). Eight English areas;
+    each player picks one (on the board screen, and the "area" row in the two-player setup).
+    Their own numbers this week stand for it. The other areas are AI neighbourhoods, seeded per
+    week from its Monday and labelled AI; their cuts and wins grow through the week.
+  - The "Your area" card: overall rank (the sum of the four places) and its title, the place on
+    each board, and last week's place.
+  - The week starts on Monday by this PC's date (`Festivals.now()`, so `--date` works).
+    `Profile.rivalry_board()` rolls it on first, resetting the players' numbers and keeping
+    last week's places. Saved in the profile's `rivalry` section, this PC only.
+  - The result screen records every match whose fight began (`Profile.record_rivalry`, only
+    when records change, as with XP). `RivalryLeaderboard` is the online hook (off).
+  - `--rivalry-demo` (with `--dev-xp`, so nothing is saved) fills in a few matches for shots.
 - **Pause menu** (`src/ui/pause_menu.tscn`): Esc pauses the tree, so the clock and physics
   stop. The menu runs with process mode Always: Resume, Restart Match, Kite Select, Main Menu,
   Quit. It works during the walk and the gear check too. Not available once the match is
@@ -596,9 +612,9 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   - No walk: both players start at the gear check, one panel each. Each ticks theirs with
     their own pull. Either player's crash shakes the camera.
 - **Setup** (`src/ui/local_setup.tscn`, `LocalSetup`): a PLAYER 1 and a PLAYER 2 panel
-  (level ring, kite, spool, the controls as key caps from the Input Map, Ready).
-  - Each player drives their own panel: steer changes the item, reel moves between kite and
-    spool, and pull says ready (again to change).
+  (level ring, kite, spool, rivalry area, the controls as key caps from the Input Map, Ready).
+  - Each player drives their own panel: steer changes the item, reel moves between kite,
+    spool and area, and pull says ready (again to change).
   - Both ready → after `start_delay` the match starts. Esc goes back.
   - No button takes keyboard focus (Enter and the arrows are also `ui_*`).
 - **Camera** (`CameraRig._shared_view`, Two players group in `tuning/camera.tres`): one shared
@@ -942,6 +958,9 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 # flying a build (frame, tail, paper ids from tuning/workshop.tres and tuning/kites.tres)
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/kite_select.tscn -- --workshop-tab --workshop-pick=double,ribbons,four_colours --dev-xp=1200
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=rooftop --prep=gear --workshop=cane,bow_chain,green_corners
+# The rivalry board (with a few pretend matches, nothing saved), and on another date
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/rivalry_screen.tscn -- --rivalry-demo --dev-xp=1200
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/rivalry_screen.tscn -- --date=2027-01-04
 # Local two-player: the mode select, the setup screen driven by both players' keys (both ready,
 # then five and three gear ticks), and a two-player match flown by the AI on both sides
 # (--kite2 / --spool2 set player 2's kite and spool; --match-seconds reaches the result quickly)
@@ -1002,7 +1021,8 @@ tests/run_tests.sh
 tests/run_tests.sh cut     # one test (weather: wind numbers per state, gusts, drift, warnings, HUD,
                            # a whole match in clear, cloudy and festival season; chase: the
                            # stages, landing spots, speeds, the bike, keys, two players;
-                           # workshop: every build's balance, the physics, the save, the shop)
+                           # workshop: every build's balance, the physics, the save, the shop;
+                           # rivalry: the Monday reset, AI areas, rankings, the screen)
 # One test with options (--verbose, --seed=N, --ai-debug):
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . res://tests/test_runner.tscn --fixed-fps 60 -- --test=ai --verbose
 ```

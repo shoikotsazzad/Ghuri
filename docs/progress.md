@@ -22,7 +22,7 @@ decision 11).
   recovery prompt and re-launch, two-player markers, tuning/chase.tres, tests (chase 46/46)
 - [x] D. Kite workshop: Workshop tab, frames, colours, tails, modifiers with the English effect
   line (green and red arrows), "workshop" save key, docs/workshop-balance.md, no-dominant-build test
-- [ ] E. Neighbourhood rivalry: weekly board (cuts, longest flight, wins, best recovery), areas at
+- [x] E. Neighbourhood rivalry: weekly board (cuts, longest flight, wins, best recovery), areas at
   setup, Monday reset, week start stored, "Your area" card, Nakama leaderboard hook, tests
 - [ ] F. UI push: selection light sweep, workshop and chase screens in the theme, wipes
 - [ ] G. Faces: oval heads, almond eyes with lids, soft iris and catchlight, lips, skin variation,

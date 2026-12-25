@@ -240,10 +240,7 @@ func _advance_phase(delta: float) -> void:
 				_send_event({"kind": "up"})
 		Phase.PLAYING:
 			time_left = maxf(_duration - (now - _playing_at), 0.0)
-			if player.has_kite_in_air():
-				player_air_time += delta
-			if rival.has_kite_in_air():
-				rival_air_time += delta
+			_count_air(delta)
 	if phase != Phase.FINISHED and _puppet and _puppet.quiet_time() >= SETTINGS.friend_gone_after:
 		# Silent friend: if the server is silent too, it's this PC's own link.
 		_end_online("none", "lost" if float(net.server_quiet_time()) >= SETTINGS.lost_after else "quiet")

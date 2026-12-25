@@ -65,6 +65,8 @@ func _ready() -> void:
 			await test_chase()
 		"workshop":
 			await test_workshop()
+		"rivalry":
+			await test_rivalry()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -3597,4 +3599,170 @@ func test_workshop() -> void:
 		"workshop: the Kites tab hides it again")
 	shop.queue_free()
 	Profile.set_workshop(WorkshopCatalog.STANDARD)
+	await get_tree().process_frame
+
+
+# ---------------------------------------------------------------- neighbourhood rivalry
+
+func test_rivalry() -> void:
+	var at := func(when: String) -> float:
+		return float(Time.get_unix_time_from_datetime_string(when))
+
+	# The week's Monday, across a month, a year and a leap year.
+	var mondays := [["2026-12-21T00:00:00", "2026-12-21"], ["2026-12-27T23:59:59", "2026-12-21"],
+		["2026-12-28T00:00:00", "2026-12-28"], ["2027-01-01T12:00:00", "2026-12-28"],
+		["2024-02-29T08:00:00", "2024-02-26"], ["2025-01-05T18:00:00", "2024-12-30"]]
+	var all_right := true
+	for m: Array in mondays:
+		var got := RivalryBoard.monday_of(at.call(m[0]))
+		if got != m[1]:
+			all_right = false
+			print("  monday_of(%s) = %s, wanted %s" % [m[0], got, m[1]])
+	_check(all_right, "rivalry: the week starts on Monday (6 dates, over a month, a year and 29 February)")
+	_check(is_zero_approx(RivalryBoard.week_progress(at.call("2026-12-21T00:00:00")))
+		and RivalryBoard.week_progress(at.call("2026-12-27T23:59:00")) > 0.999,
+		"rivalry: the week runs from Monday 00:00 (0) to Sunday night (1)")
+
+	# The Monday reset.
+	var b := RivalryBoard.new()
+	_check(b.roll(at.call("2026-12-27T12:00:00")) and b.week_start == "2026-12-21", "rivalry: the first board is this week's (Monday 21 December)")
+	b.add_match(0, 3, true, 80.0, 9.5)
+	b.add_match(0, 1, false, 101.0, -1.0)
+	b.add_match(0, 0, false, 20.0, 12.0)
+	var m0 := b.mine[0]
+	_check(m0["matches"] == 3 and m0["cuts"] == 4 and m0["wins"] == 1 and is_equal_approx(m0["longest_flight"], 101.0)
+		and is_equal_approx(m0["best_recovery"], 9.5),
+		"rivalry: a week adds up: 3 matches, 4 cuts, 1 win, longest flight 101 s, best recovery 9.5 s")
+	_check(not b.roll(at.call("2026-12-27T23:59:59")) and b.mine[0]["cuts"] == 4, "rivalry: Sunday night is still the same week")
+	_check(b.roll(at.call("2026-12-28T00:00:01")) and b.week_start == "2026-12-28" and b.mine[0]["matches"] == 0
+		and b.mine[0]["cuts"] == 0 and b.mine[0]["best_recovery"] < 0.0,
+		"rivalry: on Monday the board resets (week of 28 December, the numbers back to zero)")
+	var lw := b.last_week[0]
+	_check(lw.get("week_start", "") == "2026-12-21" and int(lw.get("rank", 0)) >= 1 and String(lw.get("title", "")) != ""
+		and b.last_week[1].is_empty(),
+		"rivalry: last week's place is kept: %s of %s, %s" % [lw.get("rank", "?"), lw.get("of", "?"), lw.get("title", "?")])
+	_check(not b.roll(at.call("2026-12-30T09:00:00")), "rivalry: and it doesn't reset again that week")
+	b.roll(at.call("2027-01-13T09:00:00"))  # two weeks on, nothing played in between
+	_check(b.week_start == "2027-01-11" and b.last_week[0].is_empty(), "rivalry: a week with no matches leaves no place for last week")
+
+	# The AI neighbourhoods: seeded per week, labelled, growing through the week.
+	var s: RivalrySettings = RivalryBoard.SETTINGS
+	var a1 := RivalryBoard.ai_entry("Mill Colony", "2026-12-21", 1.0)
+	var a2 := RivalryBoard.ai_entry("Mill Colony", "2026-12-21", 1.0)
+	var changed := false
+	for a in s.areas:
+		changed = changed or RivalryBoard.ai_entry(a, "2026-12-21", 1.0) != RivalryBoard.ai_entry(a, "2026-12-28", 1.0)
+	var early := RivalryBoard.ai_entry("Mill Colony", "2026-12-21", 0.0)
+	_check(a1 == a2 and a1["ai"] and changed, "rivalry: an AI area's numbers are the same all week, and new the next week")
+	_check(early["cuts"] <= a1["cuts"] and early["wins"] <= a1["wins"] and a1["cuts"] >= s.ai_cuts.x and a1["cuts"] <= s.ai_cuts.y
+		and a1["longest_flight"] >= s.ai_longest_flight.x and a1["longest_flight"] <= s.ai_longest_flight.y,
+		"rivalry: their cuts and wins grow through the week (Monday %d cuts, Sunday %d), inside the ranges" % [early["cuts"], a1["cuts"]])
+
+	# The board's rows and places.
+	var c := RivalryBoard.new()
+	c.roll(at.call("2026-12-23T10:00:00"))
+	var rows := c.rows(0.5)
+	var names := {}
+	var ai_rows := 0
+	for r in rows:
+		names[r["area"]] = true
+		ai_rows += 1 if r["ai"] else 0
+	_check(rows.size() == s.areas.size() and names.size() == s.areas.size() and ai_rows == s.areas.size() - 1
+		and not rows[0]["ai"] and rows[0]["area"] == s.areas[s.default_areas.x],
+		"rivalry: every area once: Player 1's (%s, the default) and %d AI areas" % [rows[0]["area"], ai_rows])
+	c.set_area(1, "Canal Side")
+	c.set_area(0, "Mango Grove")
+	c.add_match(0, 40, true, 118.0, 8.0)
+	rows = c.rows(0.5)
+	var players := rows.filter(func(r: Dictionary) -> bool: return not r["ai"])
+	_check(players.size() == 2 and c.area_of(0) == "Mango Grove" and c.area_of(1) == "Canal Side",
+		"rivalry: Player 2 shows once they pick an area; each player under their own")
+	var st := c.standing(0, 0.5)
+	_check(st["rank"] == 1 and st["title"] == s.titles[0] and st["ranks"]["cuts"] == 1 and st["ranks"]["best_recovery"] == 1,
+		"rivalry: 40 cuts, a 1:58 flight and an 8 s recovery top the board: %s, '%s'" % [st["rank"], st["title"]])
+	var rec_order := RivalryBoard.ranked(rows, "best_recovery")
+	var last: Dictionary = rec_order[rec_order.size() - 1]
+	_check(not RivalryBoard.ranked(rows, "best_recovery")[0]["ai"] and (last["best_recovery"] < 0.0 or rec_order.all(
+		func(r: Dictionary) -> bool: return r["best_recovery"] > 0.0)),
+		"rivalry: the best recovery is the shortest; areas with none come last")
+	c.set_area(1, "Mango Grove")
+	c.add_match(1, 2, false, 30.0, 6.0)
+	rows = c.rows(0.5)
+	var shared := rows.filter(func(r: Dictionary) -> bool: return not r["ai"])
+	_check(shared.size() == 1 and shared[0]["slots"] == [0, 1] and shared[0]["cuts"] == 42 and is_equal_approx(shared[0]["best_recovery"], 6.0)
+		and rows.size() == s.areas.size(),
+		"rivalry: two players in one area count together (42 cuts, best recovery 6.0 s)")
+	_check(RivalryBoard.value_text("longest_flight", 118.0) == "1:58" and RivalryBoard.value_text("best_recovery", 9.44) == "9.4 s"
+		and RivalryBoard.value_text("best_recovery", -1.0) == "-" and RivalryBoard.value_text("cuts", 7.0) == "7",
+		"rivalry: values read 1:58, 9.4 s, - and 7")
+
+	# Saved with its week start.
+	var cfg := ConfigFile.new()
+	c.save_to(cfg, "rivalry")
+	var d := RivalryBoard.new()
+	d.load_from(cfg, "rivalry")
+	_check(d.week_start == "2026-12-21" and d.areas == c.areas and d.mine[0]["cuts"] == 40 and d.mine[1]["matches"] == 1,
+		"rivalry: saved and loaded with its week start (%s)" % d.week_start)
+
+	# Through the Profile and the PC's date (--date / Festivals.pretend).
+	Profile.record_in_memory = true
+	Profile.rivalry = RivalryBoard.new()
+	Festivals.pretend("2026-12-27")
+	var pb := Profile.rivalry_board()
+	_check(pb.week_start == "2026-12-21", "rivalry: on Sunday 27 December the board is the week of the 21st")
+	Profile.record_rivalry(0, 2, true, 64.0, 10.5)
+	Festivals.pretend("2026-12-28")
+	pb = Profile.rivalry_board()
+	_check(pb.week_start == "2026-12-28" and pb.mine[0]["matches"] == 0 and not pb.last_week[0].is_empty(),
+		"rivalry: the PC's date reaching Monday resets it (Profile.rivalry_board)")
+
+	# A finished match goes on the board from the result screen (the AI flying the player's kite).
+	Game.autopilot = true
+	var m := await _new_match("field", Game.Prep.NONE)
+	await _wait_for(func() -> bool: return m.phase == Match.Phase.PLAYING, 60.0)
+	await _frames(300)
+	m._finish()
+	await _frames(2)
+	Game.autopilot = false
+	var mine := Profile.rivalry.mine[0]
+	_check(mine["matches"] == 1 and float(mine["longest_flight"]) > 3.0 and float(mine["longest_flight"]) <= m.player_air_time + 0.01,
+		"rivalry: the result screen records the match: longest flight %.1f s (air time %.1f s)" % [
+			float(mine["longest_flight"]), m.player_air_time])
+	m.queue_free()
+	await _frames(2)
+
+	# The screen.
+	var screen := (load("res://src/ui/rivalry_screen.tscn") as PackedScene).instantiate() as RivalryScreen
+	add_child(screen)
+	await get_tree().process_frame
+	var cuts_list: VBoxContainer = screen._lists["cuts"]
+	var ai_tags := 0
+	var you := 0
+	for i in range(1, cuts_list.get_child_count()):
+		var row := cuts_list.get_child(i)
+		ai_tags += 1 if row.get_meta("ai") else 0
+		you += 0 if row.get_meta("ai") else 1
+	_check(cuts_list.get_child_count() - 1 == s.areas.size() and ai_tags == s.areas.size() - 1 and you == 1,
+		"rivalry: the board lists %d areas, %d of them labelled AI" % [cuts_list.get_child_count() - 1, ai_tags])
+	var before := Profile.rivalry.area_of(0)
+	screen.step_area(0, 1)
+	await get_tree().process_frame
+	var area_label := screen._area_box.get_node("AreaName") as Label
+	_check(Profile.rivalry.area_of(0) != before and area_label.text == Profile.rivalry.area_of(0).to_upper(),
+		"rivalry: the picker moves Player 1 from %s to %s" % [before, Profile.rivalry.area_of(0)])
+	_check(String(screen.get_node("%Week").text).begins_with("Week of Monday 28 December"),
+		"rivalry: '%s'" % screen.get_node("%Week").text)
+	var rank_text := ""
+	var title_text := ""
+	for n in screen._area_box.find_children("*", "Label", true, false):
+		if n.name == "Rank":
+			rank_text = (n as Label).text
+		elif n.name == "Title":
+			title_text = (n as Label).text
+	var st0 := Profile.rivalry.standing(0, Profile.rivalry_progress())
+	_check(rank_text == "#%d" % st0["rank"] and title_text == String(st0["title"]).to_upper() and title_text != "",
+		"rivalry: the Your area card: %s, %s" % [rank_text, title_text])
+	screen.queue_free()
+	Profile.record_in_memory = false
+	Festivals.pretend("")
 	await get_tree().process_frame

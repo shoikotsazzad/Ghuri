@@ -489,6 +489,21 @@ func _panels(t: Theme) -> void:
 	mark.border_width_left = 3
 	tile.layers.append(mark)
 	t.set_stylebox(&"panel", &"TilePanel", tile)
+	# Rivalry board rows: plain, and the player's own with a teal mark down the left edge.
+	t.set_type_variation(&"BoardRowPanel", &"PanelContainer")
+	var row_plain := StyleBoxEmpty.new()
+	row_plain.content_margin_left = 10
+	row_plain.content_margin_right = 8
+	row_plain.content_margin_top = 2
+	row_plain.content_margin_bottom = 2
+	t.set_stylebox(&"panel", &"BoardRowPanel", row_plain)
+	t.set_type_variation(&"BoardRowMinePanel", &"PanelContainer")
+	var row_mine := _box(Color(SLATE_HOVER, 0.85), 6, Color(TEAL, 0.5), 1, 0.0, 1, 0.0, 0,
+		Vector4(10, 2, 8, 2), 0.06)
+	var row_mark := _line(Color(TEAL, 0.95), 0, 6)
+	row_mark.border_width_left = 4
+	row_mine.layers.append(row_mark)
+	t.set_stylebox(&"panel", &"BoardRowMinePanel", row_mine)
 	# Small badges (lock, "in use", tier).
 	t.set_type_variation(&"BadgePanel", &"PanelContainer")
 	t.set_stylebox(&"panel", &"BadgePanel", _box(Color(SLATE_DARK, 0.94), 8, Color(ACCENT, 0.8), 1, 0.0, 1, 0.4, 6,

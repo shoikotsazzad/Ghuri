@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RivalrySettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/tuning/rivalry_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+areas = Array[String](["Riverside", "Old Town", "Station Road", "Mill Colony", "Canal Side", "Market Lane", "Brick Kiln", "Mango Grove"])
+titles = Array[String](["Kings of the Sky", "Sharp Strings", "Rising Kites", "Steady Hands", "Rooftop Regulars", "Loose Lines", "Tangled Strings", "New on the Roofs"])
+default_areas = Vector2i(0, 1)
+ai_cuts = Vector2i(6, 34)
+ai_wins = Vector2i(2, 14)
+ai_longest_flight = Vector2(35, 110)
+ai_best_recovery = Vector2(9, 24)
+ai_recovery_chance = 0.8
+ai_monday_share = 0.2

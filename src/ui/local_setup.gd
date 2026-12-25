@@ -1,9 +1,9 @@
 class_name LocalSetup
 extends Control
 ## Local two-player setup: PLAYER 1 on the left and PLAYER 2 on the right each pick a kite and a
-## spool from their own unlocks, see their own keys, and say when they are ready. Each player
-## drives their own panel with their own keys (steer: change, reel: kite or spool, pull:
-## ready); the mouse works too. Buttons take no keyboard focus, so Space, Enter and the arrows
+## spool from their own unlocks and their area on the rivalry board, see their own keys, and say
+## when they are ready. Each player drives their own panel with their own keys (steer: change,
+## reel: kite, spool or area, pull: ready); the mouse works too. Buttons take no keyboard focus, so Space, Enter and the arrows
 ## (also the menu's accept and move keys) only reach their owner. When both players are ready
 ## the match starts with each player's gear check. Esc (or Start on a gamepad) goes back.
 ## Menu code only: it talks to Game (scene flow) and Profile (each player's choices).
@@ -12,7 +12,8 @@ extends Control
 @export var start_delay := 0.9
 
 const PREFIXES := ["p1_", "p2_"]
-const ROWS := ["kite", "spool"]
+const ROWS := ["kite", "spool", "area"]
+const RIVALRY: RivalrySettings = preload("res://tuning/rivalry.tres")
 const TIER_NAMES := ["Common", "Rare", "Epic", "Legendary"]
 ## Each player's control layout: [label, actions].
 const CONTROLS := [
@@ -20,8 +21,9 @@ const CONTROLS := [
 	["Helper", ["helper_launch"]], ["Ratchet", ["ratchet"]],
 ]
 
-## One entry per player: "kites" and "spools" (their unlocked items), "kite" and "spool"
-## (index of the chosen one), "row" (0 kite, 1 spool), "ready", and the widgets.
+## One entry per player: "kites", "spools" and "areas" (their unlocked items, the rivalry
+## board's areas), "kite", "spool" and "area" (index of the chosen one), "row" (0 kite,
+## 1 spool, 2 area), "ready", and the widgets.
 var _players: Array[Dictionary] = []
 var _status: Label
 ## Time (s, from the engine clock) at which the match starts; -1 while someone isn't ready.
@@ -34,8 +36,8 @@ var _arrow_icons: Array[Texture2D] = []
 func _ready() -> void:
 	_build()
 	for i in 2:
-		_show_item(i, "kite", false)
-		_show_item(i, "spool", false)
+		for id: String in ROWS:
+			_show_item(i, id, false)
 		_refresh(i)
 	_refresh_status()
 
@@ -64,7 +66,7 @@ func _build() -> void:
 	root.add_child(title)
 	var sub := Label.new()
 	sub.theme_type_variation = &"DimLabel"
-	sub.text = "%s  ·  pick your kites and spools, then check your gear at the spot" % Game.location_title()
+	sub.text = "%s  ·  pick your kites, spools and areas, then check your gear at the spot" % Game.location_title()
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(sub)
 	# The two panels, with VS between them.
@@ -117,10 +119,12 @@ func _new_player(i: int) -> Dictionary:
 	for s in Profile.SPOOLS.spools:
 		if s.is_unlocked(rec.xp):
 			spools.append(s)
+	var areas: Array = RIVALRY.areas.duplicate()
 	return {
-		"kites": kites, "spools": spools,
+		"kites": kites, "spools": spools, "areas": areas,
 		"kite": maxi(kites.find(rec.selected_kite()), 0),
 		"spool": maxi(spools.find(rec.selected_spool()), 0),
+		"area": maxi(areas.find(Profile.rivalry_board().area_of(i)), 0),
 		"row": 0, "ready": false,
 	}
 
@@ -204,7 +208,7 @@ func _build_panel(i: int) -> Control:
 	how.add_child(_key_cap(Hud._keys(prefix + "steer_right", 1)))
 	how.add_child(_caption("CHANGE   "))
 	how.add_child(_key_cap(Hud._keys(prefix + "reel", 1)))
-	how.add_child(_caption("KITE / SPOOL   "))
+	how.add_child(_caption("KITE / SPOOL / AREA   "))
 	how.add_child(_key_cap(Hud._keys(prefix + "pull", 1)))
 	how.add_child(_caption("READY"))
 	col.add_child(how)
@@ -226,7 +230,7 @@ func _build_row(i: int, row: int) -> Control:
 	var card := Button.new()
 	card.theme_type_variation = &"CardButton"
 	card.focus_mode = Control.FOCUS_NONE
-	card.custom_minimum_size = Vector2(0, 150 if row == 0 else 118)
+	card.custom_minimum_size = Vector2(0, [132, 104, 62][row])
 	card.pressed.connect(_select_row.bind(i, row))
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -242,18 +246,19 @@ func _build_row(i: int, row: int) -> Control:
 	if id == "kite":
 		var kp := KitePreview.new()
 		kp.second_colours = i == 1
-		kp.custom_minimum_size = Vector2(134, 134)
+		kp.custom_minimum_size = Vector2(118, 118)
 		kp.spin_speed_deg = 28.0
 		preview = kp
-	else:
+	elif id == "spool":
 		var sp := SpoolPreview.new()
-		sp.custom_minimum_size = Vector2(104, 104)
+		sp.custom_minimum_size = Vector2(90, 90)
 		sp.spin_speed_deg = 28.0
 		sp.thread_color = get_theme_color(&"player_one" if i == 0 else &"player_two", &"Team")
 		preview = sp
-	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	preview.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(preview)
+	if preview:
+		preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		preview.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(preview)
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -271,7 +276,8 @@ func _build_row(i: int, row: int) -> Control:
 	about.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(caption)
 	text.add_child(item_name)
-	text.add_child(about)
+	if id != "area":  # the area's line is its caption
+		text.add_child(about)
 	h.add_child(text)
 	var next := _arrow(1, _step.bind(i, id, 1))
 	h.add_child(next)
@@ -348,16 +354,19 @@ func _step(i: int, id: String, by: int) -> void:
 	var p := _players[i]
 	if bool(p["ready"]) or _leaving:
 		return
-	var items: Array = p["kites"] if id == "kite" else p["spools"]
+	var items: Array = p[id + "s"]
 	if items.size() < 2:
 		_nudge(p[id + "_card"])
 		return
 	p["row"] = ROWS.find(id)
 	p[id] = posmod(int(p[id]) + by, items.size())
-	if id == "kite":
-		Profile.select_kite(items[p[id]], i)
-	else:
-		Profile.select_spool(items[p[id]], i)
+	match id:
+		"kite":
+			Profile.select_kite(items[p[id]], i)
+		"spool":
+			Profile.select_spool(items[p[id]], i)
+		"area":
+			Profile.set_area(i, items[p[id]])
 	UiFx.tick()
 	_show_item(i, id, true)
 	_refresh(i)
@@ -389,14 +398,22 @@ func _toggle_ready(i: int) -> void:
 
 func _show_item(i: int, id: String, animate: bool) -> void:
 	var p := _players[i]
-	var items: Array = p["kites"] if id == "kite" else p["spools"]
+	var items: Array = p[id + "s"]
+	if id == "area":
+		var board := Profile.rivalry_board()
+		var st := board.standing(i, Profile.rivalry_progress())
+		(p["area_caption"] as Label).text = "AREA ON THE RIVALRY BOARD  ·  %s OF %d THIS WEEK" % [
+			RivalryScreen._ordinal(st["rank"]).to_upper(), st["of"]]
+		(p["area_name"] as Label).text = String(items[p["area"]])
+		return
 	var item: Resource = items[p[id]]
 	(p[id + "_caption"] as Label).text = "%s  ·  %d OF %d UNLOCKED" % [id.to_upper(), int(p[id]) + 1, items.size()]
 	(p[id + "_name"] as Label).text = item.display_name
 	(p[id + "_about"] as Label).text = "%s  ·  %s" % [TIER_NAMES[item.tier], _about(item, PREFIXES[i])]
 	if id == "kite":
 		var kp: KitePreview = p["kite_preview"]
-		kp.kite = item as KiteType
+		var rec := Profile.player(i)
+		kp.kite = PlayerRecord.WORKSHOP.apply(item as KiteType, rec.workshop, Profile.KITES, rec.xp)
 		if animate:
 			kp.pop()
 	else:
@@ -427,10 +444,11 @@ func _refresh(i: int) -> void:
 		var card: Button = p[id + "_card"]
 		card.theme_type_variation = &"CardButtonSelected" if row == int(p["row"]) and not ready else &"CardButton"
 		for arrow: Button in p[id + "_arrows"]:
-			var items: Array = p["kites"] if id == "kite" else p["spools"]
+			var items: Array = p[id + "s"]
 			arrow.disabled = ready or items.size() < 2
 	var go: Button = p["ready_button"]
-	go.text = "Ready!  (%s to change)" % Hud._keys(PREFIXES[i] + "pull", 1) if ready else "I'm ready"
+	# Capitals, as UiFx gives every button (it only does so once, when the button comes in).
+	go.text = ("Ready!  (%s to change)" % Hud._keys(PREFIXES[i] + "pull", 1) if ready else "I'm ready").to_upper()
 	(p["ready_tag"] as Control).visible = ready
 
 
@@ -468,8 +486,8 @@ func _nudge(c: Control) -> void:
 	tw.tween_property(c, "position:x", x, 0.05)
 
 
-## Player `i`'s chosen kite and spool (for tests).
+## Player `i`'s chosen kite, spool and area (for tests).
 func choice(i: int) -> Dictionary:
 	var p := _players[i]
-	return {"kite": p["kites"][p["kite"]], "spool": p["spools"][p["spool"]], "row": p["row"],
-		"ready": p["ready"]}
+	return {"kite": p["kites"][p["kite"]], "spool": p["spools"][p["spool"]], "area": p["areas"][p["area"]],
+		"row": p["row"], "ready": p["ready"]}

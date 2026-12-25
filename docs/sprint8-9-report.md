@@ -144,3 +144,31 @@ gear check with a Cane Bow, Green Corners paper and a bow chain lying on the roo
 - Player 2's build stays standard. The shop edits Player 1's, and the two-player setup has
   no workshop row yet.
 - Online matches fly the shop kites without builds (decision 28).
+
+## Part E: neighbourhood rivalry (done)
+
+The Rivalry Board (main menu) shows this week's four boards: most cuts, longest flight, most
+wins and best recovery. Eight areas compete: the players' own and AI neighbourhoods, each
+labelled AI. The "Your area" card shows the area's overall rank and title, its place on each
+board, and last week's place. Areas are picked on the board screen and in the two-player
+setup. Decisions 30-39; numbers in `tuning/rivalry.tres`.
+
+- **Storage:** this PC only, in the profile's `rivalry` section with the week's start date (a
+  Monday). It resets when the PC's date reaches the next Monday (`RivalryBoard.roll`).
+- **Online hook:** `RivalryLeaderboard.submit()` and `fetch()` (off), with the plan for Nakama
+  leaderboards in its notes.
+- **Tests:** the headless `rivalry` group (25 checks) covers:
+  - Monday from six dates, across a month end, a year end and 29 February;
+  - the reset on Monday 00:00, and not on Sunday night or again later that week;
+  - last week's place kept, and a skipped week leaving none;
+  - the AI areas the same all week, new the next, growing through it;
+  - every area once, two players in one area, the rankings and the save;
+  - the reset driven by the PC's date (`Festivals.pretend`);
+  - a finished match landing on the board from the result screen;
+  - the screen's AI labels, the area picker and the Your area card.
+
+### Screenshot
+
+`docs/screenshots/sprint9/rivalry_board.jpg`: the week of 21 December with three matches
+played. Riverside is 5th (Rooftop Regulars), first on best recovery with 9.4 s, and Player 2
+is in Station Road.

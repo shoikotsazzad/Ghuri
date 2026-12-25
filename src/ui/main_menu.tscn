@@ -22,6 +22,8 @@
 [ext_resource type="Script" path="res://src/ui/story/story_panel.gd" id="41_story"]
 [ext_resource type="Script" path="res://src/ui/festival_banner.gd" id="42_festival"]
 
+[ext_resource type="Texture2D" path="res://assets/ui/icons/trophy.png" id="90_trophy"]
+
 [node name="MainMenu" type="Control"]
 texture_filter = 4
 layout_mode = 3
@@ -101,8 +103,8 @@ layout_mode = 1
 offset_left = 80.0
 offset_top = 40.0
 offset_right = 680.0
-offset_bottom = 860.0
-theme_override_constants/separation = 12
+offset_bottom = 868.0
+theme_override_constants/separation = 8
 
 [node name="Logo" type="Control" parent="Menu"]
 layout_mode = 2
@@ -116,7 +118,7 @@ theme_type_variation = &"SubtitleLabel"
 text = "Kite fighting over Bangladesh"
 
 [node name="Spacer" type="Control" parent="Menu"]
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
 
 [node name="StartButton" type="Button" parent="Menu"]
@@ -131,7 +133,7 @@ alignment = 0
 
 [node name="StoryButton" type="Button" parent="Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(420, 60)
+custom_minimum_size = Vector2(420, 54)
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Story"
@@ -140,7 +142,7 @@ alignment = 0
 
 [node name="TwoPlayerButton" type="Button" parent="Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(420, 60)
+custom_minimum_size = Vector2(420, 54)
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Two Players"
@@ -149,16 +151,25 @@ alignment = 0
 
 [node name="ShopButton" type="Button" parent="Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(420, 60)
+custom_minimum_size = Vector2(420, 54)
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Kite Shop"
 icon = ExtResource("7_shop")
 alignment = 0
 
+[node name="RivalryButton" type="Button" parent="Menu"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 54)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Rivalry Board"
+icon = ExtResource("90_trophy")
+alignment = 0
+
 [node name="ProfileButton" type="Button" parent="Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(420, 60)
+custom_minimum_size = Vector2(420, 54)
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Profile"
@@ -167,7 +178,7 @@ alignment = 0
 
 [node name="SettingsButton" type="Button" parent="Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(420, 60)
+custom_minimum_size = Vector2(420, 54)
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Settings"
@@ -176,7 +187,7 @@ alignment = 0
 
 [node name="QuitButton" type="Button" parent="Menu"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(420, 60)
+custom_minimum_size = Vector2(420, 54)
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Quit"

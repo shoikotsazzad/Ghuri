@@ -25,6 +25,7 @@ func _ready() -> void:
 	%OnlineCard.pressed.connect(Game.open_online)
 	%FestivalBanner.pressed.connect(Game.open_kite_select.bind(false, true))
 	%ShopButton.pressed.connect(Game.open_kite_select.bind(false))
+	%RivalryButton.pressed.connect(Game.open_rivalry)
 	%ProfileButton.pressed.connect(_open_profile)
 	%SettingsButton.pressed.connect(_open_settings)
 	%QuitButton.pressed.connect(get_tree().quit)

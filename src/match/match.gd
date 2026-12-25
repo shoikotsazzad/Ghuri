@@ -93,6 +93,10 @@ var weather: Weather
 var chases: Dictionary = {}
 ## Flyer -> recovery times this match (seconds from the cut to the kite back in hand).
 var recoveries: Dictionary = {}
+## Flyer -> the longest one kite of theirs stayed up in the fight, s (the rivalry board).
+var longest_flight: Dictionary = {}
+## Flyer -> how long their kite has been up without a break in the fight, s.
+var _flight_run: Dictionary = {}
 
 
 func _ready() -> void:
@@ -463,12 +467,21 @@ func _advance_phase(delta: float) -> void:
 				_set_phase(Phase.PLAYING)
 		Phase.PLAYING:
 			time_left = maxf(time_left - delta, 0.0)
-			if player.has_kite_in_air():
-				player_air_time += delta
-			if rival.has_kite_in_air():
-				rival_air_time += delta
+			_count_air(delta)
 			if time_left <= 0.0:
 				_finish()
+
+
+## Air time in the fight: each side's total, and their longest single flight.
+func _count_air(delta: float) -> void:
+	if player.has_kite_in_air():
+		player_air_time += delta
+	if rival.has_kite_in_air():
+		rival_air_time += delta
+	for f: Flyer in [player, rival]:
+		var run: float = _flight_run.get(f, 0.0) + delta if f.has_kite_in_air() else 0.0
+		_flight_run[f] = run
+		longest_flight[f] = maxf(longest_flight.get(f, 0.0), run)
 
 
 ## Seconds until this flyer gets a new kite, or -1 when it isn't waiting.
