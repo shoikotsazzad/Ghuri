@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode diffuse_lambert_wrap;
 
 #include "res://src/world/props/sway.gdshaderinc"
+#include "res://src/world/cloud_shadow.gdshaderinc"
 
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -18,10 +19,12 @@ uniform float node_spacing = 0.0;
 uniform float ao_floor : hint_range(0.0, 1.0) = 0.55;
 
 varying float v_ao;
+varying float v_cloud;
 
 void vertex() {
 	VERTEX += sway_offset(MODEL_MATRIX, VERTEX.y, TIME);
 	v_ao = COLOR.b;
+	v_cloud = cloud_light_vertex((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
 void fragment() {
@@ -38,7 +41,7 @@ void fragment() {
 		col *= mix(0.62, 1.0, ring);
 		col *= 0.92 + 0.12 * sin(UV.y * 3.1 + UV.x * 0.5);
 	}
-	ALBEDO = col * mix(ao_floor, 1.0, v_ao);
+	ALBEDO = col * mix(ao_floor, 1.0, v_ao) * v_cloud;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.2;
 }

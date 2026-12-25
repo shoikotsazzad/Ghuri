@@ -8,6 +8,9 @@ global uniform vec4 wind_sway;
 uniform float sway_amount = 0.25;
 // Height of the plant, m: sway grows with (height above the base / plant_height)^2.
 uniform float plant_height = 8.0;
+// Extra lean in a gust, m at the top (grass and bushes bend hard; trees hardly). The gust
+// runs across the ground in waves along the wind.
+uniform float gust_lean = 0.0;
 
 // Offset (model space) for a vertex at model-space height `y`.
 vec3 sway_offset(mat4 model, float y, float time) {
@@ -19,5 +22,7 @@ vec3 sway_offset(mat4 model, float y, float time) {
 	mat3 m = mat3(model);
 	// Inverse of a rotation with uniform scale: transpose divided by scale squared.
 	vec3 dir_model = transpose(m) * dir_world / max(dot(m[0], m[0]), 1e-4);
-	return dir_model * sway_amount * wind_sway.z * s * h * h;
+	float wave = 0.55 + 0.45 * sin(dot(origin.xz, wind_sway.xy) * 0.35 - time * 2.4);
+	float lean = sway_amount * wind_sway.z * s + gust_lean * wind_sway.w * wave;
+	return dir_model * lean * h * h;
 }

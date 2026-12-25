@@ -448,6 +448,73 @@ def signal(g):
         g.rect(x0, 0.72 - i * 0.18, x0 + 0.15, 0.9, 0.03)
 
 
+def sun(g):
+    # Clear weather: a disc with eight rays.
+    g.circle(0.5, 0.5, 0.2)
+    for i in range(8):
+        a = math.radians(i * 45.0)
+        g.line([(0.5 + math.cos(a) * 0.3, 0.5 + math.sin(a) * 0.3),
+                (0.5 + math.cos(a) * 0.42, 0.5 + math.sin(a) * 0.42)], 0.08)
+
+
+def cloud(g):
+    # Cloudy weather: three puffs on a flat base.
+    g.circle(0.34, 0.58, 0.17)
+    g.circle(0.55, 0.45, 0.22)
+    g.circle(0.74, 0.6, 0.15)
+    g.rect(0.17, 0.58, 0.89, 0.75, 0.08)
+
+
+def gust(g):
+    # A strong gust: two swept lines that curl, and a third bent hard.
+    g.line(bez((0.06, 0.34), (0.5, 0.34), (0.7, 0.24)), 0.09)
+    g.arc(0.72, 0.14, 0.1, -210, 100, 0.09)
+    g.line(bez((0.06, 0.56), (0.6, 0.56), (0.9, 0.46)), 0.1)
+    g.line(bez((0.16, 0.78), (0.5, 0.78), (0.66, 0.7)), 0.08)
+
+
+def bike(g):
+    # A roadster bicycle: two wheels, the frame, the handlebar and the saddle.
+    for x in (0.24, 0.76):
+        g.ring(x, 0.66, 0.17, 0.065)
+    g.line([(0.24, 0.66), (0.44, 0.4), (0.68, 0.4), (0.76, 0.66)], 0.06)
+    g.line([(0.44, 0.4), (0.52, 0.66), (0.68, 0.4)], 0.06)
+    g.line([(0.4, 0.3), (0.5, 0.3)], 0.08)
+    g.line([(0.68, 0.4), (0.64, 0.24), (0.74, 0.22)], 0.06)
+
+
+def run(g):
+    # Someone running: a head and a leaning body with arms and legs mid-stride.
+    g.circle(0.6, 0.16, 0.1)
+    g.line([(0.56, 0.3), (0.46, 0.56)], 0.11)
+    g.line([(0.56, 0.32), (0.76, 0.44), (0.86, 0.36)], 0.08)
+    g.line([(0.54, 0.32), (0.36, 0.38), (0.26, 0.5)], 0.08)
+    g.line([(0.46, 0.56), (0.64, 0.7), (0.6, 0.9)], 0.09)
+    g.line([(0.46, 0.56), (0.32, 0.74), (0.12, 0.76)], 0.09)
+
+
+def workshop(g):
+    # The workshop: a kite frame (spine and bow) with a knife across it.
+    g.line([(0.4, 0.08), (0.4, 0.92)], 0.07)
+    g.line(bez((0.08, 0.42), (0.4, 0.16), (0.72, 0.42)), 0.07)
+    g.line([(0.56, 0.9), (0.9, 0.56)], 0.13)
+    g.poly([(0.84, 0.62), (0.94, 0.52), (0.98, 0.3), (0.76, 0.6)])
+
+
+def banner(g):
+    # A hanging banner on a rod: the rivalry board.
+    g.line([(0.12, 0.14), (0.88, 0.14)], 0.08)
+    g.poly([(0.22, 0.14), (0.78, 0.14), (0.78, 0.88), (0.5, 0.72), (0.22, 0.88)])
+    g.star(0.5, 0.42, 0.15, 0.065, 5, on=False)
+
+
+def pin(g):
+    # A map pin: where the kite came down.
+    g.circle(0.5, 0.36, 0.26)
+    g.poly([(0.27, 0.46), (0.73, 0.46), (0.5, 0.94)])
+    g.circle(0.5, 0.36, 0.1, on=False)
+
+
 GLYPHS = {
     "play": play, "back": back, "home": home, "quit": quit_, "exit": exit_, "settings": settings,
     "profile": profile, "shop": shop, "restart": restart, "pause": pause, "trophy": trophy, "star": star,
@@ -457,6 +524,8 @@ GLYPHS = {
     "ratchet": ratchet, "tail": tail, "bridle": bridle, "line": line_, "clock": clock,
     "two_players": two_players, "rooftop": rooftop, "field": field, "xp": xp, "flame": flame, "eye": eye,
     "let_out": let_out, "reel_in": reel_in, "online": online, "add_friend": add_friend, "signal": signal,
+    "sun": sun, "cloud": cloud, "gust": gust, "bike": bike, "run": run, "workshop": workshop,
+    "banner": banner, "pin": pin,
 }
 
 

@@ -57,6 +57,9 @@ const ICONS := {
 	"clock": preload("res://assets/ui/icons/clock.png"),
 	"wind": preload("res://assets/ui/icons/wind.png"),
 	"signal": preload("res://assets/ui/icons/signal.png"),
+	"sun": preload("res://assets/ui/icons/sun.png"),
+	"cloud": preload("res://assets/ui/icons/cloud.png"),
+	"gust": preload("res://assets/ui/icons/gust.png"),
 }
 
 var game: Match
@@ -78,6 +81,17 @@ var _callout_on_top := false
 var _cards: Array[Dictionary] = []
 ## Online: the connection chip under the friend's card (round trip, or "connection lost").
 var _net_chip: StatusChip
+## The weather card in the wind panel: clear or cloudy icon and a small gust bar.
+var _weather_icon: TextureRect
+var _gust_bar: SegmentBar
+## The gust warning plate (slides in from the left under the wind card) and the light-wind
+## hint toast under it.
+var _gust_plate: PanelContainer
+var _gust_shown := false
+var _gust_slide := 0.0
+var _gust_tween: Tween
+var _light_toast: PanelContainer
+var _light_tween: Tween
 
 @onready var clock: Label = %Clock
 @onready var player_score: Label = %PlayerScore
@@ -146,6 +160,7 @@ func setup(m: Match) -> void:
 	banner_box.modulate.a = 0.0
 	status_toast.modulate.a = 0.0
 	hint_toast.modulate.a = 0.0
+	_build_weather()
 	if m.is_two_player():
 		_setup_two_players()
 	elif m.is_online():
@@ -871,7 +886,7 @@ func _update_wind(p: Flyer) -> void:
 	if w == null:
 		return
 	var cam := get_viewport().get_camera_3d()
-	var dir := w.mean_direction()
+	var dir := w.direction()  # the live heading: wander and drift included
 	if cam:
 		var fwd := -cam.global_basis.z
 		var right := cam.global_basis.x
@@ -880,6 +895,7 @@ func _update_wind(p: Flyer) -> void:
 		wind_arrow.screen_direction = Vector2(dir.dot(right.normalized()), -dir.dot(fwd.normalized()))
 	var speed := w.sample(p.hand_position() + Vector3.UP * 20.0).length()
 	wind_label.text = "%d m/s" % roundi(speed)
+	_update_weather()
 	var g := w.gust_factor()
 	wind_chip.icon = ICONS["wind"]
 	wind_chip.alert = false
@@ -895,6 +911,131 @@ func _update_wind(p: Flyer) -> void:
 	else:
 		wind_chip.text = "Steady"
 		wind_chip.kind = StatusChip.Kind.INFO
+
+
+## The weather card (an icon for clear or cloudy and a gust bar, in the wind panel), the gust
+## warning plate and the light-wind toast (both under the wind card, clear of the scoreboard
+## and the line cards).
+func _build_weather() -> void:
+	var weather := game.weather
+	var row := $Root/WindPanel/Row as HBoxContainer
+	var col := VBoxContainer.new()
+	col.name = "WeatherCol"
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override(&"separation", 6)
+	row.add_child(col)
+	_weather_icon = TextureRect.new()
+	_weather_icon.custom_minimum_size = Vector2(30, 30)
+	_weather_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_weather_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_weather_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_weather_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cloudy := weather != null and weather.state != null and weather.state.id == "cloudy"
+	_weather_icon.texture = ICONS["cloud" if cloudy else "sun"]
+	_weather_icon.tooltip_text = weather.state.display_name if weather and weather.state else "Clear"
+	col.add_child(_weather_icon)
+	_gust_bar = SegmentBar.new()
+	_gust_bar.custom_minimum_size = Vector2(46, 10)
+	_gust_bar.segments = 5
+	_gust_bar.gap = 2.0
+	_gust_bar.max_value = 1.0
+	_gust_bar.step = 0.0
+	_gust_bar.warn_at = 0.95
+	_gust_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(_gust_bar)
+
+	var root := $Root as Control
+	_gust_plate = _plate(&"DangerPlate", "gust", "GUSTY WIND", "Add or lengthen your tail.")
+	_gust_plate.name = "GustPlate"
+	root.add_child(_gust_plate)
+	_light_toast = _plate(&"ToastPanel", "wind", "", "Light wind. Remove tail or use a helper launch.")
+	_light_toast.name = "LightToast"
+	root.add_child(_light_toast)
+	if weather:
+		weather.light_hint.connect(_show_light_hint)
+
+
+## A plate with an icon, an optional title (PlateLabel) and a line of text (HudLabel), hidden.
+func _plate(style: StringName, icon_name: String, title: String, text: String) -> PanelContainer:
+	var plate := PanelContainer.new()
+	plate.theme_type_variation = style
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.visible = false
+	plate.modulate.a = 0.0
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override(&"separation", 10)
+	plate.add_child(row)
+	var icon := TextureRect.new()
+	icon.texture = ICONS[icon_name]
+	icon.custom_minimum_size = Vector2(28, 28) if title != "" else Vector2(18, 18)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if title == "":
+		icon.self_modulate = Color("5fd8c8")
+	row.add_child(icon)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override(&"separation", -2)
+	row.add_child(col)
+	if title != "":
+		var t := Label.new()
+		t.theme_type_variation = &"PlateLabel"
+		t.text = title
+		col.add_child(t)
+	var l := Label.new()
+	l.theme_type_variation = &"HudLabel"
+	l.text = text
+	col.add_child(l)
+	return plate
+
+
+## Each frame: the gust bar, and the gust plate in or out with the weather's warning.
+func _update_weather() -> void:
+	var weather := game.weather
+	var w := Wind.current
+	if _gust_bar and w and w.settings:
+		_gust_bar.value = w.gust_level()
+	var want := weather != null and weather.gusty and weather.warnings_active()
+	if want != _gust_shown:
+		_gust_shown = want
+		if _gust_tween:
+			_gust_tween.kill()
+		_gust_tween = create_tween().set_parallel()
+		var width := maxf(_gust_plate.get_combined_minimum_size().x, 200.0)
+		if want:
+			_gust_plate.visible = true
+			_gust_slide = -width - 40.0
+			_gust_tween.tween_property(self, "_gust_slide", 0.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			_gust_tween.tween_property(_gust_plate, "modulate:a", 1.0, 0.18)
+		else:
+			_gust_tween.tween_property(self, "_gust_slide", -width - 40.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+			_gust_tween.tween_property(_gust_plate, "modulate:a", 0.0, 0.24)
+			_gust_tween.chain().tween_callback(_gust_plate.hide)
+	# Under the wind card, the light toast under the plate when both are up.
+	var wind_panel := $Root/WindPanel as Control
+	var y := wind_panel.position.y + wind_panel.size.y + 12.0
+	_gust_plate.reset_size()
+	_gust_plate.position = Vector2(wind_panel.position.x + _gust_slide, y)
+	if _gust_plate.visible:
+		y += _gust_plate.size.y + 8.0
+	_light_toast.reset_size()
+	_light_toast.position = Vector2(wind_panel.position.x, y)
+
+
+## The light-wind hint: fades in, stays light_hint_seconds, fades out (the weather says when).
+func _show_light_hint() -> void:
+	if _light_tween:
+		_light_tween.kill()
+	_light_toast.visible = true
+	_light_tween = create_tween()
+	_light_tween.tween_property(_light_toast, "modulate:a", 1.0, toast_fade_seconds)
+	_light_tween.tween_interval(Weather.SETTINGS.light_hint_seconds)
+	_light_tween.tween_property(_light_toast, "modulate:a", 0.0, hint_fade_seconds)
+	_light_tween.tween_callback(_light_toast.hide)
 
 
 ## Readable names of an action's first bindings, from the Input Map.

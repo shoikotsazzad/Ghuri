@@ -7,6 +7,8 @@
 // almost no shine.
 shader_type spatial;
 
+#include "res://src/world/cloud_shadow.gdshaderinc"
+
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool use_texture = false;
 uniform vec4 albedo_color : source_color = vec4(1.0);
@@ -31,6 +33,12 @@ uniform float specular_amount : hint_range(0.0, 1.0) = 0.5;
 // Colour saturation of the albedo (1: as painted; skin uses a little less).
 uniform float saturation : hint_range(0.0, 1.5) = 1.0;
 
+varying float v_cloud;
+
+void vertex() {
+	v_cloud = cloud_light_vertex((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
+}
+
 void fragment() {
 	vec4 c = albedo_color;
 	if (use_texture) {
@@ -38,7 +46,8 @@ void fragment() {
 	}
 	c.rgb *= texture(fold_texture, UV2).rgb * fold_gain;
 	float luma = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
-	ALBEDO = mix(vec3(luma), c.rgb, saturation);
+	// Cloud shadows: half as dark as on the ground (people are lit round from the sky too).
+	ALBEDO = mix(vec3(luma), c.rgb, saturation) * mix(1.0, v_cloud, 0.6);
 	ROUGHNESS = 0.9;
 	SPECULAR = specular_amount;
 }

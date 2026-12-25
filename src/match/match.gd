@@ -84,6 +84,8 @@ var _clock := 0.0
 var _up_since: Dictionary = {}
 ## Game time the fight began (lines can't be cut before it).
 var _fight_start := 0.0
+## The weather and kite season (clear or cloudy; the HUD reads its warnings).
+var weather: Weather
 
 
 func _ready() -> void:
@@ -98,6 +100,9 @@ func _ready() -> void:
 	add_child(Ambience.new())
 	if location.wind_settings:
 		wind.apply_settings(location.wind_settings)
+	weather = Weather.new()
+	add_child(weather)
+	weather.setup(location, Game.selected_location, wind, Weather.pick(not uses_weather()), uses_weather())
 	_place_flyers()
 	for f: Flyer in [player, rival]:
 		f.face_downwind()
@@ -204,6 +209,13 @@ func set_menu_open(_open: bool) -> void:
 ## (online: your friend). Empty when nothing is waited for.
 func waiting_text() -> String:
 	return ""
+
+
+## Whether this match draws its weather and feels kite season's wind. The story and online
+## matches always fly in clear weather on the location's own wind (online, both PCs must share
+## one wind).
+func uses_weather() -> bool:
+	return not is_story() and not is_online()
 
 
 ## True for the story (StoryMatch): its director runs the steps, there is no clock and no

@@ -124,7 +124,7 @@ func gear_detail(_index: int, id: String, text: String) -> String:
 		return text
 	if tail == "":
 		return "Picked with Uncle, once you've read the wind"
-	return "Wind %.1f m/s: a %s tail, tied on" % [wind.settings.base_speed, tail]
+	return "Wind %.1f m/s: a %s tail, tied on" % [wind.base_speed(), tail]
 
 
 func menu_info() -> String:
@@ -194,7 +194,7 @@ func allow_start() -> void:
 
 ## The tail for today's wind, by the gear check's own advice (PrepSettings.tail_wind_steps).
 func right_tail() -> String:
-	var speed := wind.settings.base_speed
+	var speed := wind.base_speed()
 	var steps := prep_settings.tail_wind_steps if prep_settings else Vector2(3.5, 6.0)
 	return TAILS[0] if speed < steps.x else (TAILS[1] if speed < steps.y else TAILS[2])
 

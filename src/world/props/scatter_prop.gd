@@ -125,6 +125,7 @@ func _grass_material() -> Material:
 	m.set_shader_parameter("tint_gain", 1.5)
 	m.set_shader_parameter("plant_height", TUFT_HEIGHT)
 	m.set_shader_parameter("sway_amount", 0.08)
+	m.set_shader_parameter("gust_lean", 0.12)
 	m.set_shader_parameter("flutter", 0.02)
 	m.set_shader_parameter("ao_floor", 0.55)
 	m.set_shader_parameter("translucency", 0.2)

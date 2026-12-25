@@ -28,6 +28,9 @@ extends Node
 ##   --prep[=gear]              dev: start a match run straight from the scene with the walk to
 ##                              the spot and the gear check (=gear: the gear check only)
 ##   --dev-press=pull@12,p2_pull@12.5  dev: press (and let go of) input actions at these times
+##   --frame-stats=T0-T1        dev: vsync off, and print the frame times between T0 and T1 s
+##                              (mean, 95th and 99th percentile, worst)
+##   --weather=clear|cloudy     dev: this weather (otherwise drawn per match, tuning/weather.tres)
 ##                              (seconds since start), as real input events: drives menus and
 ##                              the gear check for screenshots and tests
 ##   --online-login=NAME        dev: log in at start as test account NAME (a device login; makes
@@ -80,6 +83,11 @@ var _clock := 0.0
 var _screenshot_times: Array[float] = []
 var _screenshot_dir := "user://screenshots"
 var _quit_at := -1.0
+var _stats_from := 0.0
+var _stats_to := -1.0
+var _last_frame_usec := 0
+var _frame_ms: PackedFloat32Array = []
+var _stats_sums: Array[float] = [0.0, 0.0, 0.0, 0.0]
 ## --dev-press: [{"t": seconds, "action": name}], soonest first.
 var _presses: Array[Dictionary] = []
 
@@ -142,6 +150,12 @@ func _parse_args() -> void:
 		_screenshot_dir = flags["screenshot-dir"]
 	if flags.has("quit-at"):
 		_quit_at = String(flags["quit-at"]).to_float()
+	if flags.has("frame-stats"):
+		var span := String(flags["frame-stats"]).split("-")
+		if span.size() == 2:
+			_stats_from = span[0].to_float()
+			_stats_to = span[1].to_float()
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	if flags.has("dev-press"):
 		for item in String(flags["dev-press"]).split(",", false):
 			var parts := item.split("@")
@@ -152,6 +166,8 @@ func _parse_args() -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	if _stats_to > 0.0:
+		_frame_stats()
 	if not _screenshot_times.is_empty() and _clock >= _screenshot_times[0]:
 		var t: float = _screenshot_times.pop_front()
 		_save_screenshot("shot_%05.1fs.png" % t)
@@ -160,6 +176,33 @@ func _process(delta: float) -> void:
 	if _quit_at > 0.0 and _clock >= _quit_at:
 		_quit_at = -1.0
 		get_tree().quit()
+
+
+## --frame-stats: real time between frames, collected between _stats_from and _stats_to.
+func _frame_stats() -> void:
+	var now := Time.get_ticks_usec()
+	if _clock >= _stats_from and _last_frame_usec > 0:
+		_frame_ms.append((now - _last_frame_usec) / 1000.0)
+		_stats_sums[0] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		_stats_sums[1] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		_stats_sums[2] += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		_stats_sums[3] += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
+	_last_frame_usec = now
+	if _clock >= _stats_to:
+		_stats_to = -1.0
+		_frame_ms.sort()
+		var n := _frame_ms.size()
+		if n == 0:
+			return
+		var total := 0.0
+		for ms in _frame_ms:
+			total += ms
+		print("[Game] frame stats %s (%s, %s): %d frames, mean %.2f ms (%.0f fps), p95 %.2f ms, p99 %.2f ms, worst %.2f ms" % [
+			flags.get("frame-stats", ""), selected_location, flags.get("weather", "drawn"), n, total / n, 1000.0 * n / total,
+			_frame_ms[int(n * 0.95)], _frame_ms[int(n * 0.99)], _frame_ms[n - 1]])
+		print("[Game]   per frame: process %.2f ms, physics %.2f ms (per step), %.0f draw calls, %.0f objects, window %s px (screen scale %.1f), 3D scale %.2f" % [
+			_stats_sums[0] / n, _stats_sums[1] / n, _stats_sums[2] / n, _stats_sums[3] / n, str(get_window().size),
+			DisplayServer.screen_get_scale(), get_viewport().scaling_3d_scale])
 
 
 ## The kite a player flies (index 0 = player 1, 1 = player 2): --kite (--kite2) overrides;

@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://src/world/props/scatter_prop.gd" id="9_scatter"]
 [ext_resource type="Script" path="res://src/characters/character_model.gd" id="10_character"]
 [ext_resource type="PackedScene" path="res://assets/characters/uncle.gltf" id="11_uncle"]
+[ext_resource type="Script" path="res://src/world/props/flag_prop.gd" id="flag_prop"]
 
 [node name="RooftopTown" type="Node3D" node_paths=PackedStringArray("player_spot", "rival_spot", "walk_path", "walk_door")]
 script = ExtResource("1_loc")
@@ -3424,3 +3425,46 @@ script = ExtResource("6_contact")
 size = Vector2(0.55, 0.55)
 circle = true
 spread = 0.55
+
+[node name="Flags" type="Node3D" parent="."]
+
+[node name="Flag1" type="Node3D" parent="Flags"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.7, 14.7, 2.7)
+script = ExtResource("flag_prop")
+pole_height = 2.4
+
+[node name="Flag2" type="Node3D" parent="Flags"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.8, 17.6, 0.2)
+script = ExtResource("flag_prop")
+pole_height = 2.2
+field_color = Color(0.74, 0.6, 0.36, 1)
+disc_radius = 0.0
+
+[node name="Flag3" type="Node3D" parent="Flags"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31.4, 15.0, -7.4)
+script = ExtResource("flag_prop")
+pole_height = 3.4
+
+[node name="Flag4" type="Node3D" parent="Flags"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 5.635, -20.5)
+script = ExtResource("flag_prop")
+pole_height = 2.8
+field_color = Color(0.45, 0.53, 0.6, 1)
+disc_radius = 0.0
+
+[node name="Flag5" type="Node3D" parent="Flags"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 8.654, -40.5)
+script = ExtResource("flag_prop")
+pole_height = 3.0
+
+[node name="Flag6" type="Node3D" parent="Flags"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17.0, 5.462, -23.0)
+script = ExtResource("flag_prop")
+pole_height = 2.6
+field_color = Color(0.6, 0.33, 0.28, 1)
+disc_radius = 0.0
+
+[node name="Flag7" type="Node3D" parent="Flags"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.5, 8.432, -58.0)
+script = ExtResource("flag_prop")
+pole_height = 3.2

@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://src/world/props/contact_shadow.gd" id="6_contact"]
 [ext_resource type="Resource" path="res://tuning/look_field.tres" id="7_look"]
 [ext_resource type="Script" path="res://src/world/props/scatter_prop.gd" id="9_scatter"]
+[ext_resource type="Script" path="res://src/world/props/flag_prop.gd" id="flag_prop"]
 
 [node name="FieldVillage" type="Node3D" node_paths=PackedStringArray("player_spot", "rival_spot", "walk_path")]
 script = ExtResource("1_loc")
@@ -2836,3 +2837,40 @@ scale_range = Vector2(0.6, 1.2)
 clumping = 0.7
 color = Color(0.45, 0.52, 0.26, 1)
 shape_seed = 13
+
+[node name="Flags" type="Node3D" parent="."]
+
+[node name="Flag1" type="Node3D" parent="Flags"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.0, 0.0, 30.6)
+script = ExtResource("flag_prop")
+pole_height = 6.0
+flag_length = 1.6
+flag_height = 0.96
+
+[node name="Flag2" type="Node3D" parent="Flags"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48.5, 0.0, -4.6)
+script = ExtResource("flag_prop")
+pole_height = 4.4
+field_color = Color(0.74, 0.6, 0.36, 1)
+disc_radius = 0.0
+
+[node name="Flag3" type="Node3D" parent="Flags"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.0, 0.0, -37.6)
+script = ExtResource("flag_prop")
+pole_height = 5.0
+flag_length = 1.3
+flag_height = 0.78
+
+[node name="Flag4" type="Node3D" parent="Flags"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.0, 0.0, -38.2)
+script = ExtResource("flag_prop")
+pole_height = 4.6
+field_color = Color(0.6, 0.33, 0.28, 1)
+disc_radius = 0.0
+
+[node name="Flag5" type="Node3D" parent="Flags"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -38.0, 0.0, 14.0)
+script = ExtResource("flag_prop")
+pole_height = 4.0
+field_color = Color(0.45, 0.53, 0.6, 1)
+disc_radius = 0.0

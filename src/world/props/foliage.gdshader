@@ -6,6 +6,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap;
 
 #include "res://src/world/props/sway.gdshaderinc"
+#include "res://src/world/cloud_shadow.gdshaderinc"
 
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_disable;
 // Palette colour the painted leaves are multiplied by.
@@ -26,12 +27,14 @@ uniform float saturation : hint_range(0.0, 2.0) = 0.8;
 uniform bool same_normal_both_sides = false;
 
 varying float v_ao;
+varying float v_cloud;
 
 void vertex() {
 	VERTEX += sway_offset(MODEL_MATRIX, VERTEX.y, TIME);
 	float f = sin(TIME * 6.0 + COLOR.g * 40.0 + MODEL_MATRIX[3].x) * flutter * wind_sway.z * COLOR.r;
 	VERTEX += NORMAL * f;
 	v_ao = COLOR.b;
+	v_cloud = cloud_light_vertex((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
 void fragment() {
@@ -40,7 +43,7 @@ void fragment() {
 	}
 	vec4 tex = texture(albedo_texture, UV);
 	vec3 col = tex.rgb * tint * tint_gain * mix(ao_floor, 1.0, v_ao);
-	ALBEDO = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, saturation);
+	ALBEDO = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, saturation) * v_cloud;
 	ALPHA = tex.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	ROUGHNESS = 0.92;

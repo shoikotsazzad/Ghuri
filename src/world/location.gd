@@ -20,6 +20,19 @@ extends Node3D
 ## None: the camera follows behind the player.
 @export var walk_camera: Marker3D
 
+@export_group("Drawing")
+## At run time, bake the blocks (all but walk_door) into a few meshes per material, for far
+## fewer draw calls (StaticMerge). Off: every block draws on its own.
+@export var merge_blocks := true
+
+
+func _ready() -> void:
+	if merge_blocks and not Engine.is_editor_hint():
+		var skip: Array[Node] = []
+		if walk_door:
+			skip.append(walk_door)
+		StaticMerge.merge(self, skip)
+
 
 ## The walk to player_spot in world space (empty when there is no walk path).
 func walk_points() -> PackedVector3Array:

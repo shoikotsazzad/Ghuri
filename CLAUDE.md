@@ -214,6 +214,14 @@ final art, music.
 - **D, audio (done; the levels wait for the owner's ears):** see Audio below.
 - No Bangla voice unless the owner says yes. No props, new kite models or online features.
 
+## Sprints 8 and 9
+
+- **Audit (done):** `docs/sprint8-9-audit.md`. Decisions: `docs/decisions.md`. Report (wind values,
+  frame times): `docs/sprint8-9-report.md`.
+- **B, wind and weather (done):** see Weather below.
+- Still to build: C chase, D workshop, E rivalry board, F UI push, G faces (queue in
+  `docs/progress.md`).
+
 ## Look (art direction)
 
 `docs/art-direction.md` sets the look: late afternoon, hazy, warm sun against cool shadows, and
@@ -271,6 +279,42 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   buried.
 - **Locations** are generated, with palette colours, by a script kept outside the repo. Edit the
   scenes directly in Godot.
+
+## Weather
+
+- **Wind** (`src/world/wind.gd`, `tuning/wind_*.tres`): base speed, gusts as smooth raised-cosine
+  bumps (`gust_strength`, `gust_frequency` a minute, `gust_duration`, timing and size from noise,
+  never a jump) on a slow swell (`gust_variation`, `gust_period`), and a heading that wanders and
+  drifts (`direction_drift_rate` deg/min up to `direction_drift_max`). The Weather sets
+  `speed_scale`, `gust_scale`, `frequency_scale`; use `base_speed()`, not `settings.base_speed`.
+  `gust_level()` (0-1) goes to the shaders as `wind_sway.w`.
+- **Weather** (`src/world/weather.gd`, added by the Match after the wind; `tuning/weather.tres`,
+  `WeatherSettings` with two `WeatherState`s):
+  - Clear or Cloudy per match (`cloudy_chance`; `--weather=clear|cloudy`). Cloudy: wind x1.2,
+    gusts x1.35 and more often, softer sun, blurrier shadows, more ambient and fog, more clouds.
+    `WeatherState.dress()` copies the location's look (the festival's in season) and changes it;
+    `Weather.base_look` is the look before.
+  - Kite season (a festival on, from the `Festivals` autoload): wind x1.15, gusts x1.15. Out of
+    season a few far kites (`SkyKites`, a FestivalSky); in season the festival's sky.
+  - `Match.uses_weather()`: false for the story and online (clear, the location's wind). Tests
+    get clear unless they set `Game.flags["weather"]`.
+  - Cloud shadows: `cloud_shadow.gdshaderinc` (globals `cloud_shadow`, `cloud_cover`), per pixel
+    on the ground and walls, per vertex on plants and people.
+  - Warnings (read by the HUD): `gusty` (gust factor >= `gusty_factor` or wind >= `strong_wind_speed`,
+    after `warn_after`, held `warn_hold`), `light` and the `light_hint` signal (once a match, again
+    after `light_repeat_after` s still light). Only in launch, countdown and the fight; never in
+    the story.
+- **HUD:** the wind arrow follows the live heading; the wind card has a weather icon and a gust
+  bar; "GUSTY WIND / Add or lengthen your tail." slides in from the left under the wind card
+  (DangerPlate); "Light wind. Remove tail or use a helper launch." is a toast under it.
+- **Visual wind:** trees, palms and bamboo lean into gusts (`gust_lean`, `sway.gdshaderinc`) and
+  have a far LOD mesh past `lod_distance`; grass bends in gusts; flags (`FlagProp`,
+  `flag.gdshader`: a cloth grid turned to the wind, drooping in light air, fluttering in gusts;
+  no shadow) on both locations under `Flags`.
+- **Draw calls:** `Location.merge_blocks` bakes the blocks (all but `walk_door`) into one mesh
+  per surface per 256 m chunk at run time (`StaticMerge`; colour and wall heights go in the
+  vertices, `surface.gdshader` `merged`). The sun uses 2 shadow cascades (`shadow_splits`).
+- **Frame time:** `--frame-stats=T0-T1` (vsync off; mean, p95, p99, worst, draw calls).
 
 ## Characters
 
@@ -885,7 +929,8 @@ python3 tools/blender/paint_outfits.py [faces]
 # sliders, music per screen, layers per place, a licence for every file).
 # The groups run in parallel (JOBS=n sets how many)
 tests/run_tests.sh
-tests/run_tests.sh cut     # one test
+tests/run_tests.sh cut     # one test (weather: wind numbers per state, gusts, drift, warnings, HUD,
+                           # a whole match in clear, cloudy and festival season)
 # One test with options (--verbose, --seed=N, --ai-debug):
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . res://tests/test_runner.tscn --fixed-fps 60 -- --test=ai --verbose
 ```

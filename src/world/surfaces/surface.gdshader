@@ -8,6 +8,8 @@
 // the block's size, so the size is read back from the model transform.
 shader_type spatial;
 
+#include "res://src/world/cloud_shadow.gdshaderinc"
+
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 // Tileable noise, a different pattern per channel (r large, g medium, b fine).
@@ -53,17 +55,32 @@ uniform float chip_width = 0.12;
 
 // Palette colour of the block (sRGB). Set by BlockProp.
 uniform vec3 tint : source_color = vec3(0.8);
+// Blocks baked into one mesh (StaticMerge): the tint comes from the vertex colour (rgb, the
+// same values `tint` gets) and the thin-wall flag from its alpha; UV2 holds the height above the block's base and below
+// its top.
+uniform bool merged = false;
 
 varying vec3 v_world;
 varying vec3 v_world_normal;
 varying vec3 v_local;
 varying vec3 v_size;
+varying vec4 v_tint;
+varying vec2 v_heights;
 
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
-	v_size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
-	v_local = VERTEX * v_size;
+	if (merged) {
+		v_tint = COLOR;
+		v_heights = UV2;
+		v_size = vec3(1.0);
+		v_local = vec3(0.0);
+	} else {
+		v_tint = vec4(tint, 0.0);
+		v_size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+		v_local = VERTEX * v_size;
+		v_heights = vec2(v_local.y + v_size.y * 0.5, v_size.y * 0.5 - v_local.y);
+	}
 }
 
 float luma(vec3 c) {
@@ -112,7 +129,7 @@ void fragment() {
 	vec3 variation = mix(vec3(luma(tex) / luma(mean)), tex / mean, hue_amount);
 	float far = smoothstep(detail_fade.x, detail_fade.y, length(VERTEX));
 	variation = mix(vec3(1.0), variation, detail * mix(1.0, detail_far, far));
-	vec3 base = tint;
+	vec3 base = v_tint.rgb;
 
 	vec2 ground_uv = v_world.xz;
 	if (patch_amount > 0.0) {
@@ -123,10 +140,10 @@ void fragment() {
 	float macro = texture(noise_texture, ground_uv / macro_metres + v_world.y * 0.01).r;
 	col *= 1.0 + (macro - 0.5) * 2.0 * macro_strength;
 
-	// Walls: v_local is centred on the block, so heights come from v_size.
+	// Walls: heights above the block's base and below its top.
 	float side = 1.0 - smoothstep(0.4, 0.7, abs(n.y));
-	float from_base = v_local.y + v_size.y * 0.5;
-	float from_top = v_size.y * 0.5 - v_local.y;
+	float from_base = v_heights.x;
+	float from_top = v_heights.y;
 	float along = abs(n.x) > abs(n.z) ? v_world.z : v_world.x;
 	if (grime_strength > 0.0) {
 		float g = 1.0 - smoothstep(0.0, grime_height, from_base);
@@ -139,7 +156,8 @@ void fragment() {
 		float lip = (1.0 - smoothstep(0.0, 0.1, from_top)) * 0.5;
 		col *= 1.0 - streak_strength * side * max(streak, lip);
 	}
-	if (chip_amount > 0.0 && min(v_size.x, v_size.z) < 0.6) {
+	bool thin = merged ? v_tint.a > 0.5 : min(v_size.x, v_size.z) < 0.6;
+	if (chip_amount > 0.0 && thin) {
 		// Irregular patches: noise picks where, a second noise varies how far down.
 		vec2 cuv = (side > 0.5 ? vec2(along, v_world.y) : v_world.xz + v_world.y) * 0.45;
 		float reach = chip_width * (0.4 + 1.2 * texture(noise_texture, cuv * 0.5).r);
@@ -150,7 +168,7 @@ void fragment() {
 		col = mix(col, chip_color * mix(1.0, luma(variation), 0.6), chip);
 	}
 
-	ALBEDO = col;
+	ALBEDO = col * cloud_light(v_world);
 	NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
 	ROUGHNESS = roughness;
 	SPECULAR = specular;

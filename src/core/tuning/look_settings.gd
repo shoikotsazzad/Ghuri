@@ -76,6 +76,9 @@ extends Resource
 @export_range(0.0, 6.0, 0.05) var shadow_blur := 2.5
 ## How far from the camera shadows are drawn, m.
 @export_range(10.0, 500.0, 1.0) var shadow_distance := 80.0
+## Shadow cascades: 2 or 4. Every shadow caster is drawn once per cascade, so 2 costs about half
+## the draw calls of 4; near shadows stay as sharp at the shadow_distance used here.
+@export_enum("2:2", "4:4") var shadow_splits := 2
 
 @export_group("Fill light")
 ## Cool fill light colour, from the side away from the sun.

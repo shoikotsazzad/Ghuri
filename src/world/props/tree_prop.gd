@@ -39,6 +39,17 @@ enum Kind { ROUND, PALM, BAMBOO }
 	set(value):
 		sway = value
 		_rebuild()
+## Beyond this distance from the camera the tree draws its far version: half the leaf cards
+## (each a little bigger), m. 0 = always the full tree.
+@export_range(0.0, 300.0, 1.0) var lod_distance := 45.0:
+	set(value):
+		lod_distance = value
+		_rebuild()
+## Extra lean in a gust, as a fraction of the height (bamboo bends far; a mango crown hardly).
+@export_range(0.0, 0.1, 0.001) var gust_lean := -1.0:
+	set(value):
+		gust_lean = value
+		_rebuild()
 ## Soft dark patch on the ground under the canopy (fake ambient occlusion).
 @export var contact_shadow := true:
 	set(value):
@@ -58,6 +69,9 @@ var _shapes: Array[CollisionShape3D] = []
 var _rng := RandomNumberGenerator.new()
 var _bark: SurfaceTool
 var _leaves: SurfaceTool
+## The far version's leaves: every other card, bigger, and every frond.
+var _far: SurfaceTool
+var _cards := 0
 
 
 func _ready() -> void:
@@ -87,6 +101,9 @@ func _rebuild() -> void:
 	_bark.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_leaves = SurfaceTool.new()
 	_leaves.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_far = SurfaceTool.new()
+	_far.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_cards = 0
 	var leaf_tex: Texture2D = LEAF_TEX
 	var bamboo := false
 	match kind:
@@ -101,13 +118,28 @@ func _rebuild() -> void:
 			bamboo = true
 	_add_collision()
 	_bark.generate_tangents()
+	var bark_material := _bark_material(bamboo)
+	var leaf_material := _leaf_material(leaf_tex)
+	var near := _mesh(_leaves, bark_material, leaf_material)
+	if lod_distance <= 0.0:
+		return
+	# Far away: half the leaf cards, and the switch has a margin so it doesn't flicker.
+	near.visibility_range_end = lod_distance
+	near.visibility_range_end_margin = 4.0
+	var far := _mesh(_far, bark_material, leaf_material)
+	far.visibility_range_begin = lod_distance
+	far.visibility_range_begin_margin = 4.0
+
+
+func _mesh(leaves: SurfaceTool, bark_material: Material, leaf_material: Material) -> MeshInstance3D:
 	var mesh := _bark.commit()
-	_leaves.commit(mesh)
-	mesh.surface_set_material(0, _bark_material(bamboo))
-	mesh.surface_set_material(1, _leaf_material(leaf_tex))
+	leaves.commit(mesh)
+	mesh.surface_set_material(0, bark_material)
+	mesh.surface_set_material(1, leaf_material)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	_parts.add_child(mi)
+	return mi
 
 
 # --- Shapes ---------------------------------------------------------------------
@@ -247,27 +279,35 @@ func _tube(pts: Array, radii: Array, sides: int) -> void:
 
 ## A square leaf card at `p` facing `n`, with normals bent out of the canopy.
 func _card(p: Vector3, n: Vector3, size: float, centre: Vector3, radius: float) -> void:
+	_cards += 1
+	var spin := _rng.randf() * TAU
+	var phase := _rng.randf()
+	_card_into(_leaves, p, n, size, spin, phase, centre, radius)
+	if _cards % 2 == 0:
+		_card_into(_far, p, n, size * 1.4, spin, phase, centre, radius)
+
+
+func _card_into(st: SurfaceTool, p: Vector3, n: Vector3, size: float, spin: float, phase: float,
+		centre: Vector3, radius: float) -> void:
 	var t := n.cross(Vector3.UP)
 	if t.length_squared() < 1e-4:
 		t = n.cross(Vector3.RIGHT)
 	t = t.normalized()
 	var b := n.cross(t).normalized()
-	var spin := _rng.randf() * TAU
 	var u := (t * cos(spin) + b * sin(spin)) * size * 0.5
 	var v := (b * cos(spin) - t * sin(spin)) * size * 0.5
 	var corners := [p - u - v, p + u - v, p + u + v, p - u + v]
 	var uvs := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
-	var phase := _rng.randf()
 	for idx: int in [0, 1, 2, 0, 2, 3]:
 		var c: Vector3 = corners[idx]
 		var outward := c - centre
 		var dist := outward.length() / maxf(radius, 0.01)
 		var normal := (outward.normalized() * 0.75 + n * 0.25).normalized()
 		var ao := clampf(0.25 + 0.75 * dist + 0.15 * (c.y - centre.y) / maxf(radius, 0.01), 0.15, 1.0)
-		_leaves.set_color(Color(1.0, phase, ao, 1.0))
-		_leaves.set_normal(normal)
-		_leaves.set_uv(uvs[idx])
-		_leaves.add_vertex(c)
+		st.set_color(Color(1.0, phase, ao, 1.0))
+		st.set_normal(normal)
+		st.set_uv(uvs[idx])
+		st.add_vertex(c)
 
 
 ## A palm frond from `crown` going out along `out`: a strip folded into a V along
@@ -302,10 +342,11 @@ func _frond(crown: Vector3, out: Vector3, length: float, rise: float) -> void:
 				var pos: Vector3 = vv[0]
 				var normal := ((pos - crown).normalized() * 0.5 + Vector3.UP * 0.6).normalized()
 				var ao := clampf(0.45 + 0.55 * (pos - crown).length() / length, 0.4, 1.0)
-				_leaves.set_color(Color(1.0, phase, ao, 1.0))
-				_leaves.set_normal(normal)
-				_leaves.set_uv(vv[1])
-				_leaves.add_vertex(pos)
+				for st: SurfaceTool in [_leaves, _far]:
+					st.set_color(Color(1.0, phase, ao, 1.0))
+					st.set_normal(normal)
+					st.set_uv(vv[1])
+					st.add_vertex(pos)
 
 
 # --- Collision (same shapes as the old placeholder trees) -----------------------
@@ -364,6 +405,7 @@ func _leaf_material(tex: Texture2D) -> ShaderMaterial:
 	m.set_shader_parameter("plant_height", height)
 	m.set_shader_parameter("sway_amount", height * sway)
 	m.set_shader_parameter("flutter", 0.06 if kind == Kind.ROUND else 0.1)
+	m.set_shader_parameter("gust_lean", height * _gust_lean())
 	m.set_shader_parameter("tint_gain", {Kind.ROUND: 1.45, Kind.PALM: 1.6, Kind.BAMBOO: 1.2}[kind])
 	return m
 
@@ -381,7 +423,16 @@ func _bark_material(bamboo: bool) -> ShaderMaterial:
 	m.set_shader_parameter("texture_scale", Vector2(1.5, 1.8) if kind == Kind.PALM else Vector2(1.2, 0.6))
 	m.set_shader_parameter("plant_height", height)
 	m.set_shader_parameter("sway_amount", height * sway)
+	m.set_shader_parameter("gust_lean", height * _gust_lean())
 	return m
+
+
+## The gust lean for this kind of plant, unless set: bamboo bends far, palms stream, a round
+## crown hardly moves.
+func _gust_lean() -> float:
+	if gust_lean >= 0.0:
+		return gust_lean
+	return {Kind.ROUND: 0.006, Kind.PALM: 0.014, Kind.BAMBOO: 0.03}[kind]
 
 
 func _random_unit() -> Vector3:

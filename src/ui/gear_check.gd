@@ -368,7 +368,7 @@ func _own_detail(p: Dictionary, id: String) -> String:
 
 
 func _wind_speed() -> float:
-	return Wind.current.settings.base_speed if Wind.current and Wind.current.settings else 0.0
+	return Wind.current.base_speed() if Wind.current and Wind.current.settings else 0.0
 
 
 func _wind_text() -> String:

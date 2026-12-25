@@ -100,6 +100,8 @@ func apply() -> void:
 	sun.light_energy = s.sun_energy
 	sun.shadow_blur = s.shadow_blur
 	sun.directional_shadow_max_distance = s.shadow_distance
+	sun.directional_shadow_mode = (DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if s.shadow_splits >= 4
+		else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
 
 	fill.basis = Basis.looking_at(-light_direction(down, s.fill_azimuth_deg, s.fill_elevation_deg), Vector3.UP)
 	fill.light_color = s.fill_color

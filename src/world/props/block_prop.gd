@@ -179,6 +179,19 @@ func _rebuild() -> void:
 	_update_contact()
 
 
+## The parts StaticMerge may bake into a merged mesh: "box" (the visible block) and "contact"
+## (its contact shadow), each only when shown.
+func merge_parts() -> Dictionary:
+	var out := {}
+	if not visible:
+		return out
+	if _mesh_instance and _mesh_instance.visible:
+		out["box"] = _mesh_instance
+	if _contact and _contact.visible:
+		out["contact"] = _contact
+	return out
+
+
 func _update_contact() -> void:
 	var wanted := contact_shadow and kind != Kind.SPHERE
 	if not wanted:

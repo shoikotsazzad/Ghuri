@@ -171,6 +171,16 @@ func _build() -> void:
 		knob.material_override = _toon(tip_color)
 		knob.transform = Transform3D(_along_x(), Vector3(x, 0.0, 0.0))
 		add_child(knob, false, Node.INTERNAL_MODE_FRONT)
+	_no_shadows(self)
+
+
+## The spool is small and held in the fist, whose shadow covers it: its parts cast none (each
+## shadow caster costs a draw call per shadow cascade).
+func _no_shadows(n: Node) -> void:
+	for c in n.get_children(true):
+		if c is GeometryInstance3D:
+			(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_no_shadows(c)
 
 
 ## A brass toothed wheel on the near disc (it turns with the drum) and a pawl on the handle

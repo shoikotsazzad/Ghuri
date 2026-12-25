@@ -452,7 +452,7 @@ func until(done: Callable, task_text := "") -> void:
 
 ## The numbers lines and tasks can name: {target_line}, {start_line}, {wind}, {tail}.
 func values() -> Dictionary:
-	var speed := story.wind.settings.base_speed if story.wind and story.wind.settings else 0.0
+	var speed := story.wind.base_speed() if story.wind and story.wind.settings else 0.0
 	return {
 		"target_line": str(roundi(settings.target_line)),
 		"start_line": str(roundi(story.player.line_settings.start_length)),

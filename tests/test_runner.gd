@@ -58,6 +58,8 @@ func _ready() -> void:
 			await test_festival()
 		"audio":
 			await test_audio()
+		"weather":
+			await test_weather()
 		_:
 			_fail("unknown test '%s'" % test_name)
 	_finish()
@@ -816,6 +818,7 @@ func test_launch() -> void:
 	var weak := WIND_FIELD.duplicate() as WindSettings
 	weak.base_speed = 1.8
 	weak.gust_strength = 0.0
+	weak.gust_variation = 0.0
 	await _new_world(weak)
 	_reset_watch()
 	f = _new_launch_flyer(Vector3.ZERO)
@@ -2734,10 +2737,10 @@ func test_festival() -> void:
 			var sky := m.location.get_node_or_null("FestivalSky") as FestivalSky
 			var e := Festivals.CALENDAR.find(c[1])
 			if e:
-				_check(air.settings == e.look_for(place) and sky != null and sky.kite_count == e.sky_kites_for(place),
+				_check(m.weather.base_look == e.look_for(place) and air.settings != null and sky != null and sky.kite_count == e.sky_kites_for(place),
 					"festival: %s on the %s: its own sky, %d far kites" % [e.display_name, place, sky.kite_count if sky else 0])
 			else:
-				_check(sky == null and air.settings.resource_path == "res://tuning/look_%s.tres" % place,
+				_check(sky == null and m.weather.base_look.resource_path == "res://tuning/look_%s.tres" % place,
 					"festival: no festival: the %s looks as usual" % place)
 			m.queue_free()
 			await _frames(2)
@@ -2822,3 +2825,300 @@ func test_audio() -> void:
 	for c: Array in [["rooftop", null, 3], ["rooftop", spring, 3], ["rooftop", winter, 4], ["field", null, 2], ["field", winter, 3]]:
 		var layers := Ambience.layers_for(c[0], c[1])
 		_check(layers.size() == c[2], "audio: %s, %s: %d layers" % [c[0], c[1].display_name if c[1] else "no festival", layers.size()])
+
+
+# ---------------------------------------------------------------- wind and weather
+
+const WEATHER := preload("res://tuning/weather.tres")
+
+## Wind statistics for one location, weather and season over `runs` two-minute stretches:
+## base speed, mean, gust peak and low (as factors), gusts a minute, the largest step of the
+## gust factor in one frame, and the share of time each warning is up.
+func _wind_stats(loc: String, st: WeatherState, season: bool, runs := 6) -> Dictionary:
+	var settings: WindSettings = load("res://tuning/wind_%s.tres" % loc)
+	var ws := WEATHER
+	var r := {"base": 0.0, "mean": 0.0, "peak": 1.0, "low": 9.0, "gusts": 0.0, "step": 0.0,
+		"gusty": 0.0, "light": 0.0, "hints": 0.0, "sd": 0.0}
+	var n := 0
+	var sum2 := 0.0
+	var dt := 1.0 / 60.0
+	for run in runs:
+		var w := Wind.new()
+		var s := settings.duplicate() as WindSettings
+		s.noise_seed = 1000 + run * 17
+		w.apply_settings(s)
+		w.speed_scale = st.wind_scale * (ws.season_wind_scale if season else ws.off_season_wind_scale)
+		w.gust_scale = st.gust_scale * (ws.season_gust_scale if season else 1.0)
+		w.frequency_scale = st.gust_frequency_scale * (ws.season_frequency_scale if season else 1.0)
+		r["base"] = w.base_speed()
+		var weather := Weather.new()
+		weather._wind = w
+		weather.state = st
+		var was_up := false
+		var prev := -1.0
+		var t := 0.0
+		while t < 120.0:
+			w.time = t
+			weather._physics_process(dt)
+			var g := w.gust_factor()
+			if prev >= 0.0:
+				r["step"] = maxf(r["step"], absf(g - prev))
+			prev = g
+			r["mean"] += w.base_speed() * g
+			sum2 += g * g
+			n += 1
+			r["peak"] = maxf(r["peak"], g)
+			r["low"] = minf(r["low"], g)
+			var up := w.gust_at(t) > 0.05 * s.gust_strength * w.gust_scale
+			if up and not was_up:
+				r["gusts"] += 1.0
+			was_up = up
+			if weather.gusty:
+				r["gusty"] += dt
+			if weather.light:
+				r["light"] += dt
+			t += dt
+		r["hints"] += weather.light_hints
+		weather.free()
+		w.free()
+	var total := 120.0 * runs
+	r["mean"] /= n
+	var mg: float = r["mean"] / r["base"]
+	r["sd"] = sqrt(maxf(sum2 / n - mg * mg, 0.0))
+	r["gusts"] /= total / 60.0
+	r["gusty"] *= 100.0 / total
+	r["light"] *= 100.0 / total
+	r["hints"] /= runs
+	r["expected_gusts"] = settings.gust_frequency * st.gust_frequency_scale * (ws.season_frequency_scale if season else 1.0)
+	return r
+
+
+## The wind's numbers in every weather and season, gusts that swell and fade (no jumps), the
+## direction's drift, the warnings' thresholds and hint rule, each state's look, a match in each
+## weather and in kite season, the HUD's weather card and warnings, and a whole match (gear
+## check to pack-up) in clear, cloudy and festival weather.
+func test_weather() -> void:
+	var ws := WEATHER
+	print("-- weather: wind per location, weather and season (6 x 2 minutes each)")
+	var stats := {}
+	for loc in ["rooftop", "field"]:
+		for st: WeatherState in [ws.clear, ws.cloudy]:
+			for season in [false, true]:
+				var r := _wind_stats(loc, st, season)
+				var key := "%s/%s/%s" % [loc, st.id, "season" if season else "off"]
+				stats[key] = r
+				print("  %-24s base %5.2f m/s  mean %5.2f  gust peak x%.2f (%.1f m/s)  low x%.2f  sd %.3f  gusts/min %.2f (set %.2f)  gusty %4.1f%%  light %4.1f%%  light hints/match %.1f" % [
+					key, r["base"], r["mean"], r["peak"], r["peak"] * r["base"], r["low"], r["sd"], r["gusts"], r["expected_gusts"],
+					r["gusty"], r["light"], r["hints"]])
+				_check(absf(r["gusts"] - r["expected_gusts"]) <= r["expected_gusts"] * 0.3,
+					"weather: %s: %.2f gusts a minute (set %.2f)" % [key, r["gusts"], r["expected_gusts"]])
+				# A full gust rises over half its duration; a jump would be a large step in one frame.
+				_check(r["step"] < 0.02, "weather: %s: gusts swell and fade, no jumps (largest step %.4f a frame)" % [key, r["step"]])
+	for loc in ["rooftop", "field"]:
+		var c: Dictionary = stats["%s/clear/off" % loc]
+		var k: Dictionary = stats["%s/cloudy/off" % loc]
+		var f: Dictionary = stats["%s/clear/season" % loc]
+		_check(is_equal_approx(k["base"], c["base"] * ws.cloudy.wind_scale) and k["sd"] > c["sd"] * 1.2,
+			"weather: %s: cloudy is %.0f%% stronger with more gust variation (sd %.3f vs %.3f)" % [loc,
+				100.0 * (k["base"] / c["base"] - 1.0), k["sd"], c["sd"]])
+		_check(f["base"] > c["base"] and f["peak"] > c["peak"],
+			"weather: %s: kite season blows harder than out of season (%.2f vs %.2f m/s)" % [loc, f["base"], c["base"]])
+		_check(c["gusty"] < 20.0 and k["gusty"] > c["gusty"],
+			"weather: %s: the gust warning is up %.0f%% of a clear match, more when cloudy (%.0f%%)" % [loc, c["gusty"], k["gusty"]])
+
+	# The direction drifts slowly (the drift rate), never past its limit, and the HUD's arrow follows it.
+	var dw := Wind.new()
+	dw.apply_settings(load("res://tuning/wind_field.tres"))
+	dw.time = 0.0
+	var d0 := dw.drift_deg()
+	dw.time = 60.0
+	var d1 := dw.drift_deg()
+	dw.time = 3600.0
+	var d2 := dw.drift_deg()
+	var rate := dw.settings.direction_drift_rate
+	_check(is_zero_approx(d0) and is_equal_approx(absf(d1), rate) and is_equal_approx(absf(d2), dw.settings.direction_drift_max),
+		"weather: the heading drifts %.1f deg a minute, up to %.0f deg" % [absf(d1), absf(d2)])
+	var max_turn := 0.0
+	var prev_dir := Vector3.ZERO
+	for i in 7200:
+		dw.time = i / 60.0
+		var dir := dw.direction()
+		if i > 0:
+			max_turn = maxf(max_turn, rad_to_deg(prev_dir.angle_to(dir)))
+		prev_dir = dir
+	_check(max_turn < 0.2, "weather: the heading turns smoothly (largest step %.3f deg a frame)" % max_turn)
+	dw.free()
+
+	# Thresholds: a held gust raises the gust warning after warn_after, and it goes warn_hold after.
+	var tw := Wind.new()
+	tw.apply_settings(load("res://tuning/wind_field.tres"))
+	var tws := tw.settings.duplicate() as WindSettings
+	tws.gust_strength = 0.0
+	tws.gust_variation = 0.0
+	tw.apply_settings(tws)
+	var weather := Weather.new()
+	weather._wind = tw
+	weather.state = ws.clear
+	var hints: Array[int] = [0]
+	weather.light_hint.connect(func() -> void: hints[0] += 1)
+	var step := func(seconds: float) -> void:
+		var t := 0.0
+		while t < seconds:
+			tw.time += 1.0 / 60.0
+			weather._physics_process(1.0 / 60.0)
+			t += 1.0 / 60.0
+	tw.gust_hold = 1.0
+	tw.gust_hold_value = 1.0
+	step.call(3.0)
+	_check(not weather.gusty and not weather.light, "weather: a steady %.0f m/s: no warning" % weather.wind_speed())
+	tw.gust_hold_value = ws.gusty_factor + 0.02
+	step.call(ws.warn_after * 0.5)
+	var early := weather.gusty
+	step.call(ws.warn_after)
+	_check(not early and weather.gusty, "weather: a gust past x%.2f raises the gust warning after %.1f s, not at once" % [ws.gusty_factor, ws.warn_after])
+	tw.gust_hold_value = 1.0
+	step.call(ws.warn_hold * 0.5)
+	var held := weather.gusty
+	step.call(ws.warn_hold)
+	_check(held and not weather.gusty, "weather: the warning stays %.1f s after the gust, then goes" % ws.warn_hold)
+	tw.gust_hold_value = (ws.strong_wind_speed + 0.3) / tw.base_speed()
+	step.call(1.5)
+	_check(weather.gusty, "weather: steady wind of %.1f m/s (over %.1f) also warns" % [weather.wind_speed(), ws.strong_wind_speed])
+	tw.gust_hold_value = 1.0
+	step.call(4.0)
+	# The light-wind hint: once, again only after light_repeat_after more seconds of light wind.
+	tw.gust_hold_value = (ws.light_wind_speed - 0.5) / tw.base_speed()
+	step.call(2.0)
+	_check(weather.light and hints[0] == 1, "weather: light wind (%.1f m/s) gives the hint once" % weather.wind_speed())
+	step.call(ws.light_repeat_after - 4.0)
+	_check(hints[0] == 1, "weather: no second hint within %.0f s of light wind" % ws.light_repeat_after)
+	step.call(4.0)
+	_check(hints[0] == 2, "weather: still light after %.0f s: the hint again" % ws.light_repeat_after)
+	tw.gust_hold_value = 1.0
+	step.call(4.0)
+	tw.gust_hold_value = (ws.light_wind_speed - 0.5) / tw.base_speed()
+	step.call(5.0)
+	_check(not weather.light or hints[0] == 2, "weather: a new light spell doesn't repeat the hint at once (%d hints)" % hints[0])
+	weather.free()
+	tw.free()
+
+	# Each state's look: cloudy is softer (less sun, softer shadows, more fog, more ambient).
+	var base: LookSettings = load("res://tuning/look_field.tres")
+	var clear := ws.clear.dress(base)
+	var cloudy := ws.cloudy.dress(base)
+	_check(cloudy.sun_energy < clear.sun_energy * 0.7 and cloudy.shadow_blur > clear.shadow_blur * 2.0
+		and cloudy.fog_end < clear.fog_end and cloudy.cloud_amount > clear.cloud_amount and cloudy.ambient_energy > clear.ambient_energy,
+		"weather: cloudy is softer: sun %.2f vs %.2f, shadow blur %.1f vs %.1f, fog to %.0f vs %.0f m, clouds %.2f vs %.2f" % [
+			cloudy.sun_energy, clear.sun_energy, cloudy.shadow_blur, clear.shadow_blur, cloudy.fog_end, clear.fog_end,
+			cloudy.cloud_amount, clear.cloud_amount])
+	_check(base.sun_energy == (load("res://tuning/look_field.tres") as LookSettings).sun_energy,
+		"weather: the location's own look file is never changed")
+
+	# A match in each weather, and in kite season.
+	for c: Array in [["clear", "", 1.0], ["cloudy", "", ws.cloudy.wind_scale], ["clear", "2026-12-20", ws.season_wind_scale]]:
+		Game.flags["weather"] = c[0]
+		Festivals.pretend(c[1])
+		var m: Match = await _new_match("field", Game.Prep.NONE)
+		var sky := m.location.get_node_or_null("SkyKites")
+		_check(m.weather.state.id == c[0] and is_equal_approx(m.wind.speed_scale, c[2])
+			and (sky != null) == (c[1] == ""),
+			"weather: a %s match%s: wind x%.2f, %s" % [c[0], " in kite season" if c[1] != "" else "", m.wind.speed_scale,
+				"a few far kites" if sky else "the festival's sky"])
+		m.queue_free()
+		await _frames(2)
+	Festivals.pretend("2026-12-20")
+	var story2: StoryMatch = await _new_story(1)
+	_check(story2.weather.state.id == "clear" and is_equal_approx(story2.wind.speed_scale, 1.0),
+		"weather: the story flies in clear weather on the rooftop's own wind, even in season")
+	_end_story(story2)
+	await _frames(2)
+	Festivals.pretend("")
+
+	# The HUD: the weather card, the gust plate clear of the scoreboard and the line card, and
+	# the light-wind toast.
+	Game.flags["weather"] = "cloudy"
+	var hm: Match = await _new_match("rooftop", Game.Prep.NONE)
+	Game.flags.erase("weather")
+	var hud := hm.get_node("HUD") as Hud
+	await _frames(5)
+	_check(hud._weather_icon.texture == Hud.ICONS["cloud"], "weather: the HUD's weather card shows a cloud on a cloudy day")
+	hm.wind.gust_hold = 1.0
+	hm.wind.gust_hold_value = ws.gusty_factor + 0.1
+	await _frames(90)
+	var gust_rect := Rect2(hud._gust_plate.position, hud._gust_plate.size)
+	var score_rect := (hud.top_panel as Control).get_global_rect()
+	var card_rect := (hud.get_node("Root/PlayerPanel") as Control).get_global_rect()
+	_check(hud._gust_plate.visible and hud._gust_plate.modulate.a > 0.9, "weather: in a gust the warning plate slides in")
+	_check(not gust_rect.intersects(score_rect) and not gust_rect.intersects(card_rect),
+		"weather: the gust plate (%s) covers neither the scoreboard nor the line card" % gust_rect)
+	_check((hud._gust_plate.get_child(0).get_child(1).get_child(1) as Label).text == "Add or lengthen your tail.",
+		"weather: it says 'Gusty wind. Add or lengthen your tail.'")
+	hm.wind.gust_hold_value = (ws.light_wind_speed - 0.8) / hm.wind.base_speed()
+	await _frames(int((ws.warn_hold + 1.5) * 60))
+	var light_rect := Rect2(hud._light_toast.position, hud._light_toast.size)
+	_check(hud._light_toast.visible and not hud._gust_plate.visible and hm.weather.light_hints == 1,
+		"weather: in light wind the gust plate goes and the light-wind toast shows")
+	_check(not light_rect.intersects(score_rect) and not light_rect.intersects(card_rect),
+		"weather: the light-wind toast covers neither the scoreboard nor the line card")
+	await _frames(int((ws.light_hint_seconds + 2.0) * 60))
+	_check(not hud._light_toast.visible, "weather: the light-wind toast fades after %.0f s" % ws.light_hint_seconds)
+	hm.queue_free()
+	await _frames(2)
+
+	# A whole match in each weather: the gear check, the launch, the fight, the result, the pack-up.
+	for c: Array in [["clear", ""], ["cloudy", ""], ["clear", "2026-12-20"]]:
+		await _weather_cycle(c[0], c[1])
+	Festivals.pretend("")
+
+
+## One whole match in `weather_id` (`date` pretends kite season): the five gear check ticks
+## and START, then the AI flies both kites through a short fight, the result and the pack-up.
+func _weather_cycle(weather_id: String, date: String) -> void:
+	var label := weather_id + (" (festival season)" if date != "" else "")
+	Game.flags["weather"] = weather_id
+	Game.flags["match-seconds"] = "40"
+	Festivals.pretend(date)
+	Game.autopilot = false
+	var m: Match = await _new_match("field", Game.Prep.GEAR)
+	Game.flags.erase("weather")
+	Game.flags.erase("match-seconds")
+	var w := m.wind
+	print("-- weather cycle: %s, base %.2f m/s, gusts x%.2f, %.2f gusts/min" % [label, w.base_speed(),
+		1.0 + w.settings.gust_strength * w.gust_scale, w.settings.gust_frequency * w.frequency_scale])
+	_check(m.phase == Match.Phase.PREP and m.prep == Match.Prep.GEAR, "weather cycle (%s): the gear check first" % label)
+	for i in 6:
+		Game.press_action("pull")
+		await _frames(10)
+	_check(m.phase == Match.Phase.LAUNCH and m.player.has_line(), "weather cycle (%s): five ticks and START: the launch" % label)
+	# From here the AI flies the player's kite too.
+	var input := m.player.get_node_or_null("PlayerInput")
+	if input:
+		input.queue_free()
+	m._add_ai(m.player, m.rival)
+	var dt := 1.0 / 60.0
+	var t := 0.0
+	var up := 0.0
+	var peak_gust := 1.0
+	var limit := m.settings.duration + m.settings.countdown + m.settings.launch_time_limit + 10.0
+	var launch_took := -1.0
+	while m.phase != Match.Phase.FINISHED and t < limit:
+		await get_tree().physics_frame
+		t += dt
+		peak_gust = maxf(peak_gust, w.gust_factor())
+		if launch_took < 0.0 and m.phase != Match.Phase.LAUNCH:
+			launch_took = t
+		if m.phase == Match.Phase.PLAYING and m.player.has_kite_in_air():
+			up += dt
+	print("  launch %.1f s, fight over at %.1f s, %d-%d, player's kite up %.0f s of the fight, gust peak x%.2f" % [
+		launch_took, t, m.player_cuts, m.rival_cuts, up, peak_gust])
+	_check(launch_took > 0.0 and launch_took < m.settings.launch_time_limit,
+		"weather cycle (%s): both kites up in %.1f s" % [label, launch_took])
+	_check(m.phase == Match.Phase.FINISHED, "weather cycle (%s): the match finishes" % label)
+	var pack_t := 0.0
+	while not m.all_packed and pack_t < 120.0:
+		await get_tree().physics_frame
+		pack_t += dt
+	_check(m.all_packed, "weather cycle (%s): both kites land and pack away (%.0f s)" % [label, pack_t])
+	m.queue_free()
+	await _frames(2)
+
