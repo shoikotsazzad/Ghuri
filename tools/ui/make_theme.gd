@@ -800,6 +800,9 @@ func _widgets(t: Theme) -> void:
 	# ButtonFx: the hover sheen on every button.
 	t.set_color(&"sheen_color", &"ButtonFx", Color(1, 1, 1, 0.3))
 	t.set_color(&"card_sheen_color", &"ButtonFx", Color(1, 0.96, 0.88, 0.2))
+	# The brighter sweep when a button or card becomes the chosen one.
+	t.set_color(&"select_color", &"ButtonFx", Color(1, 1, 1, 0.55))
+	t.set_color(&"card_select_color", &"ButtonFx", Color(1, 0.97, 0.9, 0.5))
 	# TitleText: the layered logo.
 	t.set_color(&"fill_top", &"TitleText", Color("fff6e4"))
 	t.set_color(&"fill_bottom", &"TitleText", GOLD_LIGHT)

@@ -5,15 +5,22 @@ extends Control
 ## moves it:
 ## - on hover or focus the button lifts a little and a sheen sweeps across its face, clipped
 ##   to the face's own outline (slanted buttons, cut-corner cards);
-## - pressed, it squashes;
+## - pressed, it squashes, and springs back past its size on release;
+## - selected (a "...Selected" theme variation, or a toggle button turned on: a chosen card,
+##   a workshop choice, a tab), it pops and a brighter light sweeps across it, then crosses
+##   again slowly while it stays selected;
 ## - with a "shine_every" meta (seconds) on the button, the sheen also crosses by itself
 ##   now and then (unlocked kite cards).
 ## Sheen colours come from the theme (type ButtonFx).
 
-const LIFT := 1.035
-const CARD_LIFT := 1.018
-const SQUASH := 0.965
-const CARD_SQUASH := 0.985
+const LIFT := 1.045
+const CARD_LIFT := 1.022
+const SQUASH := 0.955
+const CARD_SQUASH := 0.98
+## The pop when a button becomes selected, and how often the light crosses a selected one, s.
+const SELECT_POP := 1.05
+const CARD_SELECT_POP := 1.03
+const SELECTED_SHINE := 4.5
 
 var _button: BaseButton
 var _card := false
@@ -26,6 +33,9 @@ var _focused := false
 var _down := false
 var _tween: Tween
 var _shape := PackedVector2Array()
+var _selected := false
+## The sweep running now is a selection's (the brighter colour).
+var _bright := false
 
 
 func _ready() -> void:
@@ -46,8 +56,22 @@ func _ready() -> void:
 	_button.button_up.connect(_set_down.bind(false))
 	_button.pressed.connect(UiFx.click)
 	_button.resized.connect(_on_resized)
+	_button.theme_changed.connect(_on_theme_changed)
+	_button.toggled.connect(func(_on: bool) -> void: _check_selected())
+	_selected = is_selected()
 	_on_resized()
-	set_process(_shine_every > 0.0)
+	set_process(_shine_every > 0.0 or _selected)
+
+
+## True while the button shows as the chosen one.
+func is_selected() -> bool:
+	return String(_button.theme_type_variation).ends_with("Selected") \
+		or (_button.toggle_mode and _button.button_pressed)
+
+
+## A selection's sweep is running (tests).
+func sweeping() -> bool:
+	return _sweep >= 0.0
 
 
 ## Change how often the sheen crosses by itself (0 = only on hover).
@@ -61,6 +85,32 @@ func _on_resized() -> void:
 	_button.pivot_offset = _button.size * 0.5
 	_shape = face_shape(_button)
 	queue_redraw()
+
+
+func _on_theme_changed() -> void:
+	_on_resized()  # a new variation can have another outline
+	_check_selected()
+
+
+func _check_selected() -> void:
+	var now := is_selected()
+	if now and not _selected and is_inside_tree() and is_visible_in_tree():
+		_select_pop()
+	_selected = now
+	if _selected:
+		set_process(true)
+
+
+## Just chosen: a pop and a bright sweep.
+func _select_pop() -> void:
+	_start_sweep(1.3, true)
+	_idle = SELECTED_SHINE
+	if _tween:
+		_tween.kill()
+	_tween = create_tween()
+	var pop := CARD_SELECT_POP if _card else SELECT_POP
+	_tween.tween_property(_button, "scale", Vector2(pop, pop), 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(_button, "scale", Vector2.ONE * _rest_scale(), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _set_hover(on: bool) -> void:
@@ -106,9 +156,10 @@ func _scale_to(s: float, seconds: float) -> void:
 	_tween.tween_property(_button, "scale", Vector2(s, s), seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func _start_sweep(speed: float) -> void:
+func _start_sweep(speed: float, bright := false) -> void:
 	_sweep = 0.0
 	_sweep_speed = speed
+	_bright = bright
 	set_process(true)
 
 
@@ -118,11 +169,11 @@ func _process(delta: float) -> void:
 		if _sweep > 1.0:
 			_sweep = -1.0
 		queue_redraw()
-	elif _shine_every > 0.0 and is_visible_in_tree():
+	elif (_shine_every > 0.0 or _selected) and is_visible_in_tree():
 		_idle -= delta
 		if _idle <= 0.0:
-			_idle = _shine_every
-			_start_sweep(0.75)
+			_idle = _shine_every if _shine_every > 0.0 else SELECTED_SHINE
+			_start_sweep(0.75, _selected)
 	else:
 		set_process(false)
 
@@ -136,7 +187,8 @@ func _draw() -> void:
 	var half := clampf(w * (0.09 if _card else 0.14), 16.0, 70.0)
 	var t := ease(_sweep, -1.8)  # in-out
 	var cx := lerpf(-half - h * slant, w + half, t)
-	var col := get_theme_color(&"card_sheen_color" if _card else &"sheen_color", &"ButtonFx")
+	var col := get_theme_color((&"card_select_color" if _card else &"select_color") if _bright
+		else (&"card_sheen_color" if _card else &"sheen_color"), &"ButtonFx")
 	for side in [-1.0, 1.0]:
 		var a := cx + (0.0 if side < 0.0 else half)
 		var b := cx - (half if side < 0.0 else 0.0)

@@ -59,6 +59,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _show_tab(tab: Tab) -> void:
+	if tab != _tab:
+		UiFx.settle_in(%Scroll.get_parent() as Control)
 	_tab = tab
 	var spools := tab == Tab.SPOOLS
 	%KitesTab.set_pressed_no_signal(tab == Tab.KITES)

@@ -3564,6 +3564,12 @@ func test_workshop() -> void:
 	_check(panel.visible and not (shop.get_node("%Scroll") as Control).visible and use.disabled and use.text == "BUILD SAVED",
 		"workshop: the tab shows the rows in place of the cards; nothing to save yet")
 	panel.choose("frame", "thin")
+	await get_tree().process_frame
+	var fx_thin := UiFx.fx_of(panel.button("frame", "thin"))
+	var fx_std := UiFx.fx_of(panel.button("frame", "standard"))
+	_check(fx_thin != null and fx_thin.is_selected() and fx_thin.sweeping() and not fx_std.is_selected()
+		and panel.button("frame", "thin").scale.x > 1.0,
+		"workshop (UI): the chosen frame pops and a light sweeps across it; the old one lets go")
 	panel.choose("tail", "bow_chain")
 	await get_tree().process_frame
 	var line: String = shop.effect_text()
@@ -3597,6 +3603,26 @@ func test_workshop() -> void:
 	await get_tree().process_frame
 	_check(not panel.visible and (shop.get_node("%Scroll") as Control).visible and not shop._effect.visible,
 		"workshop: the Kites tab hides it again")
+	var grid_col := shop.get_node("%Scroll").get_parent() as Control
+	_check(grid_col.modulate.a < 1.0, "workshop (UI): the new tab settles in (alpha %.2f)" % grid_col.modulate.a)
+	Profile.player(0).xp = 100000  # every kite open, so another card can be picked
+	shop._show_tab(shop.Tab.KITES)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var cards: Array[KiteCard] = shop._cards
+	var other: KiteCard = null
+	for c in cards:
+		if c.unlocked and c != shop._selected:
+			other = c
+	if other:
+		await get_tree().process_frame
+		shop._select(other, true)
+		await get_tree().process_frame
+		_check(UiFx.fx_of(other).sweeping() and UiFx.fx_of(other).is_selected(),
+			"workshop (UI): picking a kite card sweeps a light across it (%s)" % other.kite.display_name)
+	else:
+		_fail("workshop (UI): no second kite card to pick")
+	Profile.player(0).xp = 0
 	shop.queue_free()
 	Profile.set_workshop(WorkshopCatalog.STANDARD)
 	await get_tree().process_frame

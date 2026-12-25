@@ -24,7 +24,7 @@ decision 11).
   line (green and red arrows), "workshop" save key, docs/workshop-balance.md, no-dominant-build test
 - [x] E. Neighbourhood rivalry: weekly board (cuts, longest flight, wins, best recovery), areas at
   setup, Monday reset, week start stored, "Your area" card, Nakama leaderboard hook, tests
-- [ ] F. UI push: selection light sweep, workshop and chase screens in the theme, wipes
+- [x] F. UI push: selection light sweep, workshop and chase screens in the theme, wipes
 - [ ] G. Faces: oval heads, almond eyes with lids, soft iris and catchlight, lips, skin variation,
   hair clumps, thinner face outline; screenshots in the walk, gear check and pull
 - [ ] Sprint 8-9 finish: full suite passing (single and two-player), docs/sprint8-9-report.md

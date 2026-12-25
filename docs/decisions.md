@@ -186,3 +186,25 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     server-checked submit, for when the game is hosted.
 39. **The main menu** gets a Rivalry Board button (trophy icon) between Kite Shop and Profile.
     The menu's buttons are a little shorter so all eight fit.
+
+## Part F: UI push
+
+40. **A light sweep on selection.** Focus and hover already sweep a sheen across a button.
+    Now a button that becomes the chosen one pops (x1.05, cards x1.03) and a brighter light
+    sweeps across it: a kite or spool card, a workshop choice, a toggled tab. "Chosen" means a
+    `...Selected` theme variation or a toggle button turned on, so screens need no code. While
+    it stays chosen the light crosses again every 4.5 s, gently. The brighter colours are in the
+    theme (`ButtonFx`: `select_color`, `card_select_color`).
+41. **More energy, same look:** hover lifts a little more (x1.045, cards x1.022), a press
+    squashes a little more (x0.955, cards x0.98) and springs back past its size.
+42. **Changes inside a screen settle in** (`UiFx.settle_in`: a fade up from a touch smaller):
+    the kite shop's tabs, a new area on the rivalry board, and the chase's recovery prompt.
+    Changes between screens keep the diagonal slash wipe that every `Game` scene change already
+    uses, the new Rivalry Board included.
+43. **The new screens use the one theme:**
+    - The workshop has choice buttons (`ChoiceButton`, `ChoiceButtonSelected`,
+      `ChoiceButtonLocked`), the effect line's `BetterLabel` and `WorseLabel`, and
+      `EffectArrow` colours.
+    - The rivalry board has `BoardRowPanel` and `BoardRowMinePanel` rows, with the existing
+      badges for AI, YOU and P2.
+    - The chase prompt is a `CalloutPlate` with a `SegmentBar`.

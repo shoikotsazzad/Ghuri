@@ -225,7 +225,8 @@ final art, music.
 - **C, chase mode (done):** see Chase below.
 - **D, kite workshop (done):** see Kite workshop under Menus and progression.
 - **E, neighbourhood rivalry (done):** see Rivalry board under Menus and progression.
-- Still to build: F UI push, G faces (queue in `docs/progress.md`).
+- **F, UI push (done):** the selection sweep and settle-in (see UiFx under Menus and progression).
+- Still to build: G faces (queue in `docs/progress.md`).
 
 ## Look (art direction)
 
@@ -592,8 +593,12 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
   colours from the theme under their own type names.
 - **UiFx** (`src/ui/ui_fx.gd`, autoload): every Button gets a `ButtonFx` child (lift on hover,
   squash on press, a sheen sweep clipped to the button's slanted face), capital letters, its
-  framed icon and tick/click sounds, with no code in the screens. `UiFx.wipe(callable)` covers a
-  scene change with a diagonal slash (`wipe.gdshader`); `Game` uses it for every change.
+  framed icon and tick/click sounds, with no code in the screens. A button that becomes the
+  chosen one (a `...Selected` variation, or a toggle turned on) pops and a brighter light sweeps
+  across it, then again every few seconds while chosen. `UiFx.wipe(callable)` covers a scene
+  change with a diagonal slash (`wipe.gdshader`); `Game` uses it for every change.
+  `UiFx.settle_in(control)` fades new content in from a touch smaller (shop tabs, rivalry
+  areas, the chase prompt).
 
 ## Local two-player
 

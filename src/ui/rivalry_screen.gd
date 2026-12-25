@@ -240,6 +240,8 @@ func step_area(slot: int, dir: int) -> void:
 	var i := areas.find(_board.area_of(slot))
 	Profile.set_area(slot, areas[posmod(i + dir, areas.size())])
 	refresh()
+	UiFx.settle_in(%AreaPanel)
+	UiFx.settle_in(%Boards.get_parent() as Control)
 
 
 func _tag(text: String, style: StringName) -> Control:

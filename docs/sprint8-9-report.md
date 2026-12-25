@@ -172,3 +172,19 @@ setup. Decisions 30-39; numbers in `tuning/rivalry.tres`.
 `docs/screenshots/sprint9/rivalry_board.jpg`: the week of 21 December with three matches
 played. Riverside is 5th (Rooftop Regulars), first on best recovery with 9.4 s, and Player 2
 is in Station Road.
+
+## Part F: UI push (done)
+
+Decisions 40-43.
+
+- **Selection sweep:** a chosen card, workshop choice or tab pops, and a bright light crosses
+  it. It crosses again slowly while it stays chosen.
+- **More lift and squash:** buttons lift a little more on hover and squash a little more on a
+  press.
+- **Settle-in:** in-screen changes settle in (shop tabs, rivalry areas, the chase recovery
+  prompt). Screen changes keep the slash wipe.
+- **The theme:** the workshop and rivalry screens are built from theme variations only.
+- **Checks:** the `workshop` test now also checks three things:
+  - a chosen frame pops and sweeps, and the old one lets go;
+  - a new tab settles in;
+  - picking a kite card sweeps.

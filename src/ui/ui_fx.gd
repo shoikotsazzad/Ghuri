@@ -117,6 +117,23 @@ func is_wiping() -> bool:
 	return _busy
 
 
+## New content inside a screen (a tab, a picked area): it settles in, fading up from a touch
+## smaller, so a change on the same screen reads as one. Screen changes use wipe() instead.
+func settle_in(c: Control, seconds := 0.2) -> void:
+	if c == null or not c.is_inside_tree():
+		return
+	var tw: Tween = c.get_meta("_settle") if c.has_meta("_settle") else null
+	if tw and tw.is_valid():
+		tw.kill()
+	c.pivot_offset = c.size * 0.5
+	c.modulate.a = 0.0
+	c.scale = Vector2.ONE * 0.985
+	tw = c.create_tween().set_parallel()
+	tw.tween_property(c, "modulate:a", 1.0, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "scale", Vector2.ONE, seconds * 1.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	c.set_meta("_settle", tw)
+
+
 ## Cover the screen, run `change` (the scene change), then clear it. Headless (tests) or
 ## during another wipe, `change` runs at once.
 func wipe(change: Callable) -> void:

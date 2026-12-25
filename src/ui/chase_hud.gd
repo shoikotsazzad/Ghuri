@@ -59,12 +59,17 @@ func _process(_delta: float) -> void:
 		var chase := game.chase_of(f)
 		var prompt: PanelContainer = _prompts.get(f)
 		var recovering := chase != null and chase.stage == KiteChase.Stage.RECOVER
+		var fresh := false
 		if recovering and prompt == null:
 			prompt = _make_prompt(f)
+			fresh = true
 		if prompt:
+			var was := prompt.visible and not fresh
 			prompt.visible = recovering
 			if recovering:
 				_update_prompt(prompt, f, chase)
+				if not was:
+					UiFx.settle_in(prompt, 0.24)  # the prompt arrives with a little spring
 		if chase and cam and chase.stage != KiteChase.Stage.RECOVER and chase.stage != KiteChase.Stage.RETURN:
 			_marks.append(_mark(cam, f, chase))
 	queue_redraw()
