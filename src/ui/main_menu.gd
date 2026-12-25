@@ -85,12 +85,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _refresh() -> void:
 	var k := Profile.selected_kite()
-	%Preview.kite = k
+	var built := Profile.player(0).built_kite()  # with the workshop build on it
+	%Preview.kite = built
 	%KiteName.text = k.display_name
 	%StartKiteName.text = k.display_name
-	%SinglePreview.kite = k
-	%TwoPreviewOne.kite = k
-	%TwoPreviewTwo.kite = Profile.player(1).selected_kite()
+	%SinglePreview.kite = built
+	%TwoPreviewOne.kite = built
+	%TwoPreviewTwo.kite = Profile.player(1).built_kite()
 	%OnlinePreviewOne.kite = k
 	# A friend's kite: the next one in the shop, in its second colours.
 	var kites := Profile.KITES.regular()

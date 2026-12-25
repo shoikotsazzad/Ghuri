@@ -26,6 +26,9 @@ var top_color := Color(0.98, 0.80, 0.22)
 var tail_color := Color(0.16, 0.20, 0.28)
 var stick_color := Color(0.33, 0.22, 0.12)
 var outline_color := Color("3b3036")
+## The workshop's tail (WorkshopPart.Tail) and stick thickness (x the Classic's).
+var tail_style := 0
+var stick_width := 1.0
 
 ## Inputs from the flyer, written every physics frame.
 var steer_input := 0.0
@@ -98,7 +101,8 @@ func _ready() -> void:
 	box.size = Vector3(settings.width * 0.85, settings.height * 0.85, 0.05)
 	($Shape as CollisionShape3D).shape = box
 	($Visual as MeshInstance3D).mesh = KiteMesh.build(settings.width, settings.height,
-		body_color, top_color, tail_color, stick_color, outline_color, settings.outline_width)
+		body_color, top_color, tail_color, stick_color, outline_color, settings.outline_width,
+		tail_style, stick_width)
 
 
 func _process(_delta: float) -> void:

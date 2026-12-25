@@ -1,0 +1,88 @@
+[gd_resource type="Resource" script_class="WorkshopCatalog" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/core/tuning/workshop_catalog.gd" id="1_cat"]
+[ext_resource type="Script" path="res://src/core/tuning/workshop_part.gd" id="2_part"]
+
+[sub_resource type="Resource" id="frame_standard"]
+script = ExtResource("2_part")
+id = "standard"
+display_name = "Split Bamboo"
+description = "The Classic frame: a split bamboo spine and bow. No change."
+stick_color = Color(0.33, 0.22, 0.12, 1)
+stick_width = 1.0
+
+[sub_resource type="Resource" id="frame_thin"]
+script = ExtResource("2_part")
+id = "thin"
+display_name = "Thin Bamboo"
+description = "Shaved thin: lighter to climb and turn, but it leans on the line less in a duel."
+weight_pct = -8
+cut_pct = -8
+stick_color = Color(0.71, 0.55, 0.33, 1)
+stick_width = 0.7
+assembly = "thin bamboo spine and bow, paper tight"
+
+[sub_resource type="Resource" id="frame_double"]
+script = ExtResource("2_part")
+id = "double"
+display_name = "Double Spine"
+description = "Two spines glued together: it bites harder when the lines cross, but turns slower."
+wind_pct = -8
+cut_pct = 8
+stick_color = Color(0.2, 0.12, 0.07, 1)
+stick_width = 1.6
+assembly = "double spine tied in, paper tight"
+
+[sub_resource type="Resource" id="frame_cane"]
+script = ExtResource("2_part")
+id = "cane"
+display_name = "Cane Bow"
+description = "A springy cane bow: quicker in the wind and on your pulls, but heavier."
+weight_pct = 8
+wind_pct = 8
+stick_color = Color(0.55, 0.33, 0.14, 1)
+stick_width = 1.3
+assembly = "cane bow tied in, paper tight"
+
+[sub_resource type="Resource" id="frame_seasoned"]
+script = ExtResource("2_part")
+id = "seasoned"
+display_name = "Smoked Bamboo"
+description = "Smoke-dried bamboo: light, but stiff, so it answers the wind a little slower."
+weight_pct = -6
+wind_pct = -6
+stick_color = Color(0.13, 0.1, 0.08, 1)
+stick_width = 0.9
+assembly = "smoked bamboo frame, paper tight"
+
+[sub_resource type="Resource" id="tail_flap"]
+script = ExtResource("2_part")
+id = "flap"
+display_name = "Paper Flap"
+description = "The Classic's small paper flap. No change: the tail is matched to the wind."
+
+[sub_resource type="Resource" id="tail_ribbons"]
+script = ExtResource("2_part")
+id = "ribbons"
+display_name = "Ribbons"
+description = "Two streamers keep the nose steady: firmer in a duel, slower to turn."
+wind_pct = -6
+cut_pct = 6
+tail = 1
+tail_note = "Workshop ribbons: two streamers tied to the bottom corner"
+
+[sub_resource type="Resource" id="tail_bows"]
+script = ExtResource("2_part")
+id = "bow_chain"
+display_name = "Bow Chain"
+description = "A chain of paper bows catches every breath of wind, but adds weight."
+weight_pct = 6
+wind_pct = 6
+tail = 2
+tail_note = "Workshop bow chain: five paper bows on a string"
+
+[resource]
+script = ExtResource("1_cat")
+frames = Array[ExtResource("2_part")]([SubResource("frame_standard"), SubResource("frame_thin"), SubResource("frame_double"), SubResource("frame_cane"), SubResource("frame_seasoned")])
+tails = Array[ExtResource("2_part")]([SubResource("tail_flap"), SubResource("tail_ribbons"), SubResource("tail_bows")])
+card_stat_per_pct = 0.02

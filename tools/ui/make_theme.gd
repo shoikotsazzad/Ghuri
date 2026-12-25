@@ -48,6 +48,9 @@ const SHADOW := Color("060a12")
 ## Team colours (kites, score, health): player red, rival violet (docs/art-direction.md).
 const PLAYER := Color("d7263d")
 const RIVAL := Color("9063ce")
+## The kite workshop's effect line: better (green) and worse (red).
+const BETTER := Color("72cf6e")
+const WORSE := Color("ec5b4f")
 
 const PANEL_ALPHA := 0.85
 ## The forward lean of buttons, chips, plates and bars (StyleBoxFlat skew.x, about 18 degrees).
@@ -303,6 +306,9 @@ func _labels(t: Theme) -> void:
 	_label(t, "AccentLabel", roboto_bold, SIZE.small, ACCENT)
 	_label(t, "TealLabel", roboto_bold, SIZE.small, TEAL)
 	_label(t, "GoldLabel", roboto_bold, SIZE.small, GOLD_LIGHT)
+	# The workshop's effect line: a change for the better or the worse.
+	_label(t, "BetterLabel", roboto_bold, SIZE.small, BETTER)
+	_label(t, "WorseLabel", roboto_bold, SIZE.small, WORSE)
 	# Panel headings that sit on a darker strip (shop sections, gear check).
 	_label(t, "SectionLabel", caption_font, SIZE.caption, Color(CREAM, 0.8))
 
@@ -401,6 +407,35 @@ func _buttons(t: Theme) -> void:
 	var locked_hover := _box(Color(SLATE, 0.88), 16, Color(ACCENT, 0.6), 1, 0.4, 10, 0.2, 6, cm)
 	for st in [&"hover", &"pressed", &"hover_pressed"]:
 		t.set_stylebox(st, &"CardButtonLocked", locked_hover)
+	# Choice buttons: the kite workshop's options. Card buttons with room round the text, a
+	# smaller cut and a teal frame on the one chosen.
+	var om := Vector4(14, 8, 14, 8)
+	var choice_states := {
+		&"ChoiceButton": [_box(Color(SLATE_LIGHT, 0.92), 10, Color(CREAM, 0.14), 1, 0.3, 6, 0.3, 8, om, 0.06),
+			_box(Color(SLATE_HOVER, 0.95), 10, ACCENT, 2, 0.25, 6, 0.0, 0, om, 0.1),
+			_box(Color(SLATE_DARK, 0.95), 10, ACCENT, 2, 0.45, 8, 0.15, 4, om)],
+		&"ChoiceButtonSelected": [_box(Color(SLATE_HOVER, 0.97), 10, TEAL, 3, 0.25, 6, 0.0, 0, om, 0.1)],
+		&"ChoiceButtonLocked": [_box(Color(SLATE, 0.82), 10, Color(CREAM, 0.08), 1, 0.4, 8, 0.2, 6, om),
+			_box(Color(SLATE, 0.88), 10, Color(ACCENT, 0.6), 1, 0.4, 8, 0.2, 6, om)],
+	}
+	var choice_glow := (choice_states[&"ChoiceButtonSelected"][0] as LayeredStyleBox).layers[0] as StyleBoxFlat
+	choice_glow.shadow_color = Color(TEAL, 0.45)
+	choice_glow.shadow_size = 14
+	choice_glow.shadow_offset = Vector2.ZERO
+	for type: StringName in choice_states:
+		var boxes: Array = choice_states[type]
+		t.set_type_variation(type, &"Button")
+		t.set_stylebox(&"focus", type, _focus_ring(10, 4.0, false))
+		t.set_font(&"font", type, button_font)
+		t.set_font_size(&"font_size", type, SIZE.small)
+		var normal: StyleBox = boxes[0]
+		var hover: StyleBox = boxes[1] if boxes.size() > 1 else normal
+		var pressed: StyleBox = boxes[2] if boxes.size() > 2 else hover
+		t.set_stylebox(&"normal", type, normal)
+		t.set_stylebox(&"disabled", type, normal)
+		t.set_stylebox(&"hover", type, hover)
+		t.set_stylebox(&"pressed", type, pressed)
+		t.set_stylebox(&"hover_pressed", type, pressed)
 	# Quiet: small secondary actions (Back, Change kite, arrows). Bare until hovered, with a
 	# plain icon in the text colour.
 	t.set_type_variation(&"QuietButton", &"Button")
@@ -743,6 +778,10 @@ func _widgets(t: Theme) -> void:
 	t.set_color(&"rival", &"StatusChip", RIVAL)
 	t.set_font(&"font", &"StatusChip", caption_font)
 	t.set_font_size(&"font_size", &"StatusChip", SIZE.caption)
+	# EffectArrow: the workshop's up and down arrows (colour says better or worse).
+	t.set_color(&"better", &"EffectArrow", BETTER)
+	t.set_color(&"worse", &"EffectArrow", WORSE)
+	t.set_color(&"shadow", &"EffectArrow", Color(SHADOW, 0.5))
 	# ButtonFx: the hover sheen on every button.
 	t.set_color(&"sheen_color", &"ButtonFx", Color(1, 1, 1, 0.3))
 	t.set_color(&"card_sheen_color", &"ButtonFx", Color(1, 0.96, 0.88, 0.2))

@@ -207,14 +207,25 @@ func _frame_stats() -> void:
 
 ## The kite a player flies (index 0 = player 1, 1 = player 2): --kite (--kite2) overrides;
 ## autopilot runs (demos, tests) use the starter kite so they stay repeatable; otherwise the
-## kite chosen in that player's profile record.
-func player_kite(index := 0) -> KiteType:
+## kite chosen in that player's profile record, with their workshop build on it.
+## --workshop=frame,tail[,paper] (--workshop2) puts a build on it instead (dev shots, tests).
+## `with_build` false: the shop kite alone (online matches, see OnlineMatch._setup_gear).
+func player_kite(index := 0, with_build := true) -> KiteType:
 	var flag := "kite" if index == 0 else "kite2"
+	var build_flag := "workshop" if index == 0 else "workshop2"
+	var k: KiteType
 	if flags.has(flag):
-		return KITES.find(flags[flag])
-	if autopilot:
-		return KITES.starter()
-	return Profile.player(index).selected_kite()
+		k = KITES.find(flags[flag])
+	elif autopilot or flags.has(build_flag) or not with_build:
+		k = KITES.starter() if autopilot else Profile.player(index).selected_kite()
+	else:
+		return Profile.player(index).built_kite()
+	if flags.has(build_flag) and with_build:
+		var parts := String(flags[build_flag]).split(",")
+		var build := {"frame": parts[0], "tail": parts[1] if parts.size() > 1 else "",
+			"paper": parts[2] if parts.size() > 2 else ""}
+		return PlayerRecord.WORKSHOP.apply(k, build, KITES, 1 << 30)
+	return k
 
 
 ## The spool a player flies: --spool (--spool2) overrides; autopilot runs use the plain

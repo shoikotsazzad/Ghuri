@@ -123,6 +123,13 @@ func select_kite(k: KiteType, index := 0) -> bool:
 	return true
 
 
+## Keep a player's kite workshop build (on this PC only: the online account doesn't hold it).
+func set_workshop(build: Dictionary, index := 0) -> void:
+	player(index).set_workshop(build)
+	save_profile()
+	changed.emit()
+
+
 ## Choose a spool for a player. Locked spools can't be chosen.
 func select_spool(s: SpoolType, index := 0) -> bool:
 	var p := player(index)

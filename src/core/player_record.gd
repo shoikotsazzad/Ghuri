@@ -12,6 +12,7 @@ enum Outcome { WIN, DRAW, LOSS, NO_CONTEST }
 const PROGRESSION: ProgressionSettings = preload("res://tuning/progression.tres")
 const KITES: KiteCatalog = preload("res://tuning/kites.tres")
 const SPOOLS: SpoolCatalog = preload("res://tuning/spools.tres")
+const WORKSHOP: WorkshopCatalog = preload("res://tuning/workshop.tres")
 ## How many recent matches are kept for the profile chart.
 const HISTORY_SIZE := 10
 ## Badges for the profile. "icon" is a file in assets/ui/icons. The numbers in "about" come
@@ -49,6 +50,9 @@ var badges: Dictionary = {}
 var seen: Dictionary = {}
 ## Handling lost in this player's next match after a nosedive crash (fraction).
 var nosedive_penalty := 0.0
+## The kite workshop build ({"frame", "paper", "tail"}; see WorkshopCatalog), put on whichever
+## kite this player flies. Kept on this PC only, under the "workshop" key.
+var workshop: Dictionary = WorkshopCatalog.STANDARD.duplicate()
 
 
 func _init(player_label := "Player 1") -> void:
@@ -74,6 +78,17 @@ func level_progress() -> Vector2i:
 func selected_kite() -> KiteType:
 	var k := KITES.find(kite_id)
 	return k if k.is_unlocked(xp) else KITES.starter()
+
+
+## The kite this player flies: the chosen shop kite with their workshop build on it (the shop
+## kite itself when the build changes nothing).
+func built_kite() -> KiteType:
+	return WORKSHOP.apply(selected_kite(), workshop, KITES, xp)
+
+
+## Keeps a workshop build (anything unknown or locked goes back to standard).
+func set_workshop(build: Dictionary) -> void:
+	workshop = WORKSHOP.clean(build, KITES, xp)
 
 
 func selected_spool() -> SpoolType:
@@ -225,7 +240,8 @@ func add_totals(c: Dictionary) -> void:
 
 ## Takes over the progress kept on the online account (the server's profile/progress): XP,
 ## stats, recent matches, badges and the chosen kite and spool. What only matters on this PC
-## stays: which unlocks have been seen, and a nosedive penalty for the next match. (An empty
+## stays: which unlocks have been seen, a nosedive penalty for the next match and the workshop
+## build. (An empty
 ## list can arrive from the server as {}.)
 func apply_account(d: Dictionary) -> void:
 	xp = maxi(int(d.get("xp", 0)), 0)
@@ -269,6 +285,7 @@ func reset() -> void:
 	badges.clear()
 	seen.clear()
 	nosedive_penalty = 0.0
+	workshop = WorkshopCatalog.STANDARD.duplicate()
 	_mark_unlocked_seen()
 
 
@@ -287,6 +304,7 @@ func save_to(cfg: ConfigFile, section: String) -> void:
 	cfg.set_value(section, "badges", badges.keys())
 	cfg.set_value(section, "seen", seen.keys())
 	cfg.set_value(section, "nosedive_penalty", nosedive_penalty)
+	cfg.set_value(section, "workshop", workshop)
 
 
 func load_from(cfg: ConfigFile, section: String) -> void:
@@ -312,6 +330,10 @@ func load_from(cfg: ConfigFile, section: String) -> void:
 		seen[String(s)] = true
 	_mark_unlocked_seen(false)
 	nosedive_penalty = float(cfg.get_value(section, "nosedive_penalty", 0.0))
+	var w: Variant = cfg.get_value(section, "workshop", {})
+	workshop = w.duplicate() if w is Dictionary else WorkshopCatalog.STANDARD.duplicate()
+	for key in WorkshopCatalog.STANDARD:
+		workshop[key] = String(workshop.get(key, ""))
 
 
 ## Everything free from the start counts as seen (only real unlocks get a "NEW" tag). With

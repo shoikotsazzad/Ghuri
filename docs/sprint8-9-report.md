@@ -102,3 +102,45 @@ markers in their own colours and no wipes.
 `docs/screenshots/sprint9/`: `chase_marker_falling.jpg` (the marker on the falling kite),
 `chase_street_bike.jpg` (the street on the bike, marker ahead), `chase_bike_closeup.jpg`,
 `chase_recovery_prompt.jpg`, `chase_two_players.jpg`.
+
+## Part D: kite workshop (done)
+
+The Workshop tab in the Kite Shop builds the kite you fly: a frame (five builds of the Classic
+shape), a paper (the shop kites' colourways, each opening with its kite) and a tail (paper
+flap, ribbons, bow chain). Decisions 21-29; the full table and rules are in
+`docs/workshop-balance.md`; numbers in `tuning/workshop.tres`.
+
+### Balance table
+
+| Part | Weight | Wind response | Cut strength |
+|---|---|---|---|
+| Split Bamboo (standard frame) | 0 | 0 | 0 |
+| Thin Bamboo | -8% | 0 | -8% |
+| Double Spine | 0 | -8% | +8% |
+| Cane Bow | +8% | +8% | 0 |
+| Smoked Bamboo | -6% | -6% | 0 |
+| Paper Flap (standard tail) | 0 | 0 | 0 |
+| Ribbons | 0 | -6% | +6% |
+| Bow Chain | +6% | +6% | 0 |
+
+Every part's strength and weakness are the same size, so every build's gains and losses add up
+to zero. The headless `workshop` test (36 checks) goes through all 15 builds with each of the
+7 papers. It finds no build better than standard on all three values, and none better than
+another (225 pairs). The widest change is 14% (Double Spine with Ribbons for cut, Cane Bow with
+Bow Chain for weight and wind). It also checks the physics on the kite that flies (Cane Bow
+with Bow Chain: mass 0.250 to 0.285 kg, lift slope 3.20 to 3.65), the glass spool times a
++8% kite (x1.35), the save key, the tails' meshes, a match flying a build, and the shop's
+effect line with its green and red arrows.
+
+### Screenshots
+
+`docs/screenshots/sprint9/workshop_effect_preview.jpg` shows the Workshop tab with Double
+Spine, Four Colours paper and Ribbons. The effect line reads "Wind response -14%" with a red
+down arrow and "Cut strength +14%" with a green up arrow. `workshop_gear_check.jpg` shows the
+gear check with a Cane Bow, Green Corners paper and a bow chain lying on the roof.
+
+### Not done
+
+- Player 2's build stays standard. The shop edits Player 1's, and the two-player setup has
+  no workshop row yet.
+- Online matches fly the shop kites without builds (decision 28).

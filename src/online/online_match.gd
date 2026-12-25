@@ -160,14 +160,17 @@ func _place_flyers() -> void:
 
 
 ## Your kite and spool from your profile; the friend's from the lobby message (in the second
-## colourway when it's the same kite as yours).
+## colourway when it's the same kite as yours). Both fly the shop kites without workshop
+## builds: each PC wears the other's line with the puppet's sharpness, and the lobby carries
+## only the kite and spool ids. Hook for later: send the build in the join metadata (Online.
+## _join), keep it in the referee's lobby, and apply it to both kites here.
 func _setup_gear() -> void:
-	_apply_kite(player, Game.player_kite(0))
+	_apply_kite(player, Game.player_kite(0, false))
 	player.spool_type = Game.player_spool(0)
 	var k := Game.KITES.find(String(_friend.get("kite", "")))
 	if k == null:
 		k = Game.KITES.starter()
-	_apply_kite(rival, k, k == player_kite)
+	_apply_kite(rival, k, k.id == player_kite.id)
 	var sp := Profile.SPOOLS.find(String(_friend.get("spool", "")))
 	rival.spool_type = sp if sp else Profile.SPOOLS.starter()
 	rival.display_name = friend_name()

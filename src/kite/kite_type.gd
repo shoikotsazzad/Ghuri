@@ -55,6 +55,18 @@ extends Resource
 ## The festival going on now ("": none). Set by the Festivals autoload.
 static var open_festival := ""
 
+# Set by the kite workshop on the copy it makes (WorkshopCatalog.apply); a shop kite keeps
+# these defaults.
+## The workshop build on this kite ({} on a shop kite).
+var built := {}
+## Multiplies the line's manja sharpness (the build's cut strength).
+var cut_scale := 1.0
+## The tail drawn (WorkshopPart.Tail: flap, ribbons, bow chain).
+var tail_style := 0
+## Spine and bow colour, and thickness as a multiple of the Classic's.
+var stick_color := Color(0.33, 0.22, 0.12)
+var stick_width := 1.0
+
 
 func is_unlocked(total_xp: int) -> bool:
 	if festival != "":

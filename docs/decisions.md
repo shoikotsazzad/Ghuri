@@ -105,3 +105,44 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     and their status line.
 20. **A safety net.** A chase still going after 45 s ends as if the kite were picked up, so a
     bug can never leave a player without a kite for the rest of the match.
+
+## Part D: kite workshop
+
+21. **The workshop builds the kite you fly, not a separate kite.** One build per player (frame,
+    paper, tail) goes on whichever shop kite they choose, as percent changes of that kite's own
+    values: "the same baseline for every kite". A kite chosen in the Kites tab keeps its
+    unlock; the workshop never unlocks anything.
+22. **Better and worse.** Lighter, quicker in the wind and sharper in a duel count as better
+    (green); heavier, slower and blunter as worse (red). The card stats only said heavier is
+    "steadier, slower to turn"; a lighter fighter kite climbs and turns sooner, so lighter is
+    the better direction. The arrow always points the way the value moves; only its colour says
+    better or worse, so "Weight -8%" has a green down arrow.
+23. **Zero-sum parts.** Each frame and tail that changes anything has one strength and one
+    weakness of the same size (8% for frames, 6% for tails), so every build's gains and losses
+    add up to zero. That makes "no build wins on all three" true by construction, and the test
+    checks it over every build anyway. Two of the fifteen builds stack to 14% on one value
+    (a frame and a tail pulling the same way); each single choice stays within 10%.
+24. **Frames are builds of the Classic shape.** No new kite models: a frame changes only the
+    spine and bow's colour and thickness, and the gear check's assembly line.
+25. **Paper from the approved colourways.** The paper choices are the regular shop kites'
+    own colourways (each with its second colourway for player 2), and each opens with its
+    kite, so the workshop doesn't give away locked looks. Festival kites' colours stay theirs.
+    Paper is looks only.
+26. **Tails drawn simply.** Ribbons are two streamers and the bow chain is five paper bows on
+    a string, both in the kite's tail colour and in the kite mesh's tail surface, so the far
+    festival kites and every other user of the mesh are unchanged. They are drawn, not
+    simulated: physics and cutting stay the same. The gear check's tail line names the workshop
+    tail; the paper flap keeps the advice from the wind.
+27. **What a percent does.** Weight scales mass and turning inertia; wind response scales lift
+    slope, both steering rates and the roll response; cut strength multiplies the line's
+    manja sharpness (`Flyer.sharpness_scale` = spool x kite). The build is applied to a copy of
+    the kite and its settings, so `tuning/*.tres` never change.
+28. **Online flies the shop kites without builds.** Each PC wears the other's line using the
+    puppet's sharpness, and the lobby (and the Lua referee) carry only the kite and spool ids,
+    so a build's cut strength would count on one PC and not the other. Sending the build needs
+    a server change, which is outside "online code changes only for hooks"; the hook is noted in
+    `OnlineMatch._setup_gear`.
+29. **Saved on this PC.** The build is kept under each player's `workshop` key in
+    `user://profile.cfg` and not on the online account (the server's profile has no field for
+    it), like the seen unlocks. The shop edits Player 1's build; Player 2's stays standard until
+    the two-player setup gets a workshop row.

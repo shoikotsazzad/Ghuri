@@ -1,7 +1,8 @@
 extends Control
 ## The kite shop: kites, festival kites and spools, each a card in a rarity frame (picture, name, stats, and
 ## the XP a locked one needs), and a large turning preview of the selected one with a Use
-## button. Selecting a card swoops the preview in and fills its stat bars. Locked items say
+## button. The Workshop tab builds the kite you fly (frame, paper, tail: WorkshopPanel) and
+## shows the effect in words with green and red arrows before it is saved. Selecting a card swoops the preview in and fills its stat bars. Locked items say
 ## what they need and can't be chosen. Opened from a match (pause menu or result screen),
 ## choosing starts a new match at the same place. Festival kites are locked outside their
 ## festival, with the date they return.
@@ -16,13 +17,18 @@ const TIER_NAMES := ["Common", "Rare", "Epic", "Legendary"]
 ## How long the "locked" message stays up, s.
 @export var toast_seconds := 2.6
 
-enum Tab { KITES, FESTIVAL, SPOOLS }
+enum Tab { KITES, FESTIVAL, SPOOLS, WORKSHOP }
 
 var _cards: Array[KiteCard] = []
 var _selected: KiteCard
 var _toast_tween: Tween
 var _bar_tween: Tween
 var _tab := Tab.KITES
+var _workshop: WorkshopPanel
+## The footer hint the other tabs show.
+var _hint_text := ""
+## The workshop's effect line (under the preview's description).
+var _effect: HFlowContainer
 
 @onready var _grid: GridContainer = %Grid
 @onready var _use: Button = %UseButton
@@ -34,6 +40,8 @@ func _ready() -> void:
 	%KitesTab.pressed.connect(_show_tab.bind(Tab.KITES))
 	%FestivalTab.pressed.connect(_show_tab.bind(Tab.FESTIVAL))
 	%SpoolsTab.pressed.connect(_show_tab.bind(Tab.SPOOLS))
+	%WorkshopTab.pressed.connect(_show_tab.bind(Tab.WORKSHOP))
+	_build_workshop()
 	# A festival began or ended while the shop is open: its kites open or lock.
 	Festivals.changed.connect(func() -> void: _show_tab(_tab))
 	if Game.kite_select_from_match:
@@ -41,7 +49,7 @@ func _ready() -> void:
 		%BackButton.text = "MAIN MENU"
 		%Hint.text = "Pick a kite, then fly at the %s." % Game.location_display_name().to_lower()
 	var festival := Game.kite_select_festival or Game.flags.has("festival-tab") or Profile.selected_kite().festival != ""
-	_show_tab(Tab.FESTIVAL if festival else Tab.KITES)
+	_show_tab(Tab.WORKSHOP if Game.flags.has("workshop-tab") else (Tab.FESTIVAL if festival else Tab.KITES))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -56,6 +64,10 @@ func _show_tab(tab: Tab) -> void:
 	%KitesTab.set_pressed_no_signal(tab == Tab.KITES)
 	%FestivalTab.set_pressed_no_signal(tab == Tab.FESTIVAL)
 	%SpoolsTab.set_pressed_no_signal(spools)
+	%WorkshopTab.set_pressed_no_signal(tab == Tab.WORKSHOP)
+	%Scroll.visible = tab != Tab.WORKSHOP
+	_workshop.visible = tab == Tab.WORKSHOP
+	_effect.visible = tab == Tab.WORKSHOP
 	match tab:
 		Tab.KITES:
 			%TabNote.text = "New kites unlock as your XP grows."
@@ -64,9 +76,24 @@ func _show_tab(tab: Tab) -> void:
 				if Festivals.current else "Open to everyone while their festival is on."
 		Tab.SPOOLS:
 			%TabNote.text = "Spools change how your line behaves."
+		Tab.WORKSHOP:
+			%TabNote.text = "Tune the frame, paper and tail."
+	if _hint_text == "":
+		_hint_text = %Hint.text
+	%Hint.text = "Pick a frame, a paper and a tail, then save the build." if tab == Tab.WORKSHOP else _hint_text
 	for c in _cards:
 		c.queue_free()
 	_cards.clear()
+	if tab == Tab.WORKSHOP:
+		_selected = null
+		var me := Profile.player(0)
+		_workshop.setup(me.workshop, Profile.selected_kite(), Profile.KITES, me.xp)
+		if Game.flags.has("workshop-pick"):  # dev shots: frame,tail[,paper] picked, not saved
+			var pick := String(Game.flags["workshop-pick"]).split(",")
+			for i in pick.size():
+				_workshop.choose(["frame", "tail", "paper"][mini(i, 2)], pick[i])
+		_show_build(false)
+		return
 	var rec := Profile.player(0)
 	var in_use: Resource = Profile.selected_spool() if spools else Profile.selected_kite()
 	var items: Array = Profile.SPOOLS.spools
@@ -171,17 +198,21 @@ func _select(card: KiteCard, animate: bool) -> void:
 		glow.tier = s.tier
 		frame.tier = s.tier
 		glow.glow_color = s.core_color
-	# Stat bars fill up from empty.
+	_fill_bars(values, animate)
+	_refresh_use()
+
+
+## Stat bars fill up from empty (or slide to the new values).
+func _fill_bars(values: Array[float], from_empty: bool) -> void:
 	var bars: Array[ProgressBar] = [%Weight, %Wind, %Cut]
 	if _bar_tween:
 		_bar_tween.kill()
 	_bar_tween = create_tween().set_parallel()
 	for i in 3:
-		if animate:
+		if from_empty:
 			bars[i].value = 0.0
 		_bar_tween.tween_property(bars[i], "value", values[i], 0.5).set_delay(0.06 * i) \
 			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_refresh_use()
 
 
 func _stat_names(names: Array) -> void:
@@ -191,6 +222,13 @@ func _stat_names(names: Array) -> void:
 
 
 func _refresh_use() -> void:
+	if _tab == Tab.WORKSHOP:
+		var me := Profile.player(0)
+		var same := PlayerRecord.WORKSHOP.clean(me.workshop, Profile.KITES, me.xp) == _workshop.build
+		_use.icon = UiFx.framed_icon(_use, PLAY_ICON if Game.kite_select_from_match else CHECK_ICON)
+		_use.disabled = same and not Game.kite_select_from_match
+		_use.text = "SAVE AND FLY" if Game.kite_select_from_match else ("BUILD SAVED" if same else "SAVE BUILD")
+		return
 	var it := _selected.item()
 	if not _selected.unlocked:
 		_use.text = "RETURNS %s" % Festivals.return_date(it.festival).to_upper()
@@ -214,6 +252,14 @@ func _refresh_use() -> void:
 
 
 func _on_use() -> void:
+	if _tab == Tab.WORKSHOP:
+		Profile.set_workshop(_workshop.build)
+		if Game.kite_select_from_match:
+			Game.start_match(Game.selected_location, Game.Prep.GEAR)
+			return
+		_refresh_use()
+		_show_toast("Build saved. It goes on whichever kite you fly.")
+		return
 	if _selected == null or not _selected.unlocked:
 		return
 	var ok := Profile.select_spool(_selected.spool) if _selected.spool else Profile.select_kite(_selected.kite)
@@ -225,6 +271,102 @@ func _on_use() -> void:
 		Game.start_match(Game.selected_location, Game.Prep.GEAR)
 	else:
 		_refresh_use()
+
+
+## The workshop: its panel in place of the card grid, and the effect line under the preview's
+## description.
+func _build_workshop() -> void:
+	_workshop = WorkshopPanel.new()
+	_workshop.name = "Workshop"
+	_workshop.visible = false
+	var col := %Scroll.get_parent() as Control
+	col.add_child(_workshop)
+	col.move_child(_workshop, %Scroll.get_index() + 1)
+	_workshop.changed.connect(func(_b: Dictionary) -> void: _show_build(true))
+	_workshop.locked_picked.connect(_show_toast)
+	_effect = HFlowContainer.new()
+	_effect.name = "Effect"
+	_effect.visible = false
+	_effect.add_theme_constant_override(&"h_separation", 18)
+	_effect.add_theme_constant_override(&"v_separation", 4)
+	var about := %About as Control
+	about.get_parent().add_child(_effect)
+	about.get_parent().move_child(_effect, about.get_index() + 1)
+
+
+## The kite you fly with the build being made: preview, stats and the effect line.
+func _show_build(animate: bool) -> void:
+	var me := Profile.player(0)
+	var base := Profile.selected_kite()
+	var k := PlayerRecord.WORKSHOP.apply(base, _workshop.build, Profile.KITES, me.xp)
+	var big: KitePreview = %BigPreview
+	big.visible = true
+	%BigSpool.visible = false
+	big.kite = k
+	if animate:
+		big.pop()
+	var w := PlayerRecord.WORKSHOP
+	%KiteName.text = "Your %s" % base.display_name
+	var paper := String(_workshop.build["paper"])
+	%About.text = "%s frame, %s tail, %s." % [w.frame(_workshop.build["frame"]).display_name,
+		w.tail(_workshop.build["tail"]).display_name.to_lower(),
+		"its own paper" if paper == "" else "%s paper" % Profile.KITES.find(paper).display_name]
+	_fill_effect(w.effect(_workshop.build))
+	_stat_names(["WEIGHT", "WIND RESPONSE", "CUT STRENGTH"])
+	%WeightWord.text = _word(k.weight, ["Very light", "Light", "Medium", "Heavy", "Very heavy"])
+	%WindWord.text = _word(k.wind_response, ["Very slow", "Slow", "Steady", "Quick", "Very quick"])
+	%CutWord.text = _word(k.cut_strength, ["Mild", "Fair", "Sharp", "Very sharp", "Razor"])
+	(%StageGlow as TierFrame).tier = base.tier
+	(%StageFrame as TierFrame).tier = base.tier
+	(%StageGlow as TierFrame).glow_color = k.body_color
+	var values: Array[float] = [k.weight, k.wind_response, k.cut_strength]
+	_fill_bars(values, not animate)
+	_refresh_use()
+
+
+## "Weight +5%, wind response -3%, cut strength +4%", each with an arrow: up or down as the
+## value moves, green when that is better (lighter, quicker, sharper) and red when worse.
+func _fill_effect(e: Vector3i) -> void:
+	for c in _effect.get_children():
+		c.queue_free()
+	var caption := Label.new()
+	caption.theme_type_variation = &"CaptionLabel"
+	caption.text = "EFFECT"
+	_effect.add_child(caption)
+	if e == Vector3i.ZERO:
+		var none := Label.new()
+		none.theme_type_variation = &"DimLabel"
+		none.text = "No change from the standard build"
+		_effect.add_child(none)
+		return
+	var good := WorkshopCatalog.goodness(e)
+	var names := ["Weight", "Wind response", "Cut strength"]
+	for i in 3:
+		if e[i] == 0:
+			continue
+		var item := HBoxContainer.new()
+		item.add_theme_constant_override(&"separation", 4)
+		var arrow := EffectArrow.new()
+		arrow.direction = 1 if e[i] > 0 else -1
+		arrow.better = good[i] > 0
+		item.add_child(arrow)
+		var label := Label.new()
+		label.theme_type_variation = &"BetterLabel" if good[i] > 0 else &"WorseLabel"
+		label.text = "%s %+d%%" % [names[i], e[i]]
+		item.add_child(label)
+		_effect.add_child(item)
+
+
+## The workshop's effect line as plain text (tests).
+func effect_text() -> String:
+	var parts: Array[String] = []
+	for c in _effect.get_children():
+		if c is Label:
+			continue
+		for l in c.get_children():
+			if l is Label:
+				parts.append(l.text)
+	return ", ".join(parts)
 
 
 func _show_toast(text: String) -> void:

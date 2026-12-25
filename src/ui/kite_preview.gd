@@ -177,8 +177,9 @@ func _rebuild() -> void:
 		top = top.darkened(0.72)
 		tail = tail.darkened(0.72)
 	# The game's border string is sized for a kite far away; close up it can be thinner.
-	_mesh.mesh = KiteMesh.build(s.width, s.height, body, top, tail, STICK_COLOR, OUTLINE_COLOR,
-		s.outline_width * outline_scale)
+	var stick := k.stick_color if not k.built.is_empty() else STICK_COLOR
+	_mesh.mesh = KiteMesh.build(s.width, s.height, body, top, tail, stick, OUTLINE_COLOR,
+		s.outline_width * outline_scale, k.tail_style, k.stick_width)
 	_height = s.height
 	if shaded:
 		var m := ShaderMaterial.new()
@@ -188,9 +189,11 @@ func _rebuild() -> void:
 		_mesh.material_overlay = m
 	else:
 		_mesh.material_overlay = null
-	# Frame the kite (with its tail flap) in the camera.
-	var extent := maxf(s.width, s.height * 1.2) * framing
-	_camera.position = Vector3(0.0, -s.height * 0.06, extent * 0.5 / tan(deg_to_rad(_camera.fov * 0.5)))
+	# Frame the kite (with its tail) in the camera: a workshop tail hangs a good way lower.
+	var long_tail := k.tail_style != KiteMesh.TAIL_FLAP
+	var extent := maxf(s.width, s.height * (1.6 if long_tail else 1.2)) * framing
+	_camera.position = Vector3(0.0, -s.height * (0.28 if long_tail else 0.06),
+		extent * 0.5 / tan(deg_to_rad(_camera.fov * 0.5)))
 	_pivot.rotation = Vector3(deg_to_rad(tilt_deg), deg_to_rad(yaw_deg), 0.0)
 	_refresh_mode()
 

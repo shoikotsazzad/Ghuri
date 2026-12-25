@@ -50,7 +50,8 @@ src/
   core/                Game autoload (scene flow, command-line flags), Profile autoload
                        (two PlayerRecords: XP, stats, badges, chosen kite and spool; settings),
                        Festivals and Music autoloads, sfx helper
-  core/tuning/         Resource classes behind tuning/*.tres (incl. SpoolType, SpoolCatalog)
+  core/tuning/         Resource classes behind tuning/*.tres (incl. SpoolType, SpoolCatalog,
+                       WorkshopPart, WorkshopCatalog)
   world/               Wind field, location base script, Atmosphere (sky, lights, fog, grade)
   world/props/         Blocks, trees/palms/bamboo, scattered stones and grass, contact
                        shadows, crash dust
@@ -222,7 +223,8 @@ final art, music.
   frame times): `docs/sprint8-9-report.md`.
 - **B, wind and weather (done):** see Weather below.
 - **C, chase mode (done):** see Chase below.
-- Still to build: D workshop, E rivalry board, F UI push, G faces (queue in `docs/progress.md`).
+- **D, kite workshop (done):** see Kite workshop under Menus and progression.
+- Still to build: E rivalry board, F UI push, G faces (queue in `docs/progress.md`).
 
 ## Look (art direction)
 
@@ -520,11 +522,31 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
     / gamepad X): while locked, no line pays out and none slips; reeling in still works, and
     tension can rise to `ratchet_strain_factor` x the hand limit. The spool shows a brass wheel
     and pawl.
-- **Kite shop** (`src/ui/kite_select.tscn`): Kites and Spools tabs, a grid of `KiteCard`s in
+- **Kite shop** (`src/ui/kite_select.tscn`): Kites, Festival, Spools and Workshop tabs, a grid of `KiteCard`s in
   tier frames (each with a `KitePreview` or `SpoolPreview`, drawn once), NEW tags on unseen
   unlocks, a large turning preview that swoops in on selection, stats and Use. Locked items are
   silhouettes in their own colours with a lock plate; they shake and say how much more XP they
   need.
+- **Kite workshop** (the shop's Workshop tab, `WorkshopPanel`; `tuning/workshop.tres`, a
+  `WorkshopCatalog` of `WorkshopPart`; rules and table in `docs/workshop-balance.md`):
+  - A build is a frame (builds of the Classic shape: stick colour and thickness only), a paper
+    (a regular kite's colourway, opening with that kite; looks only) and a tail (paper flap,
+    ribbons, bow chain: `KiteMesh` tail styles, drawn only). It goes on whichever kite the
+    player flies.
+  - Each part that changes anything has one strength and one weakness of the same size, in
+    percent of the kite's own values. Weight scales mass and inertia; wind response scales
+    lift slope, steering rates and roll response; cut strength is `KiteType.cut_scale`, which
+    multiplies the line's sharpness (`Flyer.sharpness_scale` = spool x kite).
+  - `WorkshopCatalog.apply()` makes a copy of the kite and its settings (the standard build
+    gives the shop kite itself). `PlayerRecord.built_kite()` is what flies, from
+    `Game.player_kite()`; `PlayerRecord.selected_kite()` stays the shop kite (the shop, the
+    server, the lobby).
+  - Before saving, the preview shows the kite with the build and the effect line ("Weight -2%,
+    Wind response +6%, Cut strength -8%"). An `EffectArrow` points the way the value moves,
+    green when that is better (lighter, quicker, sharper) and red when worse.
+  - Saved per player under the `workshop` key (this PC only). The story and online fly no
+    build. `--workshop=frame,tail[,paper]` (`--workshop2`) puts one on for scene runs and
+    autopilot; `--workshop-tab --workshop-pick=...` opens the tab with one picked.
 - **Pause menu** (`src/ui/pause_menu.tscn`): Esc pauses the tree, so the clock and physics
   stop. The menu runs with process mode Always: Resume, Restart Match, Kite Select, Main Menu,
   Quit. It works during the walk and the gear check too. Not available once the match is
@@ -916,6 +938,10 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 # A match with a given shop kite (id from tuning/kites.tres), the pause menu opened after N s,
 # and the HUD hidden for clean shots
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --kite=night_hawk --pause-at=20 --hide-hud
+# The kite workshop: the shop's Workshop tab with a build picked (not saved), and a match
+# flying a build (frame, tail, paper ids from tuning/workshop.tres and tuning/kites.tres)
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/ui/kite_select.tscn -- --workshop-tab --workshop-pick=double,ribbons,four_colours --dev-xp=1200
+/Applications/Godot.app/Contents/MacOS/Godot --path . res://src/match/match.tscn -- --location=rooftop --prep=gear --workshop=cane,bow_chain,green_corners
 # Local two-player: the mode select, the setup screen driven by both players' keys (both ready,
 # then five and three gear ticks), and a two-player match flown by the AI on both sides
 # (--kite2 / --spool2 set player 2's kite and spool; --match-seconds reaches the result quickly)
@@ -975,7 +1001,8 @@ python3 tools/blender/paint_outfits.py [faces]
 tests/run_tests.sh
 tests/run_tests.sh cut     # one test (weather: wind numbers per state, gusts, drift, warnings, HUD,
                            # a whole match in clear, cloudy and festival season; chase: the
-                           # stages, landing spots, speeds, the bike, keys, two players)
+                           # stages, landing spots, speeds, the bike, keys, two players;
+                           # workshop: every build's balance, the physics, the save, the shop)
 # One test with options (--verbose, --seed=N, --ai-debug):
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . res://tests/test_runner.tscn --fixed-fps 60 -- --test=ai --verbose
 ```

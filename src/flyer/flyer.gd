@@ -68,6 +68,11 @@ const CARRY_GRIP_DEPTH := 0.035
 @export var line_color := Color(0.75, 0.10, 0.15)
 ## Border string around the kite sail.
 @export var kite_outline_color := Color("3b3036")
+## The kite workshop's look (set by the match from the kite it flies): the tail drawn
+## (WorkshopPart.Tail), and the spine and bow's colour and thickness.
+var kite_tail_style := 0
+var kite_stick_color := Color(0.33, 0.22, 0.12)
+var kite_stick_width := 1.0
 
 @export_group("Helper and effects")
 ## Dust thrown up when a kite crashes.
@@ -98,9 +103,15 @@ var landing_aid := false
 var spool_type: SpoolType:
 	set(v):
 		spool_type = v
-		sharpness_scale = v.sharpness_scale if v else 1.0
+		sharpness_scale = (v.sharpness_scale if v else 1.0) * kite_cut_scale
 		ratchet_engaged = false
-## Multiplies this line's manja sharpness (glass-coated spools cut faster).
+## The kite's cut strength from the workshop build (KiteType.cut_scale; set by the match).
+var kite_cut_scale := 1.0:
+	set(v):
+		kite_cut_scale = v
+		sharpness_scale = (spool_type.sharpness_scale if spool_type else 1.0) * v
+## Multiplies this line's manja sharpness: the spool's (glass-coated spools cut faster) times
+## the kite's cut strength.
 var sharpness_scale := 1.0
 ## The brass ratchet is locked: the line can't slip or be let out; reeling in still works.
 var ratchet_engaged := false
@@ -1102,6 +1113,9 @@ func _spawn_kite() -> void:
 	kite.top_color = kite_top_color
 	kite.tail_color = kite_tail_color
 	kite.outline_color = kite_outline_color
+	kite.tail_style = kite_tail_style
+	kite.stick_color = kite_stick_color
+	kite.stick_width = kite_stick_width
 	kite.handling = handling
 	kite.top_level = true
 	add_child(kite)
