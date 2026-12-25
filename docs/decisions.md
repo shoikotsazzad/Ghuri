@@ -432,3 +432,40 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     (`default_bus_layout.tres`) holds every case under the ceiling; it does nothing below it,
     so the mix and the sliders are unchanged. Turning the cheer down instead would have made
     the festival quieter all the time for a peak that lasts two frames.
+
+## Sprint 3C completion run
+
+80. **The 3C descriptions are approved, and kept in the repo.** The owner approved the open 3C
+    decisions in advance (`tools/prompts/main.txt`). The kite, tail, spool and prop
+    descriptions written for Sprint 3C were only in an old chat message, so they are now
+    `docs/sprint3c-design.md`, with the owner's 3C rulings (locked spool, scale, rival kite,
+    hands). The tail table is the one drafted in Sprint 3C step 2, unchanged
+    (`docs/tail-table.md`), plus a row for the festival kites (the Classic's ranges).
+81. **The handling table** (`docs/handling-table.md`): the Classic Fighter keeps the values the
+    game was tuned on and is the reference. Each other kite changes only what its feel calls
+    for: size and sail area (sail area scales with paper area), mass, launch wind, steering,
+    self-righting, slack spin, trim and the new cut strength. Changes stay within about 30% of
+    the Classic, so the AI and the fight still work with every kite; the Night Hawk's line
+    bites 30% more but it is the hardest to hold still. The shop's stat bars are worked out
+    from the physics by fixed formulas, so they can't drift from it.
+82. **Cut strength is part of a kite's physics:** `KiteSettings.cut_scale` multiplies the
+    line's manja sharpness with the spool's and the workshop build's. It lives in the kite's
+    own handling file, so both PCs in an online match agree on it from the kite id alone.
+83. **Tails have real physics, and the standard tail is matched to the wind.** A tail adds
+    weight and drag, slows the steering and steadies the kite (`tuning/tails.tres`). The wind
+    sets how much tail it needs; too little and the kite wobbles in the gusts, too much in
+    light air and the tail holds it down. If every kite flew the paper flap alone, the default
+    kite would wobble in every rooftop match and the fight the game was tuned on would change
+    for everyone. So the standard choice is "Matched to the wind": at the gear check the flyer
+    ties the tail that suits the day, as a real flyer would, and the gear check's "Tail
+    matched to the wind" becomes true. Flown that way, a kite flies as its table says. A
+    player who picks a tail by hand gets its trade, and the message after the launch.
+84. **The tail's effects are measured from the paper flap**, so a Classic with the flap alone
+    flies exactly as before; the steering and spin changes and the extra drag start above
+    the flap's own strength. The bow chain is the steadiest and slowest tail for its length
+    (a bow catches more air than a ribbon), as the design notes say.
+85. **The rival flies the matched tail too**, not the flap alone as the 3C draft said: with the
+    flap alone it would wobble in the gusty rooftop wind and the AI would get worse without
+    anyone choosing it.
+86. **The Winter Heavyweight's long white tail** is two 2.0 m white ribbons, its own standard
+    tail (the festival notes agreed a 2 m tail).

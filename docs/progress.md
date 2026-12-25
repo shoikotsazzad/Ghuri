@@ -17,7 +17,8 @@ The brief is `tools/prompts/main.txt`. The Sprints 1-10 queue is in
 - [x] Q1. Sprint 1 and 2 gap check (docs/sprint1-2-recheck.md, every fail fixed, the feel
   checklist for the owner): 7 Sprint 1 and 12 Sprint 2 items pass, none failed; the fight's
   feel needs the owner (15 values listed); launch, flight and line pass at 30 and 120 fps
-- [ ] Q2. Tail table and handling table (docs/tail-table.md, docs/handling-table.md, decisions)
+- [x] Q2. Tail table and handling table (docs/tail-table.md, docs/handling-table.md, decisions
+  80-86; the 3C design notes kept in docs/sprint3c-design.md)
 - [ ] Q3. Six kite models and their variants, one handling entry per kite, tails that change
   flight with a message after launch, ribbons and bow chain, a check that the six differ
 - [ ] Q4. Spools and hands (three spools confirmed, the locked spool last, the hands in every
