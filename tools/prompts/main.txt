@@ -1,0 +1,73 @@
+Read CLAUDE.md, docs/art-direction.md, docs/story-festivals-audio.md, and every subfolder in reference/ui, reference/characters, reference/environment, and reference/props.
+
+OPERATING MODE: AUTONOMOUS
+- Do not ask the user any questions. When something is unclear, choose the safest sensible option, write the decision and reason in docs/decisions.md, and continue.
+- Never stop to wait for input. Work until the queue and the audit are complete, or until the session is cut off.
+- Git: commit locally after every feature and every bug fix, with a clear message. NEVER push to any remote, never add a remote, never open pull requests. The user pushes to GitHub manually.
+- Keep docs/progress.md with one checkbox per item below. Tick each item the moment it is done and verified.
+- If docs/progress.md already exists when you start, read it first and continue from the first unticked item. Do not redo finished work.
+
+SCOPE
+- Sprint 8 (wind and weather) and Sprint 9 (chase, workshop, rivalry) are being built in a separate run. Do NOT build them here.
+- If Sprint 10 features depend on wind or chase, call the existing interfaces and guard them with null checks, so the game still runs if those systems are missing. Log each guard in docs/decisions.md.
+
+BEFORE STARTING
+- Run the headless checks and launch the game once. Record results in docs/progress.md.
+- If any existing check fails, fix it first, log the fix, and commit.
+
+SPRINT 10: SAFETY, ROOFTOP SOCIAL, AND FINAL POLISH
+
+[ ] Kite-safety missions (a "Safety" tab in the menu). Each mission has an English title, a one-line goal, and a result message.
+  1. Power Line Warning: if the kite enters the power line zone, end the attempt with "Power line hit. Keep your kite away from the wires."
+  2. Keep Low Near Homes: if the kite flies above 25 m within 30 m of a house, end the attempt with "Too high over the homes. Bring it lower."
+  3. Clear Rooftop: if more than three NPCs stand within 20 m of the player, end the attempt with "Too crowded up here. Find a quieter roof."
+  4. Safe Landing: land in the open-area zone without touching a roof or wall. Success shows "Safe landing. Nice control."
+- Missions are optional and never block a normal match.
+- Completing a mission gives 25 XP through the existing XP system. Export this value in a tuning file.
+- Save mission progress in the existing save file.
+
+[ ] Rooftop social features.
+- Up to six NPC neighbours on nearby rooftops, using the existing character rig and the reference/characters looks.
+- When the player wins a cut, neighbours play the cheer animation. When the player loses a kite, they play the sad or teasing animation.
+- The field has two spectators who cheer on a win and never tease.
+- Speech bubbles use pools of at least 12 short English lines each for cheer, tease, and loss. Examples: "Clean cut!", "Gone with the wind!", "Oho, that was close!", "Your kite is in trouble now." Write the full pools yourself.
+- No line repeats until its whole pool has been used. Keep at least 8 seconds between bubbles.
+
+[ ] Final pass.
+- Scan every script, scene, and UI file. Report and fix any Bangla text or non-English text. All in-game text must be English.
+- Titles use the display font chosen in docs/art-direction.md. Body and HUD text use Roboto. Remove any font that is not used.
+- Update docs/credits.md with every asset, font, sound, and model in assets/. Add a script (tools/check_credits.gd or .py) that lists every file in assets/ and checks it against credits.md. Fix every missing entry.
+- Run a full playthrough in single player and in two-player mode: assemble, check the gear, walk, check the wind, launch, fight, land, pack up, and re-launch after a cut. Commit each fix.
+- List every bug with exact reproduction steps in docs/bugs.md. Fix them one at a time, committing after each fix.
+
+FINAL AUDIT (expert 3D game audit, written to docs/final-audit.md)
+Audit the whole game as a 3D game expert would. For each area, record the finding, its severity (Critical, High, Medium, or Low), and the fix or next step. Fix every Critical and High item before finishing.
+
+1. Performance: frame time on the rooftop, the field, the festival sky, cloudy weather (if available), and two-player mode. Count draw calls and texture memory. List the five most expensive items and what each costs. Target 60 fps on a laptop.
+2. Physics stability: test kite and string behaviour at 30, 60, and 120 fps. Check that string segments do not tunnel through each other in strong wind, and that cut detection does not miss at high speed.
+3. Input: keyboard ghosting, gamepad disconnect and reconnect, and pausing during a cut.
+4. Save data: corruption handling, a version field, a backup copy, and migration from older save files. A broken save must never crash the game.
+5. Online: confirm the offline fallback works and a missing server does not crash the game. List everything that has only been tested against the stand-in server.
+6. Audio: check for clipping, loop points, volume ranges, and sudden loud sounds. Confirm the music and ambience sliders work.
+7. Accessibility: minimum text size on every screen, and colour-blind safety. The two team colours (red and purple) must be distinguishable by shape or label, not colour alone. Story lines have subtitles.
+8. Build and export: check the Windows and macOS export presets. Confirm reference/ is excluded from the export, every res:// path points to an existing file, and debug prints and debug flags are off in release.
+9. Licences: every asset, font, sound, and model is in docs/credits.md with its licence.
+10. Code health: no leftover debug code, no scripts doing too many jobs, no placeholder text in the UI.
+
+FINISHING
+- Write docs/session-summary.md with: items completed, decisions made, every bug fixed, every audit finding and its status, the wind values if available, the frame times, and anything not finished with the reason.
+- Confirm every item in docs/progress.md is ticked, commit locally, then stop.
+
+RULES
+- Do not ask questions. Decide, log, continue.
+- No new kite models. Do not build the props (fence, water tank, dish, clothesline).
+- Do not host Nakama online. Do not change online code except for hooks.
+- All in-game text must be English.
+- Free tools and free or CC0/CC-BY assets only.
+- Never push to GitHub.
+
+DONE WHEN
+- Every item in docs/progress.md is ticked.
+- The final audit is written, and every Critical and High finding is fixed.
+- The full playthrough works in single player and two-player mode.
+- docs/session-summary.md is written and committed locally.

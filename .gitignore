@@ -21,3 +21,7 @@ export_credentials.cfg
 
 # Python bytecode (tools/blender imports face_layout.py)
 __pycache__/
+
+# The auto-resume runner (tools/autorun.sh)
+/tools/autorun.log
+/tools/autorun.pid

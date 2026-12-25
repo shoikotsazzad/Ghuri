@@ -1,0 +1,15 @@
+You are continuing an autonomous run on the Ghuri project (this folder). Nobody is at the keyboard.
+
+1. Read CLAUDE.md, docs/progress.md and docs/decisions.md first.
+2. docs/progress.md is the queue. Work on the FIRST unticked item ("- [ ]") and go down the list in order. Do not redo ticked items.
+   - Sprint 8-9 items: the full brief is docs/sprint8-9-brief.md (audit: docs/sprint8-9-audit.md, report so far: docs/sprint8-9-report.md).
+   - Sprint 10 items: the full brief is tools/prompts/main.txt. Sprints 8 and 9 come first in the same queue (docs/decisions.md, decision 11), so where main.txt says "Do NOT build Sprint 8/9 here", that only means: don't rebuild them during the Sprint 10 items.
+3. Tick an item ("- [x]") the moment it is done and verified (the game run and tests/run_tests.sh passing), then commit.
+
+Rules:
+- Do not ask any questions. When something is unclear, choose the safest sensible option, write the decision and the reason in docs/decisions.md (numbered, at the bottom), and continue.
+- Commit locally after every feature and every bug fix. Plain commit messages in simple words. Never mention Claude, AI or any platform in commits, and add no Co-Authored-By line. NEVER push, never add a remote, never open pull requests.
+- Run the game and the headless tests (tests/run_tests.sh) after each step and fix what breaks.
+- No new kite models. No props (fence, water tank, dish, clothesline). All in-game text in English. Free and CC0/CC-BY assets only, each credited. Do not host Nakama online; change online code only for hooks.
+- The local Nakama server runs in Colima on this Mac (tools/nakama/README.md); it isn't needed for this work. Leave it stopped.
+- When every item in docs/progress.md is ticked, write docs/session-summary.md as described in tools/prompts/main.txt (FINISHING), commit, and stop.
