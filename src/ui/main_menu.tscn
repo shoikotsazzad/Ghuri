@@ -11,6 +11,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icons/settings.png" id="9_settings"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/quit.png" id="10_quit"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/back.png" id="11_back"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/info.png" id="12_info"]
 [ext_resource type="Texture2D" path="res://assets/ui/location_rooftop.jpg" id="12_rooftop"]
 [ext_resource type="Texture2D" path="res://assets/ui/location_field.jpg" id="13_field"]
 [ext_resource type="Script" path="res://src/ui/title_text.gd" id="14_title"]
@@ -987,13 +988,25 @@ text = "Music: \"Dhaka\" and \"Vadodora Chill Mix\" by Kevin MacLeod (incompetec
 Licensed under Creative Commons: By Attribution 4.0
 http://creativecommons.org/licenses/by/4.0/"
 
-[node name="SettingsBack" type="Button" parent="SettingsCenter/SettingsPanel/Col"]
+[node name="SettingsButtons" type="HBoxContainer" parent="SettingsCenter/SettingsPanel/Col"]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="SettingsBack" type="Button" parent="SettingsCenter/SettingsPanel/Col/SettingsButtons"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 0
 theme_type_variation = &"QuietButton"
 text = "Back"
 icon = ExtResource("11_back")
+
+[node name="LicencesButton" type="Button" parent="SettingsCenter/SettingsPanel/Col/SettingsButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = &"QuietButton"
+text = "Licences"
+icon = ExtResource("12_info")
 
 [node name="StoryCenter" type="CenterContainer" parent="."]
 unique_name_in_owner = true

@@ -1080,6 +1080,14 @@ func test_menus() -> void:
 	Profile.xp = keep_xp
 	Profile.kite_id = keep_kite
 
+	# The licences page (Settings): the engine's notice, its parts, the assets and the music.
+	var notices := LicencesPanel.notices()
+	var wanted := ["Copyright (c) 2014-present Godot Engine contributors", "FreeType", "Jolt",
+		"Kevin MacLeod", "ambientCG", "Poly Haven", "Nakama", "SIL OFL 1.1", "Apache"]
+	var absent := wanted.filter(func(w: String) -> bool: return not notices.contains(w))
+	_check(absent.is_empty(), "menus: the licences page has the engine's notice, its parts and the assets (%d chars)%s" % [
+		notices.length(), "" if absent.is_empty() else " missing %s" % [absent]])
+
 	# A real match: pause it mid-fight, resume, then let it finish.
 	Game.selected_location = "field"
 	Game.autopilot = true

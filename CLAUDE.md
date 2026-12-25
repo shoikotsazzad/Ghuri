@@ -465,7 +465,8 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 - **Flow:** the main menu (`src/ui/main_menu.tscn`, the main scene) → Start Game (pick the
   rooftop or the field) → the walk to the spot → the gear check → match → result screen → Play
   Again (one click), or Change Kite → "Fly with this kite" (two clicks). Kite Shop, Rivalry
-  Board, Profile and Settings open from the main menu. `Game` does every scene change (`start_match`,
+  Board, Profile and Settings open from the main menu. Settings has the music credit and a
+  Licences page (`LicencesPanel`: Godot's notice, its parts, the assets, the licence texts). `Game` does every scene change (`start_match`,
   `restart_match`, `go_to_menu`, `open_kite_select`, `open_local_setup`, `start_local_match`,
   `open_online`, `start_online_match`, `open_rivalry`).
 - **Two players:** Start Game opens a mode select (Single Player, Two Players (local), Online
@@ -856,8 +857,9 @@ violet and their trims are kept for kites, team HUD colours and nothing else.
 
 ## Audio
 
-- **Credits first:** every track and recording gets its line in `docs/credits.md` (source, author,
-  licence) and `assets/CREDITS.md` before it goes into `assets/audio/`. The audio test fails
+- **Credits first:** every track and recording gets its line in `docs/credits.md` (the full list
+  of everything that ships: source, author, licence) and `assets/CREDITS.md` before it goes into
+  `assets/audio/`. The audio test fails
   without one. The music's CC BY credit is also in Settings.
 - **Buses** (`default_bus_layout.tres`): Master → Music, Ambience, Effects; Crowd (low-passed) →
   Ambience. New sound effects play on Effects. Settings has Master, Music and Ambience
@@ -1092,6 +1094,9 @@ Local two-player uses its own actions (`p1_*`, `p2_*`; single player's never app
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script tools/nakama/export_tuning.gd
 # Check that all game text is English (no Bengali script, no stray non-ASCII, no Bangla words)
 python3 tools/check_english.py
+# Check the credits: every shipped file in docs/credits.md (and third-party ones in
+# assets/CREDITS.md), every licence one we may ship
+python3 tools/check_credits.py
 # Rebuild the UI theme after changing tools/ui/make_theme.gd (and the icons, toggle/slider
 # textures; new icons need mipmaps on in their .import files)
 python3 tools/ui/make_icons.py

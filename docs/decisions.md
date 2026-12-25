@@ -363,3 +363,13 @@ Choices made without asking, with the reason for each. Newest at the bottom.
     safety net the theme is now also the project's theme (`gui/theme/custom`), so a control
     that misses it still gets Roboto rather than Godot's default font. No unused fonts to
     remove.
+70. **Credits:** `docs/credits.md` is now the full list (it held only the audio): fonts,
+    textures, skies, music, ambience, code (the Nakama client, Apache 2.0, and Godot Engine
+    itself, MIT), everything made for the game (characters, textures, icons, the game icon...)
+    and the tools that don't ship. `assets/CREDITS.md` stays the shipped copy of the
+    third-party part. `tools/check_credits.py` matches every tracked file under `assets/` and
+    `addons/` (and `icon.svg`) to a row: 220 files, all credited. Godot's MIT licence wants its
+    notice with the game, so Settings got a Licences page (`LicencesPanel`): the engine's
+    licence and copyright, the engine's third-party parts from `Engine.get_copyright_info()`,
+    the asset credits and the full licence texts. The export presets (audit) must include
+    `assets/CREDITS.md` and the licence texts, which are not resources.

@@ -1,12 +1,13 @@
 # Asset credits
 
-Every third-party asset shipped with the game, with its source and licence.
+Every third-party asset shipped with the game, with its source and licence. The full list,
+with the original work, is `docs/credits.md`; `python3 tools/check_credits.py` checks both.
 
 | Asset | Path | Author | Licence | Source |
 |---|---|---|---|---|
-| Bebas Neue (titles) | assets/fonts/BebasNeue-Regular.ttf | Dharma Type / The Bebas Neue Project Authors | SIL OFL 1.1 (assets/fonts/OFL-BebasNeue.txt) | https://github.com/google/fonts/tree/main/ofl/bebasneue |
-| Roboto (body, HUD) | assets/fonts/Roboto-Variable.ttf | The Roboto Project Authors | SIL OFL 1.1 (assets/fonts/OFL-Roboto.txt) | https://github.com/google/fonts/tree/main/ofl/roboto |
-| Shrikhand (logo, headings, banners) | assets/fonts/Shrikhand-Regular.ttf | Jonny Pinhorn | SIL OFL 1.1 (assets/fonts/OFL-Shrikhand.txt) | https://github.com/google/fonts/tree/main/ofl/shrikhand |
+| Bebas Neue (titles) | assets/fonts/BebasNeue-Regular.ttf, assets/fonts/OFL-BebasNeue.txt | Dharma Type / The Bebas Neue Project Authors | SIL OFL 1.1 (assets/fonts/OFL-BebasNeue.txt) | https://github.com/google/fonts/tree/main/ofl/bebasneue |
+| Roboto (body, HUD) | assets/fonts/Roboto-Variable.ttf, assets/fonts/OFL-Roboto.txt | The Roboto Project Authors | SIL OFL 1.1 (assets/fonts/OFL-Roboto.txt) | https://github.com/google/fonts/tree/main/ofl/roboto |
+| Shrikhand (logo, headings, banners) | assets/fonts/Shrikhand-Regular.ttf, assets/fonts/OFL-Shrikhand.txt | Jonny Pinhorn | SIL OFL 1.1 (assets/fonts/OFL-Shrikhand.txt) | https://github.com/google/fonts/tree/main/ofl/shrikhand |
 | Bark texture (tree trunks) | assets/textures/bark014_*.jpg | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/a/Bark014 |
 | Dirt texture (field playground) | assets/textures/ground103_*.jpg | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/a/Ground103 |
 | Grass texture (field, paddy) | assets/textures/grass004_*.jpg | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/a/Grass004 |
@@ -29,6 +30,7 @@ Every third-party asset shipped with the game, with its source and licence.
 | Sound: Shouts and Applauses of Teens #1 | assets/audio/ambience/cheer.ogg | Denis Chardonnet (as listed) | CC0 1.0 | https://bigsoundbank.com/shouts-and-applauses-of-teens-1-s0236.html |
 | Sound: Applause: 150 People | assets/audio/ambience/applause.ogg | Joseph Sardin | CC0 1.0 | https://bigsoundbank.com/applause-150-people-s0019.html |
 | Nakama Godot client (online play) | addons/com.heroiclabs.nakama/ | Heroic Labs | Apache 2.0 (addons/com.heroiclabs.nakama/LICENSE) | https://github.com/heroiclabs/nakama-godot (commit 6dc7b39) |
+| Godot Engine 4.7.2 (the engine inside the game) | (the exported game) | Juan Linietsky, Ariel Manzur and contributors | MIT (notice in Settings) | https://godotengine.org/license |
 
 Foliage textures in `assets/textures/foliage/` are original, painted from simple shapes by
 `tools/textures/make_foliage.py` (no photos, no third-party art). Trees, palms and bamboo are

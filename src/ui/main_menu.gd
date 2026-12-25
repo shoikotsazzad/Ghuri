@@ -13,6 +13,8 @@ var _opener: Control
 var _two_players := false
 ## The location panel was opened from the mode select (Back returns there).
 var _from_mode := false
+## The licences page (from Settings).
+var _licences: LicencesPanel
 
 
 func _ready() -> void:
@@ -52,6 +54,13 @@ func _ready() -> void:
 	%ResetButton.pressed.connect(_ask_reset.bind(true))
 	%ResetNo.pressed.connect(_ask_reset.bind(false))
 	%ResetYes.pressed.connect(_reset)
+	_licences = LicencesPanel.new()
+	_licences.name = "LicencesCenter"
+	add_child(_licences)
+	move_child(_licences, %SettingsCenter.get_index() + 1)
+	_panels.append(_licences)
+	_licences.back_pressed.connect(_back)
+	%LicencesButton.pressed.connect(_open_licences)
 	%Version.text = "Prototype  ·  v%s" % ProjectSettings.get_setting("application/config/version", "0")
 	Profile.changed.connect(_refresh)
 	Festivals.changed.connect(_refresh)
@@ -78,6 +87,9 @@ func _ready() -> void:
 			_open_profile()
 		"settings":
 			_open_settings()
+		"licences":
+			_open_settings()
+			_open_licences()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -136,6 +148,9 @@ func _pick_location(location_id: String) -> void:
 ## Back from a panel: the location panel returns to the mode select it came from, the rest
 ## close.
 func _back() -> void:
+	if _licences.visible:
+		_open(%SettingsCenter, %LicencesButton, false)
+		return
 	if %StartCenter.visible and _from_mode:
 		_from_mode = false
 		_open(%ModeCenter, %TwoCard if _two_players else %SingleCard, false)
@@ -260,6 +275,11 @@ func _open_settings() -> void:
 	%Hints.set_pressed_no_signal(Profile.show_hints)
 	%SkipWalk.set_pressed_no_signal(Profile.skip_walk)
 	_open(%SettingsCenter, %Volume)
+
+
+func _open_licences() -> void:
+	_open(_licences, _licences.back, false)
+	_licences.open()
 
 
 func _on_volume(v: float) -> void:

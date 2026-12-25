@@ -19,7 +19,7 @@ extends Node
 ##                              (--spool2=ID: player 2's spool)
 ##   --hide-hud                 dev: no HUD (clean screenshots)
 ##   --face=happy|focused|sad|none  dev: every character wears this expression (close-ups)
-##   --menu-panel=start|mode|two|profile|settings|story|safety  dev: open this main-menu panel at once
+##   --menu-panel=start|mode|two|profile|settings|licences|story|safety  dev: open this main-menu panel at once
 ##                              (mode: single or two players; two: where two players fly)
 ##   --pause-at=SECONDS         dev: open the pause menu at this time (screenshots)
 ##   --dev-xp=N                 dev: pretend the profile has N XP (nothing is saved)

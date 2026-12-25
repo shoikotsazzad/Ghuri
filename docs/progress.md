@@ -39,7 +39,8 @@ decision 11).
 - [x] Final pass: English-only scan (tools/check_english.py: all text is English)
 - [x] Final pass: fonts (display font for titles, Roboto for body and HUD, unused fonts removed):
   three fonts, all used, all through the theme; the theme is also the project theme
-- [ ] Final pass: docs/credits.md complete and tools/check_credits script
+- [x] Final pass: docs/credits.md complete and tools/check_credits script (tools/check_credits.py:
+  220 shipped files, all credited; a Licences page in Settings for the engine's notice)
 - [ ] Final pass: full playthrough, single player and two-player, fixes committed
 - [ ] Final pass: docs/bugs.md with repro steps, each bug fixed and committed
 - [ ] Final audit: docs/final-audit.md (10 areas), every Critical and High fixed
